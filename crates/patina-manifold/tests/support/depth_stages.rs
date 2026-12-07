@@ -87,7 +87,6 @@ fn link(backend: &Backend, c: &Compiled) -> usize {
         access: Default::default(),
         wide_things: false,
         settings_read: Default::default(),
-        realm_listed: Default::default(),
         memory_types: Default::default(),
         data_texts: &[],
         data: &Default::default(),

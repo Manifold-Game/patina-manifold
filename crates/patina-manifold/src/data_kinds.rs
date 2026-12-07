@@ -5,12 +5,51 @@
 //! entries against it, and a guest reads their canonical bytes: one schema, made
 //! by one tool.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use patina_sema::HostPrelude;
 use patina_sema::prelude::StructSig;
 use patina_sema::ty::{Repr, Ty};
+
+/// The components the mod's data lists for a realm's scope, by key
+/// (`data/scope_components/<name>.ron`: `ScopeComponents(scope: Realm(…),
+/// components: ["game:questbook"])`, one or a list), from the mod's data files
+/// `data` by their paths under `data/`. A realm component hears `player_joined` on
+/// the carrier of the realm the player is in [O8; rung 13]. A file that doesn't read
+/// lists nothing here; the engine reports it at load.
+pub fn realm_listed(data: &BTreeMap<String, String>) -> BTreeSet<String> {
+    use patina_sema::data::{Value, is_entry_file, read};
+    let mut out = BTreeSet::new();
+    for (path, text) in data {
+        if !is_entry_file("scope_components", path) {
+            continue;
+        }
+        let Ok(node) = read(text) else { continue };
+        let records = match node.value {
+            Value::List(items) => items,
+            _ => vec![node],
+        };
+        for r in records {
+            let Value::Record { fields, .. } = r.value else {
+                continue;
+            };
+            let realm = fields.iter().any(|(n, _, v)| {
+                n == "scope" && matches!(&v.value, Value::Call { name, .. } if name.0 == "Realm")
+            });
+            for (n, _, v) in fields.iter().filter(|_| realm) {
+                if let ("components", Value::List(items)) = (n.as_str(), &v.value) {
+                    for i in items {
+                        if let Value::Str(key) = &i.value {
+                            out.insert(key.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
 
 /// The file's path in the mod folder.
 pub const PATH: &str = "data/declarations/data_kinds.ron";

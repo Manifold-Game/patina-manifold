@@ -1550,8 +1550,7 @@ impl Backend {
             m.functions.push(glue.fill_done_fn());
         }
         let own = format!("{}:", input.key_ns);
-        glue.realm_listed = input
-            .realm_listed
+        glue.realm_listed = crate::data_kinds::realm_listed(input.data)
             .iter()
             .filter_map(|k| k.strip_prefix(&own))
             .map(str::to_string)
