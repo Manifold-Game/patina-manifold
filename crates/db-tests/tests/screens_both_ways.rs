@@ -46,7 +46,7 @@ fn db(src: &str, screen: &str) -> Db {
     let backend = engine::backend().expect("an engine");
     let mut db = Db::new(backend.clone());
     db.set_file(SCRIPT, src.to_string());
-    db.set_screen(HUD, screen.to_string());
+    db.set_view(HUD, screen.to_string());
     db
 }
 
@@ -144,7 +144,7 @@ fn the_script_says_nothing_without_a_build_that_showed_the_var() {
     let mut db = self::db(SRC, SCREEN);
     assert!(!build(&mut db).has_errors());
     db.set_file(SCRIPT, unsynced);
-    db.set_screen(
+    db.set_view(
         HUD,
         SCREEN.replace(
             "                Label(text: Bind(\"e/patina-counter:counter.laps\")),\n",
