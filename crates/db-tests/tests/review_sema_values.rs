@@ -26,7 +26,7 @@ fn tooltips(src: &str) -> Option<Vec<(String, Option<String>)>> {
         },
     );
     Some(
-        items.components[0]
+        items.units[0]
             .settings
             .iter()
             .map(|s| (s.name.clone(), s.tooltip.clone()))

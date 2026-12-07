@@ -353,7 +353,7 @@ fn archetype_texts(input: &LinkInput<'_>) -> Vec<(String, String)> {
             let Some((ns, local)) = key.split_once(':') else {
                 continue;
             };
-            for c in input.components.iter().chain(input.foreign) {
+            for c in input.units.iter().chain(input.foreign) {
                 let owner = c
                     .foreign
                     .as_deref()
@@ -431,7 +431,7 @@ impl Backend {
                 .entry(t.key(&form.prefix))
                 .or_insert_with(|| (t.fluent(), at));
         };
-        for c in input.components.iter().filter(|c| c.foreign.is_none()) {
+        for c in input.units.iter().filter(|c| c.foreign.is_none()) {
             let inits = c
                 .vars
                 .iter()
@@ -771,7 +771,7 @@ impl Backend {
                     .collect()
             })
             .unwrap_or_default();
-        decls::distinct_keys(input.components, input.conserved, &motions)?;
+        decls::distinct_keys(input.units, input.conserved, &motions)?;
         let mut m = Module::new();
         m.files = input.files.clone();
         m.host_records = input.effects.iter().map(effect_records::encode).collect();
@@ -806,7 +806,7 @@ impl Backend {
         glue.settings_read = input.settings_read.clone();
         glue.memory_types = input.memory_types.clone();
         // The events a brain hears, by the names its files write [H6].
-        for c in input.components {
+        for c in input.units {
             for (ei, written) in &c.brain_events {
                 glue.brain_events
                     .entry((c.name.clone(), c.events[*ei].name.clone()))
@@ -817,7 +817,7 @@ impl Backend {
         // The events of traits other mods can name, raised by the components that
         // offer them, on an engine that carries them [X3; crossmod-1 E1].
         if self.bundle.description.features.get("trait_events") == Some(&true) {
-            for c in input.components.iter().filter(|c| c.is_attached()) {
+            for c in input.units.iter().filter(|c| c.is_attached()) {
                 let offer = type_id(&format!("{}:{}", input.key_ns, decls::snake(&c.name)));
                 for &(t, _) in &c.offers {
                     if !offers::crosses(input.prelude, t) {
@@ -837,7 +837,7 @@ impl Backend {
         // The mod's events that carry a value whose case sums [rung 13, E4].
         // The events marked `sync` [C9].
         glue.synced = input
-            .components
+            .units
             .iter()
             .filter(|c| !c.is_block())
             .flat_map(|c| {
@@ -851,7 +851,7 @@ impl Backend {
         // (keyed in their namespaces), whose handlers here hear summed raises too
         // (`realm.happened` of base's stream) [base-lib-4].
         glue.summed_keys = input
-            .components
+            .units
             .iter()
             .map(|c| (c, input.key_ns))
             .chain(input.foreign.iter().filter(|c| c.is_attached()).map(|c| {
@@ -869,7 +869,7 @@ impl Backend {
             })
             .collect();
         glue.blocks = input
-            .components
+            .units
             .iter()
             .filter(|c| c.is_block())
             .map(|c| c.name.clone())
@@ -877,7 +877,7 @@ impl Backend {
         // A mod with timers (`on every`): what its timer system and its timers'
         // code share. A mod with none has none of it.
         if input
-            .components
+            .units
             .iter()
             .any(|c| !c.is_block() && c.fns.iter().any(|f| f.timer.is_some()))
         {
@@ -888,17 +888,17 @@ impl Backend {
         // gizmo's frame is its own call's, so it takes no place in the game's frame
         // table, and a mod's game code is the same with editor code or without.
         let game = input
-            .components
+            .units
             .iter()
             .position(|c| c.is_editor())
-            .unwrap_or(input.components.len());
-        if input.components[game..].iter().any(|c| !c.is_editor()) {
+            .unwrap_or(input.units.len());
+        if input.units[game..].iter().any(|c| !c.is_editor()) {
             return Err("a component of the game comes after editor code".into());
         }
         // An item's state is on its stacks, never an entity's part: its frame has
         // no parts of the table's, and its runs read and write it themselves
         // [items-1].
-        let frames: Vec<Frame<'_>> = input.components[..game]
+        let frames: Vec<Frame<'_>> = input.units[..game]
             .iter()
             .map(|c| Frame {
                 component: c,
@@ -914,7 +914,7 @@ impl Backend {
         // Each component's handlers of each event: the one for players and the one
         // for anything.
         let mut dispatches: Vec<UseDispatch<'_>> = Vec::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             // A block's handlers are heard by the block system (below); a brush's
             // stroke is its extender's call, never the engine's event [rung 16].
             // Client code's handlers are heard on players' machines (below) [C9].
@@ -1044,7 +1044,7 @@ impl Backend {
                             event: event.clone(),
                             player: None,
                             other: None,
-                            reach: reach(input.components, ci),
+                            reach: reach(input.units, ci),
                             pressed: h.script.is_none() && self.server_press(c, h),
                         });
                         dispatches.len() - 1
@@ -1066,7 +1066,7 @@ impl Backend {
         // on other entities are gathered: an entity without the var's part is read
         // through the getter's own entry [lists-seams S7].
         for name in scan::called_with_prefix(&m, "patina.bulk.") {
-            let found = input.components.iter().enumerate().find_map(|(ci, c)| {
+            let found = input.units.iter().enumerate().find_map(|(ci, c)| {
                 let f = c.fns.iter().find(|f| f.qualified == name)?;
                 let var = match (f.getter, c.foreign.is_none() && ci < game) {
                     (Some(patina_sema::items::Got::Var(vi)), true) => Some((ci, vi)),
@@ -1085,7 +1085,7 @@ impl Backend {
         let mut remote: Vec<(usize, usize)> = Vec::new();
         for f in &m.functions {
             remote_calls(&f.body, &mut |name| {
-                for (ci, c) in input.components.iter().enumerate() {
+                for (ci, c) in input.units.iter().enumerate() {
                     for (fi, func) in c.fns.iter().enumerate() {
                         if patina_ir::remote_entry(&func.qualified) == name
                             && !remote.contains(&(ci, fi))
@@ -1132,7 +1132,7 @@ impl Backend {
                 ));
             };
             let own: Vec<u64> = input
-                .components
+                .units
                 .iter()
                 .filter(|c| {
                     c.is_attached()
@@ -1164,7 +1164,7 @@ impl Backend {
                 ));
             };
             let mut own = Vec::new();
-            for (ci, c) in input.components.iter().enumerate() {
+            for (ci, c) in input.units.iter().enumerate() {
                 if !c.is_attached() || !c.offers.iter().any(|(o, _)| *o == t) {
                     continue;
                 }
@@ -1177,7 +1177,7 @@ impl Backend {
             }
             let mut own_blocks = Vec::new();
             if wide && offers::crosses(input.prelude, t) {
-                for c in input.components.iter().filter(|c| c.is_block()) {
+                for c in input.units.iter().filter(|c| c.is_block()) {
                     if !c.offers.iter().any(|(o, _)| *o == t) {
                         continue;
                     }
@@ -1246,9 +1246,9 @@ impl Backend {
         for fr in &frames {
             let c = fr.component;
             let needed = input
-                .components
+                .units
                 .iter()
-                .any(|b| b.is_block() && b.needs.iter().any(|n| n.component == c.name));
+                .any(|b| b.is_block() && b.needs.iter().any(|n| n.unit == c.name));
             if !needed || c.foreign.is_some() {
                 continue;
             }
@@ -1404,7 +1404,7 @@ impl Backend {
         // function touches: only a mod with such an entry pays for the records
         // that say so.
         glue.part_states = !remote.is_empty()
-            || input.components.iter().any(|c| {
+            || input.units.iter().any(|c| {
                 c.is_attached()
                     && c.offers
                         .iter()
@@ -1413,7 +1413,7 @@ impl Backend {
             // A brain's hooks write back only what they may change [H3]; so does
             // a function the host is told of: a `pub fn`, or an `internal fn` where
             // the engine reads its callers.
-            || input.components.iter().any(|c| {
+            || input.units.iter().any(|c| {
                 !c.hooks.is_empty()
                     || (c.public
                         && c.fns
@@ -1460,7 +1460,7 @@ impl Backend {
                     callee: patina_ir::Callee::Func(n),
                     ..
                 } = i
-                    && let Some(c) = n.strip_prefix(patina_ir::ADD_COMPONENT)
+                    && let Some(c) = n.strip_prefix(patina_ir::ADD_UNIT)
                     && let Ok(c) = c.parse::<usize>()
                 {
                     added.insert(c);
@@ -1468,7 +1468,7 @@ impl Backend {
             });
         }
         for c in added {
-            let comp = &input.components[c];
+            let comp = &input.units[c];
             let mut parts = Vec::new();
             for p in &frames[c].parts {
                 let bytes = decls::default_bytes(
@@ -1499,7 +1499,7 @@ impl Backend {
             .any(|f| calls(&f.body, patina_ir::lower::task_rt::ON_EVENT));
         // A `pub fn` that waits, which another mod's call waits on: its task's state
         // [crossmod-1 W].
-        glue.serves_waits = input.components.iter().any(|c| {
+        glue.serves_waits = input.units.iter().any(|c| {
             c.fns
                 .iter()
                 .any(|f| patina_sema::waiting::answers_from_task(c, f))
@@ -1560,7 +1560,7 @@ impl Backend {
             .collect();
         // A brush's code calls its own members, over the stroke's data [rung 16].
         let brush_names: Vec<String> = input
-            .components
+            .units
             .iter()
             .filter(|c| c.is_brush() && c.foreign.is_none())
             .map(|c| c.name.clone())
@@ -1571,7 +1571,7 @@ impl Backend {
         // A gizmo's code calls its own members too: it runs in the editor's
         // sandbox [E5; rung 18].
         let gizmo_names: Vec<String> = input
-            .components
+            .units
             .iter()
             .filter(|c| c.is_gizmo() && c.foreign.is_none())
             .map(|c| c.name.clone())
@@ -1582,7 +1582,7 @@ impl Backend {
         // Client code [P6; rung 14]: the shapes' encoders and the sockets its code
         // calls, each only when it does, and its faults returning instead of trapping.
         let client_names: Vec<String> = input
-            .components
+            .units
             .iter()
             .filter(|c| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
             .map(|c| c.name.clone())
@@ -1590,7 +1590,7 @@ impl Backend {
         glue.client_components.replace(client_names.clone());
         glue.block_components.replace(
             input
-                .components
+                .units
                 .iter()
                 .filter(|c| c.is_block())
                 .map(|c| c.name.clone())
@@ -1599,16 +1599,16 @@ impl Backend {
         // The components a block needs that keep items or coins [B3].
         glue.block_cells.replace(
             input
-                .components
+                .units
                 .iter()
                 .filter(|c| {
                     c.is_attached()
                         && c.foreign.is_none()
                         && decls::holds_cells(c)
                         && input
-                            .components
+                            .units
                             .iter()
-                            .any(|b| b.is_block() && b.needs.iter().any(|n| n.component == c.name))
+                            .any(|b| b.is_block() && b.needs.iter().any(|n| n.unit == c.name))
                 })
                 .map(|c| c.name.clone())
                 .collect(),
@@ -1834,7 +1834,7 @@ impl Backend {
                 let Some((comp, req)) = rest.split_once('.') else {
                     continue;
                 };
-                let found = input.components.iter().find_map(|c| {
+                let found = input.units.iter().find_map(|c| {
                     let h = c
                         .handlers
                         .iter()
@@ -1975,7 +1975,7 @@ impl Backend {
         // a `cell` brush per target and an `on stroke` brush over the stroke's area,
         // its code returning at a fault.
         let brushes: Vec<brushes::Brush<'_>> = input
-            .components
+            .units
             .iter()
             .enumerate()
             .filter(|(_, c)| c.is_brush() && c.foreign.is_none())
@@ -2025,13 +2025,8 @@ impl Backend {
         if !brushes.is_empty() {
             points.push(brushes::export(&mut m, &brushes, input.prelude)?);
         }
-        let gizmos = gizmos::of_components(
-            &m,
-            input.key_ns,
-            input.components,
-            input.foreign,
-            input.prelude,
-        )?;
+        let gizmos =
+            gizmos::of_components(&m, input.key_ns, input.units, input.foreign, input.prelude)?;
         if !gizmos.is_empty() {
             points.push(gizmos::export(&mut m, &gizmos)?);
         }
@@ -2042,7 +2037,7 @@ impl Backend {
         let emitted: Vec<(String, String)> = glue.emits.borrow().iter().cloned().collect();
         for (component, event) in &emitted {
             let found = input
-                .components
+                .units
                 .iter()
                 .find(|c| c.name == *component)
                 .and_then(|c| c.event(event).map(|(_, e)| (c, e)));
@@ -2107,7 +2102,7 @@ impl Backend {
             m.functions.push(f);
         }
         for &(ci, fi) in &remote {
-            let f = &input.components[ci].fns[fi];
+            let f = &input.units[ci].fns[fi];
             let mut params = Vec::new();
             for p in &f.params {
                 params.extend(patina_ir::lower::flat(p.ty));
@@ -2119,7 +2114,7 @@ impl Backend {
                 &frames,
                 ci,
                 f,
-                &reach(input.components, ci),
+                &reach(input.units, ci),
                 &params,
                 &results,
                 access,
@@ -2143,7 +2138,7 @@ impl Backend {
         // The reader of a waiting call's result, for the mod's own function waited on
         // from another entity: the result comes on the task's key as it does across
         // mods [M3; patina-1.0.md 166].
-        for c in input.components.iter().filter(|c| c.foreign.is_none()) {
+        for c in input.units.iter().filter(|c| c.foreign.is_none()) {
             for f in &c.fns {
                 let name = patina_ir::remote_answer_entry(&f.qualified);
                 if m.function(&name).is_none() && scan::module_calls(&m, &name) {
@@ -2160,7 +2155,7 @@ impl Backend {
         // emits is heard in runs of their own). When none offers one, the run's
         // frames stay where they are across the call: the callee can neither see
         // nor change them [ladder-on-base, the cross-mod fuel].
-        let comes_back = input.components.iter().any(|c| !c.offers.is_empty());
+        let comes_back = input.units.iter().any(|c| !c.offers.is_empty());
         {
             let key = |a: u16| glue.amount_key(&format!("#{a}")).unwrap_or_default();
             for c in input.foreign {
@@ -2316,7 +2311,7 @@ impl Backend {
         let near = |t: usize| {
             offers::crosses(input.prelude, t as u16)
                 && (wide
-                    || !input.components.iter().any(|c| {
+                    || !input.units.iter().any(|c| {
                         (c.is_attached() || c.is_block())
                             && c.offers.iter().any(|(o, _)| *o as usize == t)
                     }))
@@ -2417,7 +2412,7 @@ impl Backend {
                 .own
                 .iter()
                 .filter(|(_, entry)| {
-                    input.components.iter().enumerate().any(|(ci, c)| {
+                    input.units.iter().enumerate().any(|(ci, c)| {
                         c.fns.iter().enumerate().any(|(fi, f)| {
                             patina_ir::remote_entry(&f.qualified) == *entry
                                 && input
@@ -2484,7 +2479,7 @@ impl Backend {
                 )
             } else {
                 let own: Vec<u64> = input
-                    .components
+                    .units
                     .iter()
                     .filter(|c| c.is_attached() && c.offers.iter().any(|(o, _)| *o as usize == t))
                     .map(part_id)
@@ -2503,7 +2498,7 @@ impl Backend {
             // The mod's own, or a dependency's, keyed in its namespace
             // (`base:health`) [ladder-on-base C3].
             let Some(c) = input
-                .components
+                .units
                 .iter()
                 .chain(input.foreign)
                 .find(|c| c.is_attached() && c.name == *name)
@@ -2525,7 +2520,7 @@ impl Backend {
         // host searches for it and hands its events from a mod this one doesn't
         // depend on [crossmod-1 E1, E6].
         traits_used.extend(asked_traits);
-        for c in input.components {
+        for c in input.units {
             for h in &c.handlers {
                 if let Some((owner, _)) = &h.script
                     && let Some(name) = patina_sema::items::owner_trait(owner)
@@ -2560,7 +2555,7 @@ impl Backend {
         // to know the run may go [K2a].
         for fr in &frames {
             for n in &fr.component.needs {
-                if let Some(&id) = glue.foreign_types.get(&n.component)
+                if let Some(&id) = glue.foreign_types.get(&n.unit)
                     && !all_parts.contains(&id)
                 {
                     all_parts.push(id);
@@ -2571,7 +2566,7 @@ impl Backend {
         // (`with CoinPurse`): read through the bundle by the component's type
         // [X4; rung 13].
         for c in input.foreign {
-            let name = patina_ir::lower::has_component(&c.name);
+            let name = patina_ir::lower::has_unit_entry(&c.name);
             if m.functions.iter().any(|f| calls(&f.body, &name)) {
                 let module = c.foreign.as_deref().unwrap_or_default();
                 let id = xcalls::component_type(input.prelude.key_ns(module), &c.name);
@@ -2582,7 +2577,7 @@ impl Backend {
         }
         // A creature's hooks: what its brain files name, and what another mod's
         // may [H2, X4].
-        let hooks = hooks::hooks(input.prelude, input.components, &|c| c.public);
+        let hooks = hooks::hooks(input.prelude, input.units, &|c| c.public);
         // Paused calls: the functions that wait, their sites, and `start` [M2, M3].
         let state = m.global(0);
         let mut resumables = Vec::new();
@@ -2594,7 +2589,7 @@ impl Backend {
         let mut hook_waits: Vec<patina_ir::lower::WaitSite> = Vec::new();
         for (ci, body, lowered) in &input.bodies {
             let BodyRef::Fn(fi) = body else { continue };
-            let f = &input.components[*ci].fns[*fi];
+            let f = &input.units[*ci].fns[*fi];
             if !f.waits {
                 continue;
             }
@@ -2622,7 +2617,7 @@ impl Backend {
                 results: patina_ir::lower::flat_result(f.ret, f.fails),
                 label: labels.get(&(*ci, *body)).copied().unwrap_or(0),
             });
-            reaches.push(reach(input.components, *ci));
+            reaches.push(reach(input.units, *ci));
             wait_sites.extend(lowered.sites_wait.iter().cloned());
         }
         // A started call keeps the player whose run started it at its stack's
@@ -2634,7 +2629,7 @@ impl Backend {
         }
         // `on load`: a component whose paused call was lost hears it [M4].
         let mut loads: Vec<tasks::WorldDispatch<'_>> = Vec::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             for (hi, h) in c.handlers.iter().enumerate() {
                 if h.script.is_none() && Some(h.event_id) == self.resolved.load_event {
                     loads.push(tasks::WorldDispatch {
@@ -2645,7 +2640,7 @@ impl Backend {
                             .get(&(ci, BodyRef::Handler(hi)))
                             .copied()
                             .unwrap_or(0),
-                        reach: reach(input.components, ci),
+                        reach: reach(input.units, ci),
                     });
                 }
             }
@@ -2680,7 +2675,7 @@ impl Backend {
             }
             // The end of a task that answers another mod's waiting call, and the
             // host's end of it [crossmod-1 W].
-            for c in input.components {
+            for c in input.units {
                 for f in c
                     .fns
                     .iter()
@@ -2710,7 +2705,7 @@ impl Backend {
                 for f in glue.event_runtime(&mut m, state) {
                     glue::add_once(&mut m, f);
                 }
-                for f in glue.event_decoders(&m, input.components)? {
+                for f in glue.event_decoders(&m, input.units)? {
                     glue::add_once(&mut m, f);
                 }
             }
@@ -2723,7 +2718,7 @@ impl Backend {
                     .any(|n| f.name.starts_with(&format!("{n}.")))
                     && calls(&f.body, patina_ir::lower::START_TASK)
             });
-            let f = glue.spawn(&mut m, input.components, block_starts)?;
+            let f = glue.spawn(&mut m, input.units, block_starts)?;
             m.functions.push(f);
             if block_starts {
                 let f = glue.block_spawn_fn(&mut m)?;
@@ -2755,7 +2750,7 @@ impl Backend {
             // stopped being active [items-1, I-E5].
             let mut item_defaults = std::collections::BTreeMap::new();
             for r in &resumables {
-                let c = &input.components[r.component];
+                let c = &input.units[r.component];
                 if c.is_item() && !item_defaults.contains_key(&r.component) {
                     if !self.resolved.item_tasks {
                         return Err(format!(
@@ -2805,7 +2800,7 @@ impl Backend {
         // carrier that handle them [M1].
         let mut world: Vec<tasks::WorldDispatch<'_>> = Vec::new();
         let mut world_bits = 0u64;
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             for (hi, h) in c.handlers.iter().enumerate() {
                 if h.script.is_some() {
                     continue;
@@ -2822,7 +2817,7 @@ impl Backend {
                         .get(&(ci, BodyRef::Handler(hi)))
                         .copied()
                         .unwrap_or(0),
-                    reach: reach(input.components, ci),
+                    reach: reach(input.units, ci),
                 });
             }
         }
@@ -2866,7 +2861,7 @@ impl Backend {
         let mut block_timer_decls: Vec<decls::BlockTimerDecl> = Vec::new();
         let mut block_catch_ups: Vec<String> = Vec::new();
         let mut block_events: Vec<(String, u8)> = Vec::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             if !c.is_block() || c.handlers.is_empty() {
                 continue;
             }
@@ -2879,13 +2874,13 @@ impl Backend {
             let mut held = Vec::new();
             for n in &c.needs {
                 let Some(ni) = input
-                    .components
+                    .units
                     .iter()
-                    .position(|x| x.name == n.component && x.is_attached() && x.foreign.is_none())
+                    .position(|x| x.name == n.unit && x.is_attached() && x.foreign.is_none())
                 else {
                     continue;
                 };
-                let hc = &input.components[ni];
+                let hc = &input.units[ni];
                 // Coins and maps of items or coins are kept in the engine's cells on
                 // the block, which an engine without them has none of [B3].
                 let cells = decls::holds_cells(hc);
@@ -3122,7 +3117,7 @@ impl Backend {
         }
         // Clients' requests [A7]: one function each, run from the entity system.
         let mut requests: Vec<requests::RequestDispatch<'_>> = Vec::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             for (hi, h) in c.handlers.iter().enumerate() {
                 if h.call_name.is_none() {
                     continue;
@@ -3147,7 +3142,7 @@ impl Backend {
                     component: ci,
                     handler: h,
                     label: *label,
-                    reach: reach(input.components, ci),
+                    reach: reach(input.units, ci),
                     cases,
                 });
             }
@@ -3180,7 +3175,7 @@ impl Backend {
         // entity system.
         let mut closes: Vec<screens::CloseDispatch<'_>> = Vec::new();
         if let Some((event, _)) = self.resolved.screen_closed {
-            for (ci, c) in input.components.iter().enumerate() {
+            for (ci, c) in input.units.iter().enumerate() {
                 for (hi, h) in c.handlers.iter().enumerate() {
                     if h.event_id != event || h.script.is_some() {
                         continue;
@@ -3192,7 +3187,7 @@ impl Backend {
                         component: ci,
                         handler: h,
                         label: *label,
-                        reach: reach(input.components, ci),
+                        reach: reach(input.units, ci),
                     });
                 }
             }
@@ -3232,7 +3227,7 @@ impl Backend {
         }
         // Each item's runs, by its kind and its handlers [items-1].
         let mut item_runs: Vec<item_kinds::ItemRun<'_>> = Vec::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             if !c.is_item() || c.handlers.is_empty() {
                 continue;
             }
@@ -3283,8 +3278,8 @@ impl Backend {
                 // A placed thing's event: heard on every entity that has the
                 // component, found as a query for it finds them.
                 if matches!(d.event, DispatchEvent::From(..)) {
-                    let c = &input.components[d.component];
-                    let query = patina_ir::query_component_entry(&c.name);
+                    let c = &input.units[d.component];
+                    let query = patina_ir::query_unit_entry(&c.name);
                     if m.function(&query).is_none() {
                         let f = Glue::query_component_fn(&mut m, &c.name, part_id(c));
                         m.functions.push(f);
@@ -3443,7 +3438,7 @@ impl Backend {
                         .map_or(0, |v| 1 << v.2),
                 };
                 entity_kinds |= kind;
-                let logical = decls::snake(&input.components[d.component].name);
+                let logical = decls::snake(&input.units[d.component].name);
                 match scope.entity.iter_mut().find(|(c, _)| *c == logical) {
                     Some((_, kinds)) => *kinds |= kind,
                     None => scope.entity.push((logical, kind)),
@@ -3453,7 +3448,7 @@ impl Backend {
             // Item scopes: the equip events of each item's stacks, whoever holds
             // them, by its base component's key [items-1].
             for run in &item_runs {
-                let c = &input.components[run.component];
+                let c = &input.units[run.component];
                 let mut kinds = 0u64;
                 if run.equipped.is_some() || run.load.is_some() {
                     kinds |= 1 << self.resolved.equipped_bit;
@@ -3478,7 +3473,7 @@ impl Backend {
         let mut timer_decls: Vec<decls::TimerDecl> = Vec::new();
         if glue.timers.is_some() {
             let mut all: Vec<timers::Timer> = Vec::new();
-            for (ci, c) in input.components.iter().enumerate() {
+            for (ci, c) in input.units.iter().enumerate() {
                 // A block's timers are the engine's block timers [B4].
                 if c.is_block() {
                     continue;
@@ -3500,7 +3495,7 @@ impl Backend {
                         id,
                         name,
                         run: f.qualified.clone(),
-                        reach: reach(input.components, ci),
+                        reach: reach(input.units, ci),
                         decl: run.decl,
                         at: first_pos(&run.body),
                         starts: c.handlers[hi].every.as_deref() == Some("start"),
@@ -3542,7 +3537,7 @@ impl Backend {
         }
         // `me.<item>` in client code: the item's synced vars as the local player's
         // machine shows them [items-1, R12.3].
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             let name = crate::dialect::held::held_item_name(ci);
             if c.is_item()
                 && m.function(&name).is_none()
@@ -3572,7 +3567,7 @@ impl Backend {
         // A component whose older releases saved an optional of a niche by its value
         // has one too, which carries a saved none as `None` [R9-4].
         let ups: Vec<upgrade::Upgrade<'_>> = input
-            .components
+            .units
             .iter()
             .enumerate()
             .filter_map(|(component, sig)| {
@@ -3632,7 +3627,7 @@ impl Backend {
         // An item's plain press runs in its reaction instead, for the stack it names
         // (below) [items-1, R8].
         let mut item_presses: Vec<(usize, usize)> = Vec::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             for (hi, h) in c.handlers.iter().enumerate() {
                 if !self.server_press(c, h) || !labels.contains_key(&(ci, BodyRef::Handler(hi))) {
                     continue;
@@ -3743,7 +3738,7 @@ impl Backend {
             preds.push(predicted::Handler {
                 component: *ci,
                 index: *hi,
-                comp: &input.components[*ci],
+                comp: &input.units[*ci],
                 sig,
                 // It reads and changes nothing of the body's.
                 reach: Vec::new(),
@@ -3752,7 +3747,7 @@ impl Backend {
             });
         }
         for &(ci, hi) in &item_presses {
-            let c = &input.components[ci];
+            let c = &input.units[ci];
             preds.push(predicted::Handler {
                 component: ci,
                 index: hi,
@@ -3768,7 +3763,7 @@ impl Backend {
                 server_only: true,
             });
         }
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             for (hi, h) in c.handlers.iter().enumerate() {
                 let input_event = Some(h.event_id) == self.resolved.press_event
                     || Some(h.event_id) == self.resolved.release_event;
@@ -3787,7 +3782,7 @@ impl Backend {
                         reach: if c.is_item() {
                             Vec::new()
                         } else {
-                            reach(input.components, ci)
+                            reach(input.units, ci)
                         },
                         item_defaults: if c.is_item() {
                             item_kinds::item_defaults(
@@ -3827,7 +3822,7 @@ impl Backend {
                 domains: decls::FnDomains::System,
             });
             for &c in &p.reach {
-                let s = decls::snake(&input.components[c].name);
+                let s = decls::snake(&input.units[c].name);
                 if !replicated.contains(&s) {
                     replicated.push(s);
                 }
@@ -3846,7 +3841,7 @@ impl Backend {
             let ps = parts(p.comp);
             let mut writes: Vec<String> = Vec::new();
             for &c in &p.reach {
-                for local in synced(&input.components[c]) {
+                for local in synced(&input.units[c]) {
                     if !writes.contains(&local) {
                         writes.push(local);
                     }
@@ -3905,7 +3900,7 @@ impl Backend {
         // runs it on the presser's machine too, where it reads its settings: its
         // settings part goes there as a predicted handler's reach does [E8;
         // ladder-on-base: base-logic's Cooldown, called from a game's predicted press].
-        for c in input.components {
+        for c in input.units {
             if c.is_attached()
                 && c.public
                 && c.fns.iter().any(|f| {
@@ -3921,7 +3916,7 @@ impl Backend {
         // Client code reads the settings of a component it needs [D2], or of one on
         // another entity [D3]: that component's settings part goes to every machine
         // that sees the entity. A body with no summary may read any of its needs'.
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             if c.local_side.is_none() {
                 continue;
             }
@@ -3931,11 +3926,11 @@ impl Backend {
                 .take_while(|((k, _), _)| *k == ci)
                 .map(|(_, a)| a)
                 .collect();
-            for (ni, other) in input.components.iter().enumerate() {
+            for (ni, other) in input.units.iter().enumerate() {
                 if other.local_side.is_some() || other.settings.is_empty() {
                     continue;
                 }
-                let needed = c.needs.iter().any(|n| n.component == other.name);
+                let needed = c.needs.iter().any(|n| n.unit == other.name);
                 let read = (bodies.is_empty() && needed)
                     || bodies.iter().any(|a| a.reads_settings(ni as u16));
                 let s = decls::snake(&other.name);
@@ -3958,17 +3953,13 @@ impl Backend {
                 .filter(|s| s.traits.contains(&(t as u16)) && !input.prelude.is_foreign(&s.name))
             {
                 let Some(ci) = input
-                    .components
+                    .units
                     .iter()
                     .position(|c| c.holder == patina_sema::Holder::Struct(s.ty))
                 else {
                     continue;
                 };
-                let Some(fi) = input.components[ci]
-                    .fns
-                    .iter()
-                    .position(|f| f.name == "step")
-                else {
+                let Some(fi) = input.units[ci].fns.iter().position(|f| f.name == "step") else {
                     continue;
                 };
                 if !labels.contains_key(&(ci, BodyRef::Fn(fi))) {
@@ -3977,7 +3968,7 @@ impl Backend {
                 let kind = motion::Kind {
                     name: s.name.clone(),
                     ty: s.ty,
-                    step: input.components[ci].fns[fi].qualified.clone(),
+                    step: input.units[ci].fns[fi].qualified.clone(),
                 };
                 // A step that reads the player's input needs an engine that sends
                 // it [P4, revised 2026-12-01]; an older one would hand it zeros.
@@ -4026,14 +4017,14 @@ impl Backend {
             }
         }
         for c in 0..frames.len() {
-            let name = patina_ir::lower::has_component(&frames[c].component.name);
+            let name = patina_ir::lower::has_unit_entry(&frames[c].component.name);
             if m.function(&name).is_none() && m.functions.iter().any(|f| calls(&f.body, &name)) {
                 let f = glue.has_fn(&frames, c);
                 m.functions.push(f);
             }
         }
         for c in input.foreign {
-            let name = patina_ir::lower::has_component(&c.name);
+            let name = patina_ir::lower::has_unit_entry(&c.name);
             if m.function(&name).is_none() && m.functions.iter().any(|f| calls(&f.body, &name)) {
                 let f = glue.foreign_has_fn(&mut m, c)?;
                 m.functions.push(f);
@@ -4042,7 +4033,7 @@ impl Backend {
         // `with Brain`: a part of the engine's an entity may have, which the checker
         // takes as a component [F12]: asked of the engine (`brain.has-brain`).
         for t in &input.prelude.types {
-            let name = patina_ir::lower::has_component(&t.name);
+            let name = patina_ir::lower::has_unit_entry(&t.name);
             if m.function(&name).is_none()
                 && patina_sema::items::host_part(input.prelude, &t.name)
                 && m.functions.iter().any(|f| calls(&f.body, &name))
@@ -4054,9 +4045,7 @@ impl Backend {
         // What the mod's components offer to other mods [X3]: each function a
         // `pub` trait promises is one the host runs for another mod's call, by the
         // trait function's id.
-        let offered = offers::offered(input.prelude, input.components, &|c| {
-            reach(input.components, c)
-        });
+        let offered = offers::offered(input.prelude, input.units, &|c| reach(input.units, c));
         let mut offer_entries: Vec<(u64, String)> = Vec::new();
         // The entries of functions that can fail, which answer a failure marked
         // ([`xcalls::FAILED_BIT`]) [crossmod-1].
@@ -4103,7 +4092,7 @@ impl Backend {
                 // The whole mod's index: the dependencies' components come after
                 // the mod's own.
                 let dep = usize::from(ci)
-                    .checked_sub(input.components.len())
+                    .checked_sub(input.units.len())
                     .and_then(|i| input.foreign.get(i))
                     .ok_or_else(|| format!("`{}` names no dependency's component", c.name))?;
                 let module = dep.foreign.as_deref().unwrap_or_default();
@@ -4130,7 +4119,7 @@ impl Backend {
             let def = def.ok_or_else(|| format!("the block `{}` has no definition", c.name))?;
             Ok(blocks::block_offer_id(&def.key))
         };
-        for c in input.components.iter().filter(|c| {
+        for c in input.units.iter().filter(|c| {
             c.is_attached() || c.is_block() || c.is_item() || patina_sema::items::is_glue(c)
         }) {
             for &(t, _) in &c.offers {
@@ -4153,7 +4142,7 @@ impl Backend {
         for o in &offered {
             let tr = &input.prelude.traits[o.trait_id as usize];
             let tf = &tr.fns[o.method];
-            let fi = input.components[o.component]
+            let fi = input.units[o.component]
                 .fns
                 .iter()
                 .position(|f| std::ptr::eq(f, o.func));
@@ -4266,7 +4255,7 @@ impl Backend {
         // take [K5]: each function under the struct's offer id, run as a free call
         // when the library calls the struct the mod wrote in its data
         // (`calls.call-struct`), the struct's bytes first.
-        let struct_offers = offers::struct_offered(input.prelude, input.components);
+        let struct_offers = offers::struct_offered(input.prelude, input.units);
         let mut offering_structs: Vec<(&str, u16)> = Vec::new();
         for o in &struct_offers {
             let tr = &input.prelude.traits[o.trait_id as usize];
@@ -4329,7 +4318,7 @@ impl Backend {
         // no write, and any mod reaches it, as a struct's offer [Q1; the owner's
         // decision, 2026-12-05].
         let scripts =
-            patina_sema::data::script_targets(&input.prelude.scripts_offered, input.components);
+            patina_sema::data::script_targets(&input.prelude.scripts_offered, input.units);
         if !scripts.is_empty() && !glue.resolved.script_calls {
             return Err(format!(
                 "the mod's data names `{}` in a dependency's struct, which the dependency calls through the engine, and this engine can't (`features.script_calls`): build against an engine that has it",
@@ -4337,7 +4326,7 @@ impl Backend {
             ));
         }
         for (written, ci, fi) in &scripts {
-            let c = &input.components[*ci];
+            let c = &input.units[*ci];
             let getter = crate::dialect::brain_getters::world_hook_name(&c.name, &c.fns[*fi].name);
             let qualified = offers::script_fn_name(written);
             let id = offers::function_id(input.mod_id, &qualified);
@@ -4375,7 +4364,7 @@ impl Backend {
         {
             let key = |a: u16| glue.amount_key(&format!("#{a}")).unwrap_or_default();
             let callers_read = self.reads_callers();
-            for (ci, c) in input.components.iter().enumerate() {
+            for (ci, c) in input.units.iter().enumerate() {
                 if !c.is_attached() || !c.public {
                     continue;
                 }
@@ -4392,7 +4381,7 @@ impl Backend {
                         continue;
                     }
                     let access = input.access.get(&(ci, BodyRef::Fn(fi)));
-                    let creach = reach(input.components, ci);
+                    let creach = reach(input.units, ci);
                     let e = glue.component_fn_entry(
                         &mut m,
                         &frames,
@@ -4444,7 +4433,7 @@ impl Backend {
         // crosses as its bytes, a struct's or a place's (X4 batch).
         {
             let key = |a: u16| glue.amount_key(&format!("#{a}")).unwrap_or_default();
-            for c in input.components.iter() {
+            for c in input.units.iter() {
                 let patina_sema::items::Holder::Extend(ty) = c.holder else {
                     continue;
                 };
@@ -4503,7 +4492,7 @@ impl Backend {
             let hreach = if h.world {
                 Vec::new()
             } else {
-                reach(input.components, h.component)
+                reach(input.units, h.component)
             };
             let touch = match access {
                 Some(a) => frames::Touch::of(&frames, a),
@@ -4595,7 +4584,7 @@ impl Backend {
         // for.
         // Client code's one frame system [P6; rung 14].
         let mut frame_runs: Vec<client::FrameRun<'_>> = input
-            .components
+            .units
             .iter()
             .enumerate()
             .filter(|(_, c)| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
@@ -4609,7 +4598,7 @@ impl Backend {
             .map(|(ci, hi, h)| client::FrameRun {
                 component: ci,
                 handler: h,
-                reach: reach(input.components, ci),
+                reach: reach(input.units, ci),
                 access: input.access.get(&(ci, BodyRef::Handler(hi))),
             })
             .collect();
@@ -4618,7 +4607,7 @@ impl Backend {
         // Client code's handlers of `sync` events, on the machines the events
         // reach [C9].
         let sync_runs: Vec<client::SyncRun<'_>> = input
-            .components
+            .units
             .iter()
             .enumerate()
             .filter(|(_, c)| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
@@ -4631,7 +4620,7 @@ impl Backend {
             .filter_map(|(ci, hi, h)| {
                 let (comp, ev) = h.script.as_ref()?;
                 let synced = input
-                    .components
+                    .units
                     .iter()
                     .find(|x| x.name == *comp)
                     .and_then(|x| x.event(ev))
@@ -4639,7 +4628,7 @@ impl Backend {
                 synced.then(|| client::SyncRun {
                     component: ci,
                     handler: h,
-                    reach: reach(input.components, ci),
+                    reach: reach(input.units, ci),
                     key: format!("{}:{}.{ev}", input.key_ns, decls::snake(comp)),
                     access: input.access.get(&(ci, BodyRef::Handler(hi))),
                 })
@@ -4657,8 +4646,8 @@ impl Backend {
             for r in &sync_runs {
                 for &c in &r.reach {
                     for p in &frames[c].parts {
-                        if decls::part_replicates(&input.components[c], p, &replicated)
-                            || decls::client_vars_part(&input.components[c], p)
+                        if decls::part_replicates(&input.units[c], p, &replicated)
+                            || decls::client_vars_part(&input.units[c], p)
                         {
                             read.push(type_id(&p.key(input.key_ns)));
                         }
@@ -4678,7 +4667,7 @@ impl Backend {
                 writes: sync_runs
                     .iter()
                     .flat_map(|r| {
-                        let c = &input.components[r.component];
+                        let c = &input.units[r.component];
                         frames[r.component]
                             .parts
                             .iter()
@@ -4697,7 +4686,7 @@ impl Backend {
         // Client code's presses and releases, this machine's own, once per input
         // tick [P1, P6; client-team, E2].
         let press_runs: Vec<client::PressRun<'_>> = input
-            .components
+            .units
             .iter()
             .enumerate()
             .filter(|(_, c)| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
@@ -4714,7 +4703,7 @@ impl Backend {
                 (press || release).then(|| client::PressRun {
                     component: ci,
                     handler: h,
-                    reach: reach(input.components, ci),
+                    reach: reach(input.units, ci),
                     key,
                     release,
                     access: input.access.get(&(ci, BodyRef::Handler(hi))),
@@ -4743,8 +4732,8 @@ impl Backend {
             for r in &press_runs {
                 for &c in &r.reach {
                     for p in &frames[c].parts {
-                        if decls::part_replicates(&input.components[c], p, &replicated)
-                            || decls::client_vars_part(&input.components[c], p)
+                        if decls::part_replicates(&input.units[c], p, &replicated)
+                            || decls::client_vars_part(&input.units[c], p)
                         {
                             read.push(type_id(&p.key(input.key_ns)));
                         }
@@ -4756,7 +4745,7 @@ impl Backend {
             let mut writes: Vec<u64> = press_runs
                 .iter()
                 .flat_map(|r| {
-                    let c = &input.components[r.component];
+                    let c = &input.units[r.component];
                     frames[r.component]
                         .parts
                         .iter()
@@ -4800,8 +4789,8 @@ impl Backend {
             for r in &frame_runs {
                 for &c in &r.reach {
                     for p in &frames[c].parts {
-                        if decls::part_replicates(&input.components[c], p, &replicated)
-                            || decls::client_vars_part(&input.components[c], p)
+                        if decls::part_replicates(&input.units[c], p, &replicated)
+                            || decls::client_vars_part(&input.units[c], p)
                         {
                             read.push(type_id(&p.key(input.key_ns)));
                         }
@@ -4829,7 +4818,7 @@ impl Backend {
                 writes: frame_runs
                     .iter()
                     .flat_map(|r| {
-                        let c = &input.components[r.component];
+                        let c = &input.units[r.component];
                         frames[r.component]
                             .parts
                             .iter()
@@ -4948,7 +4937,7 @@ impl Backend {
         // list or text): the allocator says so in words, at the statement the run
         // is in, instead of a bare trap. `cabi_realloc` keeps its own, which only
         // traps: the host calls it inside a call of its own (D61).
-        let has_maps = input.components.iter().any(|c| {
+        let has_maps = input.units.iter().any(|c| {
             c.vars
                 .iter()
                 .any(|v| matches!(v.ty, patina_sema::Ty::Map(_)))
@@ -5001,7 +4990,7 @@ impl Backend {
                     .iter()
                     .any(|i| i.module.starts_with("manifold:entity/brain@")),
                 mod_id: input.mod_id,
-                components: input.components,
+                components: input.units,
                 foreign: input.foreign,
                 prelude: input.prelude,
                 systems: &systems,
@@ -5029,7 +5018,7 @@ impl Backend {
                 replicated_settings: &replicated,
                 motion_kinds: &motion_kinds,
                 synced_events: &input
-                    .components
+                    .units
                     .iter()
                     .filter(|c| !c.is_block())
                     .flat_map(|c| {
@@ -5053,7 +5042,7 @@ impl Backend {
                 timers: &timer_decls,
                 block_timers: &block_timer_decls,
                 block_kinds: &input
-                    .components
+                    .units
                     .iter()
                     .enumerate()
                     .filter(|(ci, c)| {
@@ -5094,7 +5083,7 @@ impl Backend {
         // Small functions of the mod's source inlined where its source calls them
         // (`patina_ir::opt::inline`): functions that do not wait, outside client code.
         let client_components: Vec<&str> = input
-            .components
+            .units
             .iter()
             .filter(|c| c.local_side.is_some())
             .map(|c| c.name.as_str())
@@ -5143,7 +5132,7 @@ impl Backend {
         let component = patina_wasm::component::componentize(&core.bytes, &self.resolve, world)?;
         let contract_toml = package::contract_toml(&self.bundle, &component)?;
         let replicated_parts = input
-            .components
+            .units
             .iter()
             .flat_map(|c| {
                 let replicated = &replicated;
@@ -5165,7 +5154,7 @@ impl Backend {
         // Each item's state, declared as the mod's item components, and its kind's
         // patch that carries them [items-1].
         let mut item_files = Vec::new();
-        for c in input.components.iter().filter(|c| c.is_item()) {
+        for c in input.units.iter().filter(|c| c.is_item()) {
             let version_of = |part: &Part| {
                 (
                     u32::from((input.persist)(&part.local_id).max(1)),
@@ -5211,7 +5200,7 @@ impl Backend {
             ))
             .chain(decls::block_component_files(
                 input.key_ns,
-                input.components,
+                input.units,
                 input.persist,
             ))
             .chain(item_files)

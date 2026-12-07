@@ -1484,7 +1484,7 @@ pub fn block_component_files(
     {
         let blocks: Vec<&str> = components
             .iter()
-            .filter(|b| b.is_block() && b.needs.iter().any(|n| n.component == c.name))
+            .filter(|b| b.is_block() && b.needs.iter().any(|n| n.unit == c.name))
             .filter_map(|b| b.block()?.def.as_ref().map(|d| d.key.as_str()))
             .collect();
         if blocks.is_empty() {
@@ -1530,7 +1530,7 @@ pub fn block_component_files(
         let undo = if holds_cells(c) { "Exclude" } else { "Include" };
         let needing: Vec<String> = components
             .iter()
-            .filter(|b| b.is_block() && b.needs.iter().any(|n| n.component == c.name))
+            .filter(|b| b.is_block() && b.needs.iter().any(|n| n.unit == c.name))
             .map(|b| format!("`{}`", b.name))
             .collect();
         out.push((

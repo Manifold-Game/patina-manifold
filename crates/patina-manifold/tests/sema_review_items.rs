@@ -63,7 +63,7 @@ fn s4_negative_starting_values_are_kept() {
 ",
     );
     assert!(d.is_empty(), "{d:?}");
-    let v = &items.components[0].vars;
+    let v = &items.units[0].vars;
     let got: Vec<(&str, Ty, &Const)> = v.iter().map(|v| (v.name.as_str(), v.ty, &v.init)).collect();
     assert_eq!(
         got,
@@ -96,7 +96,7 @@ fn s4_a_whole_number_or_a_bare_zero_starts_a_float_or_a_quantity() {
 ",
     );
     assert!(d.is_empty(), "{d:?}");
-    let c = &items.components[0];
+    let c = &items.units[0];
     assert_eq!(c.vars[0].init, Const::float(1.0));
     assert_eq!(
         (c.vars[1].ty, &c.vars[1].init),
@@ -151,7 +151,7 @@ component N {
 ",
     );
     assert!(d.is_empty(), "{d:?}");
-    let v = &items.components[0].vars;
+    let v = &items.units[0].vars;
     let Some(Ty::Enum(phase)) = p.ty("Phase") else {
         panic!()
     };
@@ -176,7 +176,7 @@ component N {
     let Some(Ty::Enum(phase)) = p.ty("Phase") else {
         panic!()
     };
-    let v = &items.components[0].vars;
+    let v = &items.units[0].vars;
     assert_eq!(v[0].init, Const::Enum(phase, 1));
     assert_eq!(v[1].init, Const::Enum(phase, 0));
 }
@@ -291,7 +291,7 @@ fn mod_checks(src: &str) -> Vec<(u32, &'static str, String)> {
     let ix = LineIndex::new(src);
     patina_sema::items::check_mod(
         &p,
-        &items.components,
+        &items.units,
         &conserved_ranges,
         patina_sema::dialect::data_only(),
     )
@@ -470,7 +470,7 @@ fn bk5_a_key_that_is_two_kinds_is_the_one_its_type_says() {
             dialect: patina_sema::dialect::data_only(),
         },
     );
-    let s = &items.components[0].settings;
+    let s = &items.units[0].settings;
     let got: Vec<(&str, Ty)> = s.iter().map(|s| (s.name.as_str(), s.ty)).collect();
     assert_eq!(
         got,
@@ -514,7 +514,7 @@ fn a_race_is_named_by_what_its_arms_wait_for() {
 ";
     let (mut items, p, d) = items(src);
     assert!(d.is_empty(), "{d:?}");
-    patina_sema::items::mark_waits(&mut items.components);
+    patina_sema::items::mark_waits(&mut items.units);
     let parse = parse_file(src);
     let sf = ast::SourceFile::cast(&parse.tree).unwrap();
     let comp = patina_sema::surface::Words(&surface())
@@ -522,14 +522,14 @@ fn a_race_is_named_by_what_its_arms_wait_for() {
         .next()
         .unwrap();
     let members: Vec<_> = comp.members().collect();
-    let (fi, f) = items.components[0].func("run").unwrap();
+    let (fi, f) = items.units[0].func("run").unwrap();
     let ast::Member::Fn(syntax) = members[f.member_index] else {
         panic!()
     };
     let assets = Assets::default();
     let checked = check_body(
         CheckCx {
-            components: &items.components,
+            units: &items.units,
             prelude: &p,
             assets: &assets,
             conserved: &[],

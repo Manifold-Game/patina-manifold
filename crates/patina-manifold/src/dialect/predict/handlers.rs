@@ -474,7 +474,7 @@ pub(super) fn check(
         diags.extend(out.into_iter().map(|d| d.in_file(b.file)));
         if let (true, Which::Handler(hi)) = (predicted, b.which) {
             effects.push(HandlerEffects {
-                component: b.component,
+                unit: b.component,
                 handler: hi,
                 name: comp.handlers[hi].display_name(&comp.name),
                 sites,

@@ -31,7 +31,7 @@
 
 use crate::kinds::ManifoldKinds;
 use patina_ir::build::{FnBuilder, i32c, i64c, l};
-use patina_ir::lower::has_component;
+use patina_ir::lower::has_unit_entry;
 use patina_ir::{BinOp, Expr, Function, GlobalId, Inst, MemTy, Module, Operand, UnOp, ValTy};
 use patina_sema::{HandlerSig, UnitSig};
 
@@ -209,7 +209,7 @@ impl Glue<'_> {
     /// (its base part), through the bundle of the call or system running.
     pub fn has_fn(&self, frames: &[Frame<'_>], c: usize) -> Function {
         let mut b = FnBuilder::new(
-            has_component(&frames[c].component.name),
+            has_unit_entry(&frames[c].component.name),
             vec![ValTy::I64],
             vec![ValTy::I32],
         );

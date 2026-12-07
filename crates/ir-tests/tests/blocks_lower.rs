@@ -357,7 +357,7 @@ fn a_block_timer_is_worked_out_from_its_numbers_and_settings() {
         let t = crate::support::typed(src, a);
         let errors: Vec<_> = t.diagnostics.iter().filter(|d| d.is_error()).collect();
         assert!(errors.is_empty(), "{errors:#?}");
-        let bloom = t.components.iter().find(|c| c.name == "Bloom").unwrap();
+        let bloom = t.units.iter().find(|c| c.name == "Bloom").unwrap();
         bloom
             .handlers
             .iter()

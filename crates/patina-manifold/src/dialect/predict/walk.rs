@@ -295,7 +295,7 @@ impl Pass<'_> {
     fn is_held(&self, then: &[Stmt]) -> bool {
         matches!(
             then,
-            [Stmt::Expr(Expr { kind: ExprKind::Start { component, func, .. }, .. })]
+            [Stmt::Expr(Expr { kind: ExprKind::Start { unit: component, func, .. }, .. })]
                 if self
                     .components
                     .get(*component as usize)
@@ -470,7 +470,7 @@ impl Pass<'_> {
             }
             ExprKind::RemoteCall {
                 entity,
-                component,
+                unit: component,
                 func,
                 args,
                 ..
@@ -504,7 +504,7 @@ impl Pass<'_> {
             }
             ExprKind::Start { .. } => (w.found)(Op::Start, at, w.in_server, w.stmt),
             // A component added: the server's to do [rung 13].
-            ExprKind::AddComponent { .. } => (w.found)(
+            ExprKind::AddUnit { .. } => (w.found)(
                 Op::Host {
                     name: "add".into(),
                     class: RollbackUse::Authority,
@@ -543,7 +543,7 @@ impl Pass<'_> {
             // world's prediction salt, the player, the input tick and the handler),
             // the same on both machines: nothing to refuse [P7].
             ExprKind::Call {
-                component,
+                unit: component,
                 func,
                 args,
                 ..

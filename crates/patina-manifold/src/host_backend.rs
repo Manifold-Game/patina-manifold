@@ -98,7 +98,7 @@ pub(crate) struct Carried {
 impl Carried {
     pub(crate) fn of(input: &LinkInput<'_>) -> Self {
         let mut niche_carries: BTreeMap<usize, Vec<(String, usize)>> = BTreeMap::new();
-        for (ci, c) in input.components.iter().enumerate() {
+        for (ci, c) in input.units.iter().enumerate() {
             if c.foreign.is_some() {
                 continue;
             }
@@ -213,13 +213,7 @@ impl HostBackend for Backend {
         let scripts = |file: &str| cx.scripts.get(file).map(String::as_str);
         // Screens bind only real, synced state.
         for (path, text) in cx.views {
-            out.extend(screens::check(
-                path,
-                text,
-                cx.key_ns,
-                cx.components,
-                &scripts,
-            ));
+            out.extend(screens::check(path, text, cx.key_ns, cx.units, &scripts));
         }
         // Both ways [C5]: a var the last build's screens showed, taken away or made
         // no longer `sync` since (in `patina watch` and the studio, which hold the
@@ -231,14 +225,14 @@ impl HostBackend for Backend {
             return out;
         };
         let screen_text = |file: &str| cx.views.get(file).map(String::as_str);
-        let (said, standing) = screens::gone(was, cx.key_ns, cx.components, &screen_text, &scripts);
+        let (said, standing) = screens::gone(was, cx.key_ns, cx.units, &screen_text, &scripts);
         out.extend(said);
         // What the next build holds to: what this one's screens show, and the vars
         // still in error, until they are back or no screen binds them.
         *was = cx
             .views
             .iter()
-            .flat_map(|(path, text)| screens::shown(path, text, cx.key_ns, cx.components))
+            .flat_map(|(path, text)| screens::shown(path, text, cx.key_ns, cx.units))
             .chain(standing)
             .collect();
         out
@@ -252,7 +246,7 @@ impl HostBackend for Backend {
         // on a change to a part: a `wait until` that reads only that state is
         // rechecked only when it changes [I5]. Without it, every tick, as before.
         if self.resolved.task_watch_same_tick {
-            names.watch_parts = decls::watch_parts(cx.key_ns, cx.components);
+            names.watch_parts = decls::watch_parts(cx.key_ns, cx.units);
         }
         // Text for each reader: a text value is the engine's message, its key and
         // arguments, translated on the reader's machine [C11; screens-text-1].

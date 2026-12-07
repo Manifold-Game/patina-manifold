@@ -2309,7 +2309,7 @@ impl<'a> Glue<'a> {
                     ));
                 }
                 Inst::Emit {
-                    component,
+                    unit: component,
                     event,
                     public,
                     subject,
@@ -4601,7 +4601,7 @@ impl<'a> Glue<'a> {
         let (handle, raiser_id, values, len) = (b.param(0), b.param(2), b.param(3), b.param(4));
         let zero = Operand::F64(0f64.to_bits());
         let found = b.call_fn(
-            &patina_ir::query_component_entry(&frames[d.component].component.name),
+            &patina_ir::query_unit_entry(&frames[d.component].component.name),
             vec![i32c(0), zero.clone(), zero.clone(), zero.clone(), zero],
             &[ValTy::I32, ValTy::I32],
         );

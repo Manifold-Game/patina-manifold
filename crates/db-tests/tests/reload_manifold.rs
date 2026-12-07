@@ -17,7 +17,7 @@ impl patina_sema::Names for Plain {
     fn enum_name(&self, _: u16) -> String {
         "?".into()
     }
-    fn component_name(&self, _: u16) -> String {
+    fn unit_name(&self, _: u16) -> String {
         "?".into()
     }
     fn conserved_name(&self, _: u16) -> String {
@@ -56,7 +56,7 @@ fn bloom(timers: &str, grow_time: &str) -> Vec<UnitSig> {
     let t = manifold_front().typed(&src, &assets);
     let errors: Vec<_> = t.diagnostics.iter().filter(|d| d.is_error()).collect();
     assert!(errors.is_empty(), "{errors:#?}");
-    t.components
+    t.units
 }
 
 /// Each component's saved parts, as Manifold's backend gives a component's.
@@ -181,7 +181,7 @@ fn typed(src: &str) -> Vec<UnitSig> {
     let t = manifold_front().typed(src, &patina_sema::Assets::default());
     let errors: Vec<_> = t.diagnostics.iter().filter(|d| d.is_error()).collect();
     assert!(errors.is_empty(), "{errors:#?}");
-    t.components
+    t.units
 }
 
 #[test]
@@ -230,7 +230,7 @@ component Lid {
         "{older:#?}"
     );
     let live = Live {
-        adds_components: true,
+        adds_units: true,
         ..Live::default()
     };
     let said = check(

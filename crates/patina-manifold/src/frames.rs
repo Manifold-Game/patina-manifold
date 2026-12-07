@@ -655,7 +655,7 @@ impl Glue<'_> {
         let (has, _, _) = self.read_part(&mut b, m, l(bundle), l(entity), &fr.parts[0])?;
         // And each dependency's component it needs: its base part [K2a].
         for n in &fr.component.needs {
-            if let Some(&id) = self.foreign_types.get(&n.component) {
+            if let Some(&id) = self.foreign_types.get(&n.unit) {
                 let (theirs, _, _) = self.read_type(&mut b, m, l(bundle), l(entity), id)?;
                 b.assign(has, Expr::Bin(BinOp::And, ValTy::I32, l(has), l(theirs)));
             }
@@ -1193,7 +1193,7 @@ impl Glue<'_> {
         let iface = self.bundle_if();
         let (insert_c, insert_sig) = self.import(m, &iface, INSERT)?;
         let mut b = FnBuilder::new(
-            format!("{}{c}", patina_ir::ADD_COMPONENT),
+            format!("{}{c}", patina_ir::ADD_UNIT),
             vec![ValTy::I64, ValTy::I64],
             vec![],
         );

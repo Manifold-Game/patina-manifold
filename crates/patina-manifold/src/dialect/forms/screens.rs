@@ -178,7 +178,7 @@ fn component_keyed(api: &BodyApi<'_>, key: &str) -> Option<String> {
         .map(|c| c.name.clone())
         .or_else(|| {
             prelude
-                .dep_components
+                .dep_units
                 .iter()
                 .find(|(m, n, _)| {
                     format!("{}:{}", prelude.key_ns(m), patina_sema::items::snake(n)) == key

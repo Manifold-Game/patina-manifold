@@ -803,11 +803,7 @@ impl Glue<'_> {
     /// the mod, by its type id.
     pub fn query_component_fn(m: &mut Module, name: &str, component: u64) -> Function {
         let types = Self::type_list(m, &[component]);
-        Self::query_entry(
-            patina_ir::query_component_entry(name),
-            Err((types, 1)),
-            Near::No,
-        )
+        Self::query_entry(patina_ir::query_unit_entry(name), Err((types, 1)), Near::No)
     }
 
     /// [`HOST_CALL`]: `calls.call` on an `offer` target: the host runs the function

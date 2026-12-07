@@ -328,7 +328,7 @@ fn r8_a_built_component_carries_its_shape_and_is_still_a_component() {
     assert_eq!(Some(&shape), s.db.running());
     assert_eq!(shape.parts["cooldown--settings"].replicated, Some(true));
     assert_eq!(shape.parts["frost_staff"].replicated, Some(false));
-    assert!(shape.components.contains_key("frost_staff"));
+    assert!(shape.units.contains_key("frost_staff"));
     wasmparser::Validator::new_with_features(wasmparser::WasmFeatures::all())
         .validate_all(&linked.component)
         .expect("a component with the section validates");

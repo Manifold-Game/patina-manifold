@@ -86,8 +86,8 @@ pub fn member(
     // The mod's own block type of the name, a dependency's the file imports under
     // it, or the one dependency's that has it [X1]; named by its mod, that mod's.
     let held = match &module {
-        Some(m) => cx.prelude().component_name("", Some(m), &n.text),
-        None => cx.prelude().component_name(&cx.unit().file, None, &n.text),
+        Some(m) => cx.prelude().unit_name("", Some(m), &n.text),
+        None => cx.prelude().unit_name(&cx.unit().file, None, &n.text),
     };
     let own = cx.prelude().module.clone();
     let block = cx.units().iter().find(|c| {
@@ -138,7 +138,7 @@ pub fn member(
         );
         return Some(unknown(cx, call, range));
     }
-    if !called && let Some((a, b)) = cx.prelude().component_clash(&n.text) {
+    if !called && let Some((a, b)) = cx.prelude().unit_clash(&n.text) {
         let d = patina_sema::items::clash_error(&n.text, "block type", a, b, n.range);
         cx.report(d);
         return Some(unknown(cx, call, range));

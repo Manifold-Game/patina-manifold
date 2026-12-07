@@ -92,19 +92,19 @@ pub fn check(
                 );
             }
         } else {
-            for n in c.needs.iter().filter(|n| is_client(&n.component)) {
+            for n in c.needs.iter().filter(|n| is_client(&n.unit)) {
                 out.push(
                     Diagnostic::error(
                         "P0858",
-                        n.component_range,
+                        n.unit_range,
                         format!(
                             "`{}` is client code: a server component can't need it",
-                            n.component
+                            n.unit
                         ),
                     )
                     .help(format!(
                         "client code runs on players' machines only; have `{}` need `{}` instead",
-                        n.component, c.name
+                        n.unit, c.name
                     ))
                     .in_file(&c.file),
                 );
@@ -324,7 +324,7 @@ pub fn check(
                     // that only computes is the same on every machine, and client
                     // code calls it; no other.
                     ExprKind::Call {
-                        component,
+                        unit: component,
                         func,
                         qualified,
                         ..
@@ -350,7 +350,7 @@ pub fn check(
                         e.range,
                         "Amounts are the server's to make and move.".to_string(),
                     )),
-                    ExprKind::AddComponent { .. } => {
+                    ExprKind::AddUnit { .. } => {
                         Some((e.range, "Adding a component is the server's.".to_string()))
                     }
                     _ => None,
@@ -605,7 +605,9 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         Some("asks the engine whether a mod loaded".to_string())
                     }
                     ExprKind::Print { .. } => Some("prints to the script log".to_string()),
-                    ExprKind::AddComponent { component, .. } => Some(format!(
+                    ExprKind::AddUnit {
+                        unit: component, ..
+                    } => Some(format!(
                         "adds `{}` to an entity",
                         components
                             .get(*component as usize)
@@ -648,7 +650,9 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         None => Some("calls the host".to_string()),
                     },
                     ExprKind::Call {
-                        component, func, ..
+                        unit: component,
+                        func,
+                        ..
                     } => {
                         out.push((
                             e.range.start,
@@ -658,7 +662,7 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         None
                     }
                     ExprKind::RemoteCall {
-                        component,
+                        unit: component,
                         func,
                         qualified,
                         ..
@@ -703,7 +707,7 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                     | ExprKind::ThingHandle(_)
                     | ExprKind::ThingOn(..)
                     | ExprKind::OwnThing { .. }
-                    | ExprKind::ComponentOn(..) => Some("asks what an entity offers".to_string()),
+                    | ExprKind::UnitOn(..) => Some("asks what an entity offers".to_string()),
                     ExprKind::Has { with, .. } => {
                         Some(format!("asks whether an entity has {}", with.join(", ")))
                     }

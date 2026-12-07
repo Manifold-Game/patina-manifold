@@ -51,7 +51,7 @@ pub fn name(api: &mut BodyApi<'_>, t: &SyntaxToken, range: TextRange) -> Option<
         // it has no entity [B3; blocks-1b].
         "entity" | "holder" if unit.is_attached() => {
             let b = api.units().iter().find(|c| {
-                c.is(KindClass::PerHandle) && c.needs.iter().any(|n| n.component == unit.name)
+                c.is(KindClass::PerHandle) && c.needs.iter().any(|n| n.unit == unit.name)
             })?;
             let (held, block) = (unit.name.clone(), b.name.clone());
             api.report(Diagnostic::error(
@@ -72,7 +72,7 @@ pub fn name(api: &mut BodyApi<'_>, t: &SyntaxToken, range: TextRange) -> Option<
 /// declares (`Party` of `base:party`).
 fn own_team_kind(api: &BodyApi<'_>) -> bool {
     api.prelude()
-        .component_keys
+        .unit_keys
         .get(&api.unit().name)
         .is_some_and(|key| api.assets().has(key, "team_kind"))
 }

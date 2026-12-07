@@ -41,7 +41,7 @@ fn check(src: &str) -> (Vec<(u32, &'static str, String)>, Vec<Diagnostic>) {
     );
     let mut all = items.diagnostics.clone();
     let sf = ast::SourceFile::cast(&parse.tree).unwrap();
-    for (comp_sig, comp) in items.components.iter().zip(
+    for (comp_sig, comp) in items.units.iter().zip(
         patina_sema::surface::Words(&surface())
             .items(sf, patina_sema::surface::KindClass::Attached),
     ) {
@@ -95,7 +95,7 @@ fn the_counter_checks() {
             dialect: patina_sema::dialect::data_only(),
         },
     );
-    let c = &items.components[0];
+    let c = &items.units[0];
     assert_eq!(c.vars[0].ty, Ty::Int);
     assert_eq!(c.handlers[0].params[0].ty, p.narrowed());
     assert_eq!(c.handlers[0].params[0].filter, Some(p.narrowed()));

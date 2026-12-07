@@ -123,10 +123,14 @@ pub fn player_runs(
         walk(&bodies[i].body.stmts, &mut |n| {
             if let Node::Expr(e) = n
                 && let ExprKind::Call {
-                    component, func, ..
+                    unit: component,
+                    func,
+                    ..
                 }
                 | ExprKind::Start {
-                    component, func, ..
+                    unit: component,
+                    func,
+                    ..
                 } = &e.kind
             {
                 next.push((*component as usize, *func));

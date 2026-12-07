@@ -43,7 +43,7 @@ pub fn backend() -> Option<Arc<Backend>> {
 }
 
 fn body_ref(c: &Compiled, component: usize, qualified: &str) -> BodyRef {
-    let sig = &c.components[component];
+    let sig = &c.units[component];
     if let Some(i) = sig.handlers.iter().position(|h| h.qualified == qualified) {
         return BodyRef::Handler(i);
     }
@@ -61,17 +61,11 @@ fn link(backend: &Backend, c: &Compiled) -> usize {
         mod_id: "game",
         key_ns: "game",
         files: c.module.files.clone(),
-        components: &c.components,
+        units: &c.units,
         bodies: c
             .bodies
             .iter()
-            .map(|b| {
-                (
-                    b.component,
-                    body_ref(c, b.component, &b.qualified),
-                    &b.lowered,
-                )
-            })
+            .map(|b| (b.unit, body_ref(c, b.unit, &b.qualified), &b.lowered))
             .collect(),
         persist: &persist,
         drafts: &[],

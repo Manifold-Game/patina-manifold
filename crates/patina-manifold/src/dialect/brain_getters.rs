@@ -38,8 +38,8 @@ pub fn target_getters(
             let at = c.name_range;
             let body = |qualified: String, locals, params, ty, kind| TypedBody {
                 qualified,
-                component: c.name.clone(),
-                component_index: ci as u16,
+                unit: c.name.clone(),
+                unit_index: ci as u16,
                 kind: BodyKind::Fn,
                 event: String::new(),
                 locals,
@@ -132,8 +132,8 @@ pub fn target_getters(
                 ci,
                 TypedBody {
                     qualified,
-                    component: c.name.clone(),
-                    component_index: ci as u16,
+                    unit: c.name.clone(),
+                    unit_index: ci as u16,
                     kind: BodyKind::Fn,
                     event: String::new(),
                     locals,
@@ -213,7 +213,7 @@ fn world_call(
         .collect();
     Some(ExprKind::RemoteCall {
         entity: Box::new(on),
-        component: ci as u16,
+        unit: ci as u16,
         func: fi,
         qualified: f.qualified.clone(),
         args,

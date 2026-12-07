@@ -493,21 +493,21 @@ impl<'a> Pass<'a> {
                 self.kept(count, Kept::Mint);
             }
             ExprKind::Call {
-                component,
+                unit: component,
                 func,
                 qualified,
                 args,
                 ..
             }
             | ExprKind::Start {
-                component,
+                unit: component,
                 func,
                 qualified,
                 args,
                 ..
             }
             | ExprKind::RemoteCall {
-                component,
+                unit: component,
                 func,
                 qualified,
                 args,

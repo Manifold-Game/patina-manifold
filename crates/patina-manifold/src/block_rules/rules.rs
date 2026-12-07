@@ -211,16 +211,16 @@ pub fn block_need(
     if let Some(held) = held {
         return Some(needed_by_block(block, need, held));
     }
-    if patina_sema::items::handle_part(prelude, block, &need.component).is_some() {
+    if patina_sema::items::handle_part(prelude, block, &need.unit).is_some() {
         return Some(container_need(block, need).into_iter().collect());
     }
-    if patina_sema::items::host_part(prelude, &need.component) {
+    if patina_sema::items::host_part(prelude, &need.unit) {
         return Some(vec![Diagnostic::error(
             "P0456",
-            need.component_range,
+            need.unit_range,
             format!(
                 "`{}` is the engine's, kept on an entity: a block needs a component of its own mod, kept on its cell",
-                need.component
+                need.unit
             ),
         )]);
     }
@@ -238,10 +238,10 @@ pub fn container_need(c: &UnitSig, n: &patina_sema::items::NeedSig) -> Option<Di
     Some(
         Diagnostic::error(
             "P0629",
-            n.component_range,
+            n.unit_range,
             format!(
                 "`{}` names the container the block's cell holds, and the block's definition names no layout for it",
-                n.component
+                n.unit
             ),
         )
         .help(format!(
@@ -534,7 +534,7 @@ pub fn needed_by_block(
     need: &patina_sema::items::NeedSig,
     held: &UnitSig,
 ) -> Vec<Diagnostic> {
-    let at = need.component_range;
+    let at = need.unit_range;
     let name = &held.name;
     let mut why: Vec<String> = Vec::new();
     if held.local_side.is_some() {
@@ -619,13 +619,7 @@ pub fn needed_by_block(
         ));
     }
     // One record a cell for each component: needed once by a block.
-    if block
-        .needs
-        .iter()
-        .filter(|n| n.component == need.component)
-        .count()
-        > 1
-    {
+    if block.needs.iter().filter(|n| n.unit == need.unit).count() > 1 {
         why.push(format!("`{}` needs `{name}` twice", block.name));
     }
     why.into_iter()

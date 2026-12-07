@@ -118,7 +118,7 @@ fn check(src: &str) -> usize {
     let mut errors = items.diagnostics.iter().filter(|d| d.is_error()).count();
     let sf = ast::SourceFile::cast(&parse.tree).unwrap();
     let cx = CheckCx {
-        components: &items.components,
+        units: &items.units,
         prelude: &p,
         assets: &assets,
         conserved: &[],
@@ -126,7 +126,7 @@ fn check(src: &str) -> usize {
     };
     let mut bodies = Vec::new();
     for (ci, (sig, comp)) in items
-        .components
+        .units
         .iter()
         .zip(
             patina_sema::surface::Words(&surface())
@@ -176,7 +176,7 @@ fn check(src: &str) -> usize {
         .collect();
     let texts: BTreeMap<String, String> = [("scripts/t.pta".to_string(), src.to_string())].into();
     let (d, _, _) =
-        patina_manifold::dialect::predict::check(&items.components, &p, "game", &ins, &texts);
+        patina_manifold::dialect::predict::check(&items.units, &p, "game", &ins, &texts);
     errors + d.len()
 }
 

@@ -99,8 +99,7 @@ fn small(name: &str, front: Typed) {
     let stage = |s: &str| only.is_empty() || only == s;
     // `place`, `slots`, `analyze` and `body` run one step of lowering alone.
     if ["place", "slots", "analyze", "body"].contains(&only.as_str()) {
-        let names =
-            patina_ir::lower::Names::of(&front.prelude, &front.components, &front.conserved);
+        let names = patina_ir::lower::Names::of(&front.prelude, &front.units, &front.conserved);
         let index = patina_syntax::LineIndex::new(&front.src);
         for (ci, body, resumable) in &front.bodies {
             match only.as_str() {
@@ -108,7 +107,7 @@ fn small(name: &str, front: Typed) {
                 "slots" => drop(patina_ir::suspend::slots(&body.stmts)),
                 "analyze" => drop(patina_ir::suspend::analyze(body, &names)),
                 _ => {
-                    let layout = patina_ir::frame::layout(&front.components[*ci]);
+                    let layout = patina_ir::frame::layout(&front.units[*ci]);
                     let l =
                         patina_ir::lower::lower_body(body, &layout, &index, 0, *resumable, &names);
                     std::mem::forget(l);

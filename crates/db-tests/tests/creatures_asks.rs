@@ -432,7 +432,7 @@ fn with_brain_asks_the_engine_whether_an_entity_has_a_brain() {
             .any(|i| i.starts_with("manifold:entity/brain") && i.ends_with("#has-brain")),
         "{imported:#?}"
     );
-    let asks = patina_ir::lower::has_component("Brain");
+    let asks = patina_ir::lower::has_unit_entry("Brain");
     assert!(has(&linked, &asks), "the question is a function of its own");
     // The engine says entity 5 has a brain, and nothing else does.
     let mut h = patina_manifold_interp::scripted::Scripted::new();
@@ -471,5 +471,5 @@ fn a_mod_without_with_brain_imports_no_question() {
         !linked.pir.imports.iter().any(|i| i.name == "has-brain"),
         "no `has-brain`"
     );
-    assert!(!has(&linked, &patina_ir::lower::has_component("Brain")));
+    assert!(!has(&linked, &patina_ir::lower::has_unit_entry("Brain")));
 }

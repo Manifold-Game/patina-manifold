@@ -50,8 +50,8 @@ pub fn world_check_body(
     let cond = world_check(timer_code, prelude)?;
     Some(TypedBody {
         qualified: world_check_name(handler),
-        component: timer_code.component.clone(),
-        component_index: timer_code.component_index,
+        unit: timer_code.unit.clone(),
+        unit_index: timer_code.unit_index,
         kind: BodyKind::Fn,
         event: String::new(),
         locals: Vec::new(),

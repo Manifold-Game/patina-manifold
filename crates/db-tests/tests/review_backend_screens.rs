@@ -14,7 +14,7 @@ const COUNTER: &str = "component Counter {
 
 fn screen_errors(ui: &str) -> Vec<(&'static str, String)> {
     let t = manifold_front().typed(COUNTER, &Assets::default());
-    screens::check("ui.ron", ui, "game", &t.components, &|_| None)
+    screens::check("ui.ron", ui, "game", &t.units, &|_| None)
         .into_iter()
         .map(|d| {
             (

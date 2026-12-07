@@ -651,7 +651,7 @@ impl Glue<'_> {
             .get(module)
             .map_or(module, String::as_str);
         let mut b = FnBuilder::new(
-            patina_ir::lower::has_component(&c.name),
+            patina_ir::lower::has_unit_entry(&c.name),
             vec![ValTy::I64],
             vec![ValTy::I32],
         );
@@ -678,7 +678,7 @@ impl Glue<'_> {
         let iface = self.iface(iface);
         let (callee, sig) = self.import(m, &iface, func)?;
         let mut b = FnBuilder::new(
-            patina_ir::lower::has_component(part),
+            patina_ir::lower::has_unit_entry(part),
             vec![ValTy::I64],
             vec![ValTy::I32],
         );

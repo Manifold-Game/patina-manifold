@@ -107,7 +107,7 @@ fn held<'c>(mod_id: &str, components: &'c [UnitSig]) -> Vec<(String, &'c UnitSig
         .filter(|c| {
             components
                 .iter()
-                .any(|b| b.is_block() && b.needs.iter().any(|n| n.component == c.name))
+                .any(|b| b.is_block() && b.needs.iter().any(|n| n.unit == c.name))
         })
         .filter_map(|c| Some((crate::decls::held_part(c)?.key(mod_id), c)))
         .collect()

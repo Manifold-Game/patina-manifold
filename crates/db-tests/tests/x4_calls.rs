@@ -1479,7 +1479,7 @@ fn a_call_to_a_dependencys_component_leaves_whether_the_entity_carries_it_to_the
     let entry = patina_ir::remote_entry("cash::CoinPurse.tip");
     let printed =
         patina_ir::print::function(caller.pir.function(&entry).expect("the call's entry"));
-    let has = patina_ir::lower::has_component("CoinPurse");
+    let has = patina_ir::lower::has_unit_entry("CoinPurse");
     assert!(printed.contains("patina.host.xcall"), "the call: {printed}");
     assert!(!printed.contains(&has), "no read before it: {printed}");
     assert!(

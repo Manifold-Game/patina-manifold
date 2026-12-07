@@ -45,7 +45,7 @@ fn block_file<'a>(a: &'a Analysis, rel: &str) -> Option<&'a BlockDef> {
 
 /// The block component typed from definition `key`: its script [B1].
 fn block_component<'a>(a: &'a Analysis, key: &str) -> Option<&'a UnitSig> {
-    a.components.iter().find(|c| {
+    a.units.iter().find(|c| {
         c.foreign.is_none()
             && c.block()
                 .and_then(|b| b.def.as_ref())

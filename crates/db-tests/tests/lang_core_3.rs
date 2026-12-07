@@ -626,7 +626,7 @@ fn watched(src: &str) -> Vec<(String, Option<patina_sema::thir::Watched>)> {
                 && let ExprKind::Wait(w) = &e.kind
                 && let WaitKind::Until(c) = &w.kind
             {
-                let f = &a.components[*ci].fns[*fi];
+                let f = &a.units[*ci].fns[*fi];
                 out.push((f.name.clone(), watched_reads(c)));
             }
             true
@@ -817,7 +817,7 @@ fn waited(src: &str) -> std::collections::BTreeMap<String, String> {
         let patina_manifold::BodyRef::Fn(fi) = which else {
             continue;
         };
-        let f = &a.components[*ci].fns[*fi];
+        let f = &a.units[*ci].fns[*fi];
         walk(&body.stmts, &mut |n| {
             if let Node::Stmt(Stmt::Let { init, .. }) = n
                 && let ExprKind::Wait(_) = &init.kind

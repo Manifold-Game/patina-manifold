@@ -63,7 +63,7 @@ fn on_each_creature(
     component: &str,
     out: &mut Vec<(String, Diagnostic)>,
 ) {
-    let key = prelude.component_keys.get(component).map(String::as_str);
+    let key = prelude.unit_keys.get(component).map(String::as_str);
     let snake = patina_sema::items::snake(component.rsplit('.').next().unwrap_or(component));
     let written = place.slot.name.as_str();
     let own = place.brains.first().map(String::as_str);
@@ -349,7 +349,7 @@ fn resolve(
             .collect();
         let found: Vec<usize> = theirs
             .iter()
-            .filter(|(_, d)| d.name == fname && comp.is_none_or(|c| d.component == c))
+            .filter(|(_, d)| d.name == fname && comp.is_none_or(|c| d.unit == c))
             .map(|(i, _)| *i)
             .collect();
         match found.as_slice() {
@@ -371,7 +371,7 @@ fn resolve(
                 });
             }
             [first, second, ..] => {
-                let (a, b) = (&deps[*first].component, &deps[*second].component);
+                let (a, b) = (&deps[*first].unit, &deps[*second].unit);
                 say(Diagnostic::error(
                     "P0481",
                     at,
@@ -815,7 +815,7 @@ pub fn check_mod(
             }
             Found::World(ci, fi) => (ci, HookMember::Fn(fi), true),
             Found::Dep(i) => {
-                on_each_creature(place, prelude, assets, &deps[i].component, &mut out);
+                on_each_creature(place, prelude, assets, &deps[i].unit, &mut out);
                 fits_dep(place, &deps[i], prelude, &mut out);
                 continue;
             }

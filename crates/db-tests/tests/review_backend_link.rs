@@ -47,7 +47,7 @@ component Coin_purse {
 ",
         &patina_sema::Assets::default(),
     );
-    let err = distinct_keys(&t.components, &[], &[]).expect_err("one key, two components");
+    let err = distinct_keys(&t.units, &[], &[]).expect_err("one key, two components");
     assert!(
         err.contains("`CoinPurse`") && err.contains("`Coin_purse`") && err.contains("coin_purse"),
         "{err}"

@@ -94,7 +94,7 @@ fn r8_a_part_that_went_away_is_said_once_and_comes_back_as_new() {
     assert_eq!(
         said(&build(&disk, &backend, &[])),
         restart_unless(
-            live(&backend).adds_components,
+            live(&backend).adds_units,
             "this edit needs a restart: `shown` is `Counter`'s first var for this audience, which adds a part (`counter--public`) to the component"
         )
     );
