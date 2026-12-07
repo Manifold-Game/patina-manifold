@@ -21,7 +21,6 @@ use std::time::{Duration, Instant};
 
 use patina_backend::{HostBackend, Linked, ShapeLedger};
 use patina_db::{Analysis, Db, ReloadShape, Stats};
-use patina_host::HostBundle;
 // The session is Manifold's: a mod folder is read as Manifold lays it out (its data,
 // brains, blocks, screens and models; `mod.toml`'s `uses` and `[[extends]]`), and its
 // backend is made from an engine checkout. The command line picks the host
@@ -337,7 +336,7 @@ pub trait Host {
 }
 
 /// A Manifold checkout: the bundle is its contract's files and its content list
-/// (`HostBundle::read_manifold_checkout`).
+/// (`patina_manifold::checkout::read_bundle`).
 pub struct EngineCheckout(pub PathBuf);
 
 impl EngineCheckout {
@@ -363,7 +362,10 @@ impl Host for EngineCheckout {
     fn stamp(&self) -> u64 {
         let mut h = DefaultHasher::new();
         Self::stamp_into(&self.0.join("crates/manifold-wit/wit"), &mut h);
-        Self::stamp_into(&self.0.join(patina_host::ENGINE_CONTENT_DIR), &mut h);
+        Self::stamp_into(
+            &self.0.join(patina_manifold::checkout::ENGINE_CONTENT_DIR),
+            &mut h,
+        );
         let signatures = self.0.join("crates/manifold-contract/signatures.txt");
         if let Ok(meta) = std::fs::metadata(&signatures) {
             meta.len().hash(&mut h);
@@ -373,7 +375,7 @@ impl Host for EngineCheckout {
     }
 
     fn backend(&self) -> Result<Arc<dyn HostBackend>, String> {
-        let bundle = HostBundle::read_manifold_checkout(&self.0)?;
+        let bundle = patina_manifold::checkout::read_bundle(&self.0)?;
         Ok(Arc::new(Backend::new(bundle)?))
     }
 }

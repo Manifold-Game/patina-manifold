@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use patina_host::{HostBundle, Value};
+use patina_host::Value;
 use patina_manifold::Backend;
 use patina_manifold_interp::scripted::Scripted;
 use review_backend_support::*;
@@ -103,8 +103,8 @@ fn a_printed_text_writes_its_key() {
 
 /// The engine's bundle without `diagnostics.log-text`, as an engine built before it.
 fn backend_without_log_text() -> Arc<Backend> {
-    let mut bundle =
-        HostBundle::read_manifold_checkout(&engine().expect("an engine")).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine().expect("an engine"))
+        .expect("the host bundle");
     for (_, files) in &mut bundle.wit.packages {
         for (_, text) in files.iter_mut() {
             *text = text
@@ -124,8 +124,8 @@ fn backend_without_log_text() -> Arc<Backend> {
 
 /// The engine's bundle with `features` off, as an engine built before them says.
 fn backend_without(features: &[&str]) -> Arc<Backend> {
-    let mut bundle =
-        HostBundle::read_manifold_checkout(&engine().expect("an engine")).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine().expect("an engine"))
+        .expect("the host bundle");
     for f in features {
         bundle.description.features.remove(*f);
     }

@@ -1448,9 +1448,8 @@ fn a_score_calls_another_mod_s_function_its_surface_says_computes_only() {
         .collect();
     assert_eq!(codes, ["P0491"]);
     // An engine that refuses a call in `read` mode: the read one is a change too.
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine::engine().expect("an engine"))
-            .expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine::engine().expect("an engine"))
+        .expect("the host bundle");
     bundle
         .description
         .types

@@ -53,7 +53,7 @@ impl Host for Flipped {
     }
 
     fn backend(&self) -> Result<Arc<Backend>, String> {
-        let mut bundle = patina_host::HostBundle::read_manifold_checkout(&self.0)?;
+        let mut bundle = patina_manifold::checkout::read_bundle(&self.0)?;
         let mut flipped = 0;
         for m in bundle
             .description

@@ -719,8 +719,7 @@ fn a_watched_wait_names_its_parts_and_any_other_is_checked_every_tick() {
 #[test]
 fn without_the_engine_s_same_tick_wake_every_wait_until_is_checked_every_tick() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle.description.features.remove("task_watch_same_tick");
     let backend = std::sync::Arc::new(patina_manifold::Backend::new(bundle).expect("a backend"));
     assert!(!backend.resolved.task_watch_same_tick);
@@ -907,8 +906,7 @@ fn a_mod_with_no_event_wait_never_pauses_on_one() {
 #[test]
 fn an_event_wait_needs_an_engine_that_wakes_a_task_on_one() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle.description.features.remove("task_event_waits");
     let backend = std::sync::Arc::new(patina_manifold::Backend::new(bundle).expect("a backend"));
     let b = build(&backend, &[("events.pta", EVENTS)]);

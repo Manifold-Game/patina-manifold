@@ -471,7 +471,7 @@ impl Classes {
             }
         }
         Classes {
-            host: HostBundle::read_manifold_checkout(engine).expect("the host bundle"),
+            host: patina_manifold::checkout::read_bundle(engine).expect("the host bundle"),
             attributes,
         }
     }

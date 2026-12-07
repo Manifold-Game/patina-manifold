@@ -583,8 +583,7 @@ fn server_code_casts_no_client_ray() {
 #[test]
 fn an_engine_without_the_ray_builds_no_mod_that_casts_one() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle
         .description
         .features

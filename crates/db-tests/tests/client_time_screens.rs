@@ -18,14 +18,13 @@ mod review_backend_support;
 
 use std::sync::Arc;
 
-use patina_host::HostBundle;
 use patina_manifold::Backend;
 use review_backend_support::*;
 
 /// The engine's bundle with `World.now` working on `sides`, and `features` on or off.
 fn backend_where(now_sides: &str, features: &[(&str, bool)]) -> Arc<Backend> {
-    let mut bundle =
-        HostBundle::read_manifold_checkout(&engine().expect("an engine")).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine().expect("an engine"))
+        .expect("the host bundle");
     bundle
         .description
         .types

@@ -151,7 +151,7 @@ fn each_claim_is_the_hash_host_json_publishes() {
 fn an_engine_before_payload_claims_is_told_none() {
     use patina_host::schema::TypeDef;
     let Some(engine) = engine() else { return };
-    let mut bundle = patina_host::HostBundle::read_manifold_checkout(&engine).unwrap();
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).unwrap();
     let Some(TypeDef::Struct(fields)) = bundle.schemas.types.get_mut("ModDeclarations") else {
         panic!("`ModDeclarations` is a struct");
     };

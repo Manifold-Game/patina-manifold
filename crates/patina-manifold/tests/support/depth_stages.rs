@@ -35,7 +35,7 @@ pub fn backend() -> Option<Arc<Backend>> {
     if !engine.join("crates/manifold-wit/wit/host.json").exists() {
         return None;
     }
-    let bundle = patina_host::HostBundle::read_manifold_checkout(&engine).ok()?;
+    let bundle = patina_manifold::checkout::read_bundle(&engine).ok()?;
     Some(Arc::new(Backend::new(bundle).ok()?))
 }
 

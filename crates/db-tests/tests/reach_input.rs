@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use patina_host::{HostBundle, Value};
+use patina_host::Value;
 use patina_interp::Val;
 use patina_manifold::Backend;
 use patina_manifold_interp::scripted::Scripted;
@@ -498,7 +498,7 @@ fn errors(backend: &Arc<Backend>, src: &str) -> Vec<(String, String)> {
 #[test]
 fn an_engine_without_contexts_builds_no_mod_that_switches_one() {
     let Some(engine) = engine() else { return };
-    let mut bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle
         .description
         .features
@@ -786,7 +786,7 @@ fn what_the_player_would_use_is_read_as_the_engine_gives_it() {
 #[test]
 fn an_engine_without_use_target_builds_no_mod_that_reads_it() {
     let Some(engine) = engine() else { return };
-    let mut bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle
         .description
         .features
@@ -1207,7 +1207,7 @@ fn server_code_reads_no_use_and_no_device() {
 #[test]
 fn an_engine_without_the_device_view_builds_no_mod_that_reads_it() {
     let Some(engine) = engine() else { return };
-    let mut bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     assert!(
         bundle
             .description

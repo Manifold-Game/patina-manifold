@@ -18,6 +18,7 @@ pub mod brain_defs;
 pub mod brushes;
 pub mod calling;
 pub mod carry;
+pub mod checkout;
 pub mod client;
 pub mod codec;
 pub mod creature;
@@ -3538,7 +3539,7 @@ impl Backend {
         // `me.<item>` in client code: the item's synced vars as the local player's
         // machine shows them [items-1, R12.3].
         for (ci, c) in input.components.iter().enumerate() {
-            let name = patina_ir::lower::held_item_name(ci);
+            let name = crate::dialect::held::held_item_name(ci);
             if c.is_item()
                 && m.function(&name).is_none()
                 && m.functions.iter().any(|f| calls(&f.body, &name))

@@ -157,8 +157,7 @@ fn a_step_reads_the_players_input() {
 #[test]
 fn reading_the_input_needs_an_engine_that_sends_it() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle.description.features.remove("motion_step_input");
     let backend = std::sync::Arc::new(patina_manifold::Backend::new(bundle).expect("a backend"));
     let b = build(&backend, &[("steer.pta", STEER)]);

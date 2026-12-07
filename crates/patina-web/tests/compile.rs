@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use patina::disk::{Disk, MemDisk};
 use patina::driver::{FixedHost, Session};
-use patina_host::HostBundle;
 use patina_manifold::Backend;
 use patina_web::{Request, Response, compile, compile_json, host_from_files};
 
@@ -28,7 +27,7 @@ fn the_host_bundle_read_from_a_requests_files_is_the_checkouts() {
     };
     let files = patina_web::sdk_files(&engine, "sdk").unwrap();
     let from_files = host_from_files(&files, "sdk").unwrap();
-    let native = HostBundle::read_manifold_checkout(&engine).unwrap();
+    let native = patina_manifold::checkout::read_bundle(&engine).unwrap();
     assert_eq!(from_files.digest, native.digest);
     assert_eq!(from_files.wit, native.wit);
     assert_eq!(from_files.engine_content, native.engine_content);
@@ -55,7 +54,7 @@ fn a_request_builds_what_patina_build_builds_from_the_same_folder() {
     let disk = Rc::new(MemDisk::new());
     disk.put("mod/mod.toml", support::MOD_TOML);
     disk.put("mod/scripts/main.pta", support::MAIN);
-    let bundle = HostBundle::read_manifold_checkout(&engine).unwrap();
+    let bundle = patina_manifold::checkout::read_bundle(&engine).unwrap();
     let host = Rc::new(FixedHost::new(Arc::new(Backend::new(bundle).unwrap())));
     let mut session =
         Session::open(disk as Rc<dyn Disk>, host as _, Path::new("mod"), &[]).unwrap();

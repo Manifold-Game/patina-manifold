@@ -58,7 +58,9 @@ pub fn is_bundle(dir: &Path) -> bool {
         && dir
             .join("crates/manifold-contract/signatures.txt")
             .is_file()
-        && dir.join(patina_host::ENGINE_CONTENT_DIR).is_dir()
+        && dir
+            .join(patina_manifold::checkout::ENGINE_CONTENT_DIR)
+            .is_dir()
 }
 
 /// The SDK tracks the install at `root` carries, in order.

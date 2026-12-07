@@ -535,7 +535,7 @@ fn first_error_in<'d>(diags: &'d [Diagnostic], file: &str) -> Option<&'d Diagnos
 
 /// The host bundle of the engine checkout at `engine`.
 pub fn backend(engine: &Path) -> Result<Arc<Backend>, String> {
-    let bundle = patina_host::HostBundle::read_manifold_checkout(engine)?;
+    let bundle = patina_manifold::checkout::read_bundle(engine)?;
     Ok(Arc::new(Backend::new(bundle)?))
 }
 

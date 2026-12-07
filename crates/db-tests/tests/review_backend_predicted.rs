@@ -945,7 +945,7 @@ fn backend_saying(
     predicted: Option<bool>,
 ) -> Option<std::sync::Arc<patina_manifold::Backend>> {
     let engine = engine()?;
-    let mut bundle = patina_host::HostBundle::read_manifold_checkout(&engine).unwrap();
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).unwrap();
     match predicted {
         Some(on) => {
             let table = bundle

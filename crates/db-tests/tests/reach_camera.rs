@@ -938,8 +938,7 @@ fn server_code_moves_no_camera() {
 #[test]
 fn an_engine_without_camera_control_builds_no_mod_that_moves_it() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle
         .description
         .features

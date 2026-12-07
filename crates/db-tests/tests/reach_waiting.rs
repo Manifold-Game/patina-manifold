@@ -32,7 +32,7 @@ stat base:stat/speed
     patina_manifold::assets::add_engine(
         &mut known,
         &engine()
-            .map(|e| patina_host::read_engine_content(&e).unwrap())
+            .map(|e| patina_manifold::checkout::read_engine_content(&e).unwrap())
             .unwrap_or_default(),
     );
     patina_manifold::assets::finish(&mut known);

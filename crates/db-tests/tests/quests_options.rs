@@ -204,9 +204,8 @@ fn every_option_of_a_quest_checks_and_builds() {
 
 /// The engine's backend with the feature `data_server_keys` on or off.
 fn server_keys(on: bool) -> Option<Arc<Backend>> {
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&review_sema_support::engine()?)
-            .expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&review_sema_support::engine()?)
+        .expect("the host bundle");
     if on {
         bundle
             .description

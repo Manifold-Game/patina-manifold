@@ -20,7 +20,7 @@ mod review_backend_support;
 use std::sync::Arc;
 
 use patina_db::{Build, Db};
-use patina_host::{HostBundle, Value};
+use patina_host::Value;
 use patina_ir::text::{Template, hash_words, head, key_of};
 use patina_manifold::{Backend, Linked};
 use patina_manifold_interp::scripted::Scripted;
@@ -28,8 +28,8 @@ use review_backend_support::*;
 
 /// The engine's bundle with `features` on, as an engine that has them would say.
 fn backend_with(features: &[&str]) -> Arc<Backend> {
-    let mut bundle =
-        HostBundle::read_manifold_checkout(&engine().expect("an engine")).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine().expect("an engine"))
+        .expect("the host bundle");
     for f in features {
         bundle.description.features.insert((*f).to_string(), true);
     }
@@ -39,8 +39,8 @@ fn backend_with(features: &[&str]) -> Arc<Backend> {
 /// The engine's bundle with `features` off, as an engine built before them says (the
 /// engine advertises both since data-text-keys E1 and E2).
 fn backend_without(features: &[&str]) -> Arc<Backend> {
-    let mut bundle =
-        HostBundle::read_manifold_checkout(&engine().expect("an engine")).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine().expect("an engine"))
+        .expect("the host bundle");
     for f in features {
         bundle.description.features.remove(*f);
     }

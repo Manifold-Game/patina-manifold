@@ -5,8 +5,8 @@
 
 use std::path::PathBuf;
 
+use patina_host::Value;
 use patina_host::schema::{Payload, Ty};
-use patina_host::{HostBundle, Value};
 
 fn engine() -> Option<PathBuf> {
     let path = std::env::var_os("PATINA_MANIFOLD_ENGINE")
@@ -28,7 +28,7 @@ fn engine() -> Option<PathBuf> {
 #[test]
 fn manifold_bundle_reads() {
     let Some(engine) = engine() else { return };
-    let bundle = HostBundle::read_manifold_checkout(&engine).expect("the bundle reads");
+    let bundle = patina_manifold::checkout::read_bundle(&engine).expect("the bundle reads");
     // host.json: the use event and tell.
     let interacted = bundle.description.event("Entity", "interacted").unwrap();
     assert_eq!(interacted.channel, "entity");
@@ -77,7 +77,7 @@ fn manifold_bundle_reads() {
 #[test]
 fn manifold_says_which_asset_kinds_predicted_code_resolves() {
     let Some(engine) = engine() else { return };
-    let bundle = HostBundle::read_manifold_checkout(&engine).expect("the bundle reads");
+    let bundle = patina_manifold::checkout::read_bundle(&engine).expect("the bundle reads");
     let d = &bundle.description;
     let table = d.assets_predicted.as_ref().expect("the table");
     for kind in d.assets.keys() {

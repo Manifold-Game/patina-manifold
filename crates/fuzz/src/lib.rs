@@ -82,8 +82,7 @@ pub fn backend() -> Option<(Arc<dyn HostBackend>, Assets)> {
     static ONCE: OnceLock<Option<(Arc<dyn HostBackend>, Assets)>> = OnceLock::new();
     ONCE.get_or_init(|| {
         let engine = engine()?;
-        let bundle =
-            patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+        let bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
         let backend: Arc<dyn HostBackend> = Arc::new(Backend::new(bundle).expect("the backend"));
         let text = std::fs::read_to_string(root().join("examples/assets.txt"))
             .expect("examples/assets.txt");
@@ -93,7 +92,8 @@ pub fn backend() -> Option<(Arc<dyn HostBackend>, Assets)> {
             "assets/base/models/player/default.model.ron",
             "(sockets: { \"hand_r\": (node: \"rightItem\") })",
         );
-        let content = patina_host::read_engine_content(&engine).expect("the engine's content list");
+        let content = patina_manifold::checkout::read_engine_content(&engine)
+            .expect("the engine's content list");
         patina_manifold::assets::add_engine(&mut assets, &content);
         patina_manifold::assets::finish(&mut assets);
         Some((backend, assets))

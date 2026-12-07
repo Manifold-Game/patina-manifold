@@ -10,7 +10,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use patina_host::HostBundle;
 use patina_manifold::Backend;
 
 pub fn root() -> PathBuf {
@@ -39,7 +38,9 @@ pub fn engine() -> Option<PathBuf> {
 /// without an engine.
 pub fn engine_content() -> Vec<(String, String)> {
     engine()
-        .map(|e| patina_host::read_engine_content(&e).expect("the engine's content list"))
+        .map(|e| {
+            patina_manifold::checkout::read_engine_content(&e).expect("the engine's content list")
+        })
         .unwrap_or_default()
 }
 
@@ -58,14 +59,14 @@ pub fn add_base_sockets(assets: &mut patina_sema::Assets) {
 
 pub fn backend() -> Option<Arc<Backend>> {
     let engine = engine()?;
-    let bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     Some(Arc::new(Backend::new(bundle).expect("the backend")))
 }
 
 /// The engine's backend as an engine without the contract flags `flags` would be
 /// (what an older engine says).
 pub fn without<S: AsRef<str>>(flags: &[S]) -> Option<Arc<Backend>> {
-    let mut bundle = HostBundle::read_manifold_checkout(&engine()?).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine()?).expect("the host bundle");
     for f in flags {
         bundle.description.features.remove(f.as_ref());
     }
@@ -77,7 +78,7 @@ pub fn without<S: AsRef<str>>(flags: &[S]) -> Option<Arc<Backend>> {
 /// move with them (rung 13, after engine stage 2).
 pub fn with_more_host_events(n: u32) -> Option<Arc<Backend>> {
     use patina_host::schema::{Field, Payload, Prim, Ty, TypeDef, Variant};
-    let mut bundle = HostBundle::read_manifold_checkout(&engine()?).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine()?).expect("the host bundle");
     let Some(TypeDef::Enum(variants)) = bundle.schemas.types.get_mut("HostEvent") else {
         panic!("`HostEvent` is an enum");
     };

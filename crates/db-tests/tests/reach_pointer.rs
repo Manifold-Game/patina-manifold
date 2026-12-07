@@ -14,7 +14,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use patina_host::{HostBundle, Value};
+use patina_host::Value;
 use patina_interp::Val;
 use patina_manifold::Backend;
 use patina_manifold_interp::scripted::Scripted;
@@ -763,7 +763,7 @@ fn server_code_has_no_pointer() {
 /// The engine's host bundle as an engine from before the pointer was published
 /// would have it: no `pointer_view` resource, payload or types.
 fn before_the_pointer() -> Option<Arc<Backend>> {
-    let mut bundle = HostBundle::read_manifold_checkout(&engine()?).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine()?).expect("the host bundle");
     bundle
         .description
         .resources
@@ -813,7 +813,7 @@ fn a_pointer_of_another_shape_is_refused() {
     use patina_host::schema::TypeDef;
     let Some(engine) = engine() else { return };
     // The cursor's two bits the other way round: the names say so.
-    let mut bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     let Some(TypeDef::Struct(fields)) = bundle.schemas.types.get_mut("PointerView") else {
         panic!("`PointerView` is a record");
     };
@@ -828,7 +828,7 @@ fn a_pointer_of_another_shape_is_refused() {
     assert!(msg.contains("the pointer is"), "{msg}");
 
     // A block under it that starts with something else.
-    let mut bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     let Some(TypeDef::Struct(fields)) = bundle.schemas.types.get_mut("PointerHit") else {
         panic!("`PointerHit` is a record");
     };

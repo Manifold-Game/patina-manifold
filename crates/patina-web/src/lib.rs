@@ -58,7 +58,7 @@ const fn parse_stack(s: &str) -> usize {
 /// Where a host bundle's files are in an SDK folder or an engine checkout.
 pub const WIT_DIR: &str = "crates/manifold-wit/wit";
 pub const SIGNATURES: &str = "crates/manifold-contract/signatures.txt";
-pub const ENGINE_CONTENT: &str = patina_host::ENGINE_CONTENT_DIR;
+pub const ENGINE_CONTENT: &str = patina_manifold::checkout::ENGINE_CONTENT_DIR;
 
 /// The files directly in `dir` (not its subfolders) whose names end in `ext`, by
 /// path: as [`HostBundle::read_dir`] lists a folder.
@@ -79,7 +79,7 @@ fn listed<'f>(
         .collect()
 }
 
-/// The host bundle the files under `sdk` hold, read as [`HostBundle::read_manifold_checkout`]
+/// The host bundle the files under `sdk` hold, read as [`patina_manifold::checkout::read_bundle`]
 /// reads a checkout: the WIT packages in `ORDER`'s order, `host.json`, `contract.json`,
 /// the signature list and the engine's content list.
 pub fn host_from_files(files: &BTreeMap<String, String>, sdk: &str) -> Result<HostBundle, String> {

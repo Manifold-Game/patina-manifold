@@ -16,7 +16,6 @@ use std::sync::Arc;
 
 use patina::disk::{Disk, MemDisk};
 use patina::driver::{FixedHost, Session};
-use patina_host::HostBundle;
 use patina_manifold::Backend;
 
 #[path = "../../../db-tests/tests/review_driver_support/sources.rs"]
@@ -46,7 +45,7 @@ pub fn engine() -> Option<PathBuf> {
 
 pub fn backend() -> Option<Arc<Backend>> {
     let engine = engine()?;
-    let bundle = HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     Some(Arc::new(Backend::new(bundle).expect("the backend")))
 }
 

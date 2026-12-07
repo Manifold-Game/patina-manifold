@@ -550,8 +550,7 @@ fn a_move_needs_entity_teleport_in_the_mods_uses() {
 #[test]
 fn an_engine_without_the_body_builds_no_mod_that_moves_one() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     bundle
         .description
         .features

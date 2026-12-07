@@ -251,7 +251,8 @@ fn base_assets() -> &'static patina_sema::Assets {
             patina_sema::Assets::parse(&review_backend_support::read("examples/assets.txt"));
         review_backend_support::add_base_sockets(&mut known);
         let engine = review_backend_support::engine().expect("an engine");
-        let content = patina_host::read_engine_content(&engine).expect("the engine's content list");
+        let content = patina_manifold::checkout::read_engine_content(&engine)
+            .expect("the engine's content list");
         patina_manifold::assets::add_engine(&mut known, &content);
         known
     })

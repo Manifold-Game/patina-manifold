@@ -390,8 +390,7 @@ fn points_are_a_paths_and_the_servers() {
 #[test]
 fn an_engine_without_the_function_builds_no_mod_that_asks_for_points() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     let had = bundle
         .description
         .types
@@ -543,8 +542,7 @@ fn a_followers_speed_is_a_speed_and_its_pause_the_servers() {
 #[test]
 fn an_engine_without_the_function_builds_no_mod_that_pauses() {
     let Some(engine) = engine() else { return };
-    let mut bundle =
-        patina_host::HostBundle::read_manifold_checkout(&engine).expect("the host bundle");
+    let mut bundle = patina_manifold::checkout::read_bundle(&engine).expect("the host bundle");
     let had = bundle
         .description
         .types
