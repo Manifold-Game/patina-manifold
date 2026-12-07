@@ -252,7 +252,7 @@ fn var(cx: &mut ItemApi<'_, '_>, v: ast::VarMember<'_>, index: usize, broken: bo
     // An item's vars go where its stack goes: to everyone who sees it, or to its
     // holder [O6]. Neither a screen nor a team is about an item [C4, M6].
     if (is_item || cx.unit().local_side.is_some())
-        && matches!(var.audience, Audience::Viewers | Audience::Team(_))
+        && matches!(var.audience, Audience::Viewers | Audience::Group(_))
         && let Some(s) = cx.cx().words().replicate(v.modifiers())
     {
         cx.report(

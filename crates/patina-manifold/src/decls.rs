@@ -14,6 +14,19 @@ use std::collections::BTreeMap;
 use patina_host::{HostBundle, Value};
 use patina_sema::{Audience, Const, HostPrelude, Repr, Ty, UnitSig};
 
+/// The part suffix the engine names an audience by (host-api, "Components compile
+/// to parts"): `public`, `owner`, `viewers`, or a team kind's `team-` and its type id
+/// in 16 hex digits; `None` for the server's own vars, in the base part.
+pub fn part_suffix(audience: Audience) -> Option<String> {
+    match audience {
+        Audience::Authority => None,
+        Audience::Public => Some("public".into()),
+        Audience::Owner => Some("owner".into()),
+        Audience::Viewers => Some("viewers".into()),
+        Audience::Group(kind) => Some(format!("team-{kind:016x}")),
+    }
+}
+
 /// `CoinPurse` → `coin_purse`.
 /// A dependency's component held under its mod's name (`beltworks.Conveyor`, X1)
 /// is keyed by its own name.
@@ -137,7 +150,7 @@ pub fn parts(c: &UnitSig) -> Vec<Part> {
         settings: false,
     }];
     for (i, v) in c.vars.iter().enumerate() {
-        let local_id = match v.audience.part_suffix() {
+        let local_id = match part_suffix(v.audience) {
             // A client component's vars are each machine's own: a client-only part
             // beside its replicated one [P6; rung 14, E5].
             None if c.local_side.is_some() => format!("{base}--client"),

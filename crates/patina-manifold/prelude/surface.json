@@ -127,6 +127,9 @@
     "block_as": "block_at",
     "open_block_screen": "open_screen"
   },
+  "groups": {
+    "team_kind": { "word": "team", "files": "team_kinds" }
+  },
   "marks": {
     "predicted": { "on": "fn", "breaking": true },
     "predicted on its first": { "on": "fn", "breaking": true }

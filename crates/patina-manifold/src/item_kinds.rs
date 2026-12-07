@@ -44,7 +44,7 @@ pub fn item_parts(c: &UnitSig) -> Vec<Part> {
         settings: false,
     }];
     for (i, v) in c.vars.iter().enumerate() {
-        let local_id = match v.audience.part_suffix() {
+        let local_id = match crate::decls::part_suffix(v.audience) {
             None => base.clone(),
             Some(s) => format!("{base}--{s}"),
         };
@@ -212,7 +212,7 @@ pub fn component_file(
             Audience::Public => "Public",
             Audience::Owner => "Owner",
             // An item's vars are `sync` or `sync(owner)`: the checker refuses the rest.
-            Audience::Viewers | Audience::Team(_) => "Public",
+            Audience::Viewers | Audience::Group(_) => "Public",
         };
         let key = part.key(key_ns);
         if part.vars.is_empty() {
