@@ -37,6 +37,7 @@ pub mod declarations;
 pub mod editor;
 pub mod editor_members;
 pub mod forms;
+pub mod found;
 pub mod held;
 pub mod hooks;
 pub mod jobs;
@@ -137,7 +138,8 @@ impl Dialect for ManifoldDialect {
                 name,
                 call,
                 range,
-            } => held::member(cx, receiver, name, call.is_some(), range)
+            } => found::member(cx, receiver, name, call, range)
+                .or_else(|| held::member(cx, receiver, name, call.is_some(), range))
                 .or_else(|| block_props::member(cx, receiver, name, call, range)),
             Query::WordCall {
                 word,

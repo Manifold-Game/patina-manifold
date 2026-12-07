@@ -257,6 +257,8 @@ impl HostBackend for Backend {
         // Text for each reader: a text value is the engine's message, its key and
         // arguments, translated on the reader's machine [C11; screens-text-1].
         names.text = self.text_form(cx.mod_id);
+        // What a found block is asked, worked out in place [X5, A6].
+        names.inline = patina_ir::inline::HostInline::new(&crate::dialect::found::FOUND_LOWERING);
     }
 
     fn data_files(&self) -> Option<&dyn DataFiles> {

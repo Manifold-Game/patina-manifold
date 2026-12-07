@@ -580,6 +580,8 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                     ExprKind::Host(_) if super::block_props::is_read(e) => {
                         Some("reads a block's property".to_string())
                     }
+                    // What a found block is asked is worked out of its values.
+                    ExprKind::Host(_) if super::found::is_found(e) => None,
                     ExprKind::Host(h) if *h.node == super::nodes::TEAM => {
                         Some("uses `team`, the team it is on".to_string())
                     }
@@ -698,7 +700,7 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         "calls `{name}` through a trait, on code it can't see"
                     )),
                     ExprKind::ThingEntity(_)
-                    | ExprKind::ThingBlock(_)
+                    | ExprKind::ThingHandle(_)
                     | ExprKind::ThingOn(..)
                     | ExprKind::OwnThing { .. }
                     | ExprKind::ComponentOn(..) => Some("asks what an entity offers".to_string()),
@@ -739,9 +741,6 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                     | ExprKind::If { .. }
                     | ExprKind::ToInt(..)
                     | ExprKind::Maths(..)
-                    | ExprKind::BlockAs { .. }
-                    | ExprKind::BlockCentre(_)
-                    | ExprKind::BlockCell(_)
                     | ExprKind::ToFloat(_)
                     | ExprKind::Some(_)
                     | ExprKind::OptOr { .. }
