@@ -5991,7 +5991,7 @@ dependencies = [
 [[package]]
 name = "patina-backend"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-host",
  "patina-ir",
@@ -6002,12 +6002,12 @@ dependencies = [
 [[package]]
 name = "patina-bench-kernels"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 
 [[package]]
 name = "patina-cli"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-syntax",
 ]
@@ -6015,7 +6015,7 @@ dependencies = [
 [[package]]
 name = "patina-db"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-backend",
  "patina-host",
@@ -6028,7 +6028,7 @@ dependencies = [
 [[package]]
 name = "patina-host"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-syntax",
  "serde_json",
@@ -6038,7 +6038,7 @@ dependencies = [
 [[package]]
 name = "patina-ir"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-host",
  "patina-sema",
@@ -6048,7 +6048,7 @@ dependencies = [
 [[package]]
 name = "patina-link"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-backend",
  "patina-host",
@@ -6061,7 +6061,7 @@ dependencies = [
 [[package]]
 name = "patina-lsp"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-backend",
  "patina-db",
@@ -6145,7 +6145,7 @@ dependencies = [
 [[package]]
 name = "patina-sema"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-host",
  "patina-syntax",
@@ -6154,12 +6154,12 @@ dependencies = [
 [[package]]
 name = "patina-syntax"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 
 [[package]]
 name = "patina-wasm"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b5da59c8e996ec56b20014bde33af6516e97e30b#b5da59c8e996ec56b20014bde33af6516e97e30b"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=734eb68065158f336e0162e024e45cd275135c72#734eb68065158f336e0162e024e45cd275135c72"
 dependencies = [
  "patina-ir",
  "wasm-encoder 0.254.2",
