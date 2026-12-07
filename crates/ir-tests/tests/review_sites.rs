@@ -229,6 +229,7 @@ fn a_frame_that_matches_no_site_fails_the_run() {
         every: false,
         cancelled: false,
         fresh: true,
+        events: Default::default(),
     });
     match w.resume(99) {
         Err(Trap::Fault { reason, .. }) => {
