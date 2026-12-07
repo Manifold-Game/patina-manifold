@@ -243,7 +243,7 @@ fn a_var_list_is_kept() {
         e,
         [(
             "P0407",
-            "a component var can't be a [Item] in this compiler yet".to_string()
+            "this var can't be a [Item] in this compiler yet".to_string()
         )]
     );
 }

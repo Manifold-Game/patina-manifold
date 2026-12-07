@@ -3491,7 +3491,7 @@ impl Glue<'_> {
                             // `reason`, one byte.
                             b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
                             let found = b.call_fn(
-                                patina_ir::lower::task_rt::PLAYER_AGAIN,
+                                patina_ir::lower::task_rt::NARROWED_AGAIN,
                                 vec![l(hi), l(lo)],
                                 &[ValTy::I64, ValTy::I64, ValTy::I64],
                             );

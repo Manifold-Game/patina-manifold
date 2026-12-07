@@ -284,7 +284,7 @@ impl Glue<'_> {
                 let hi = b.load(MemTy::I64, l(at), 0);
                 let lo = b.load(MemTy::I64, l(at), 8);
                 let now = b.call_fn(
-                    patina_ir::lower::task_rt::PLAYER_AGAIN,
+                    patina_ir::lower::task_rt::NARROWED_AGAIN,
                     vec![l(hi), l(lo)],
                     &[ValTy::I64, ValTy::I64, ValTy::I64],
                 );
@@ -1602,7 +1602,7 @@ impl Glue<'_> {
                                 let high = crate::requests::read_be64(b, p);
                                 let low = crate::requests::read_be64(b, p);
                                 let found = b.call_fn(
-                                    patina_ir::lower::task_rt::PLAYER_AGAIN,
+                                    patina_ir::lower::task_rt::NARROWED_AGAIN,
                                     vec![l(high), l(low)],
                                     &[ValTy::I64; 3],
                                 );

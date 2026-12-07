@@ -138,7 +138,7 @@ fn printed(c: &patina_interp::front::Compiled, name: &str) -> String {
 fn a_player_is_looked_up_only_where_vars_keep_players() {
     let c = compile(SRC);
     assert!(
-        printed(&c, "House.use").contains("patina.task.player_again"),
+        printed(&c, "House.use").contains("patina.task.narrowed_again"),
         "a player read from a map is found before they are told"
     );
     let c = compile(
@@ -150,7 +150,7 @@ fn a_player_is_looked_up_only_where_vars_keep_players() {
 ",
     );
     assert!(
-        !printed(&c, "Door.use").contains("patina.task.player_again"),
+        !printed(&c, "Door.use").contains("patina.task.narrowed_again"),
         "a mod that keeps no player has no code for it"
     );
 }

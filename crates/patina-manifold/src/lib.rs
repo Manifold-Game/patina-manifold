@@ -2731,7 +2731,7 @@ impl Backend {
         // A paused call that kept a player finds them again when it goes on.
         if m.functions
             .iter()
-            .any(|f| calls(&f.body, patina_ir::lower::task_rt::PLAYER_AGAIN))
+            .any(|f| calls(&f.body, patina_ir::lower::task_rt::NARROWED_AGAIN))
         {
             let f = glue.player_again_fn(&mut m)?;
             m.functions.push(f);
@@ -2783,8 +2783,8 @@ impl Backend {
             )?;
             system_fns.push(sys.name.clone());
             // A resumed call finds the player its run's edits act as again [B6].
-            if calls(&sys.body, patina_ir::lower::task_rt::PLAYER_AGAIN)
-                && m.function(patina_ir::lower::task_rt::PLAYER_AGAIN)
+            if calls(&sys.body, patina_ir::lower::task_rt::NARROWED_AGAIN)
+                && m.function(patina_ir::lower::task_rt::NARROWED_AGAIN)
                     .is_none()
             {
                 let f = glue.player_again_fn(&mut m)?;
@@ -2833,11 +2833,11 @@ impl Backend {
                 glue::add_once(&mut m, f);
             }
             // A team's event finds its player again by their lasting id.
-            if m.function(patina_ir::lower::task_rt::PLAYER_AGAIN)
+            if m.function(patina_ir::lower::task_rt::NARROWED_AGAIN)
                 .is_none()
                 && m.functions
                     .iter()
-                    .any(|f| calls(&f.body, patina_ir::lower::task_rt::PLAYER_AGAIN))
+                    .any(|f| calls(&f.body, patina_ir::lower::task_rt::NARROWED_AGAIN))
             {
                 let f = glue.player_again_fn(&mut m)?;
                 m.functions.push(f);
@@ -3065,11 +3065,11 @@ impl Backend {
             }
             // A block's screen's close finds its player again by their lasting id
             // [C5; screens-text-1 E3].
-            if m.function(patina_ir::lower::task_rt::PLAYER_AGAIN)
+            if m.function(patina_ir::lower::task_rt::NARROWED_AGAIN)
                 .is_none()
                 && m.functions
                     .iter()
-                    .any(|f| calls(&f.body, patina_ir::lower::task_rt::PLAYER_AGAIN))
+                    .any(|f| calls(&f.body, patina_ir::lower::task_rt::NARROWED_AGAIN))
             {
                 let f = glue.player_again_fn(&mut m)?;
                 m.functions.push(f);
@@ -3161,7 +3161,7 @@ impl Backend {
             ));
             // A record a request carries is found in its kind's entries [rung 13].
             data_fns(&mut m, &glue, input.prelude)?;
-            if m.function(patina_ir::lower::task_rt::PLAYER_AGAIN)
+            if m.function(patina_ir::lower::task_rt::NARROWED_AGAIN)
                 .is_none()
             {
                 let f = glue.player_again_fn(&mut m)?;
@@ -3215,7 +3215,7 @@ impl Backend {
                 let f = glue.close_fn(&mut m, d, &frames)?;
                 m.functions.push(f);
             }
-            if m.function(patina_ir::lower::task_rt::PLAYER_AGAIN)
+            if m.function(patina_ir::lower::task_rt::NARROWED_AGAIN)
                 .is_none()
             {
                 let f = glue.player_again_fn(&mut m)?;

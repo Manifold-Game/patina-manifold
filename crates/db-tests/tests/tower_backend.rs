@@ -674,7 +674,7 @@ component Toll {{
     let does_not = functions(&script("taken += 0"));
     let has = |fs: &[String], name: &str| fs.iter().any(|f| f == name);
     assert!(has(&asks, "patina.host.entity.owner"), "{asks:#?}");
-    assert!(has(&asks, "patina.task.player_again"), "{asks:#?}");
+    assert!(has(&asks, "patina.task.narrowed_again"), "{asks:#?}");
     assert!(!has(&does_not, "patina.host.entity.owner"));
-    assert!(!has(&does_not, "patina.task.player_again"));
+    assert!(!has(&does_not, "patina.task.narrowed_again"));
 }

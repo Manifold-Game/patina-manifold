@@ -797,7 +797,7 @@ impl Glue<'_> {
         }
         // The player, as they are now: their body, when they are here.
         let found = b.call_fn(
-            patina_ir::lower::task_rt::PLAYER_AGAIN,
+            patina_ir::lower::task_rt::NARROWED_AGAIN,
             vec![l(high), l(low)],
             &[ValTy::I64, ValTy::I64, ValTy::I64],
         );
@@ -911,7 +911,7 @@ impl Glue<'_> {
                     },
                     |b| {
                         let found = b.call_fn(
-                            patina_ir::lower::task_rt::PLAYER_AGAIN,
+                            patina_ir::lower::task_rt::NARROWED_AGAIN,
                             vec![l(high), l(low)],
                             &[ValTy::I64, ValTy::I64, ValTy::I64],
                         );

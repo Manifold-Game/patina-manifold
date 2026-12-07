@@ -459,7 +459,7 @@ fn a_cue_is_kept_and_stopped_only_in_client_code() {
         (e.code, e.message.as_str()),
         (
             "P0407",
-            "a component var can't be a Cue?: a cue is the machine's that played it"
+            "this var can't be a Cue?: a cue is the machine's that played it"
         )
     );
     // Kept from server code's `play_cue`, which gives nothing.

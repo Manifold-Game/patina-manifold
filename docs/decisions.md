@@ -1550,7 +1550,7 @@ call below decided within the rules, owner to confirm, with its alternative]:
 - Keys are ints, strings, enum cases, players or teams (P0920); a player key persists
   while the player is offline [corrected to the compiler and the line below, 2026-11-20].
   Entities are keys too, by their lasting id, and a key whose entity is gone drops out
-  when the map is read (lang-core-4). <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_map_is_keyed_by_ints_strings_or_players; error P0920; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/db-tests/tests/x4_calls.rs::a_pub_fn_of_a_team_is_no_hook; test crates/patina-ir/tests/map_index.rs::player_keys_are_found_by_their_lasting_id; test crates/db-tests/tests/lang_core_4.rs::a_gone_entity_key_drops_out_of_a_kept_map; test crates/db-tests/tests/proofs_b_maps.rs::a_player_key_persists_while_the_player_is_offline -->
+  when the map is read (lang-core-4). <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_map_is_keyed_by_ints_strings_or_players; error P0920; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/db-tests/tests/x4_calls.rs::a_pub_fn_of_a_team_is_no_hook; test crates/patina-ir/tests/map_index.rs::narrowed_keys_are_found_by_their_lasting_id; test crates/db-tests/tests/lang_core_4.rs::a_gone_entity_key_drops_out_of_a_kept_map; test crates/db-tests/tests/proofs_b_maps.rs::a_player_key_persists_while_the_player_is_offline -->
 - A synced map sends only the entries that changed. A map setting is an editable table in
   the inspector (not built yet: the inspector). The engine sends a synced map's rows
   one by one since lists-seams S8 (E4); proved and `docs/limits.md` corrected

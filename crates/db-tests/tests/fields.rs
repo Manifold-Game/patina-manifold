@@ -334,7 +334,7 @@ fn upgrade_mistakes_give_their_diagnostics() {
                 28,
                 "world.tell(\"Upgraded\")",
                 "an upgrade can't call the host",
-                "an upgrade runs once per saved copy, without the world: it reads `old` and the settings, computes, and sets this component's vars",
+                "an upgrade runs once per saved copy, without the world: it reads `old` and the settings, computes, and sets its own vars",
                 "",
             ),
         ),

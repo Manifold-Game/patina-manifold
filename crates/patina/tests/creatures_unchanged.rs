@@ -420,13 +420,19 @@ fn mods_without_creatures_are_what_main_builds() {
 ///
 /// The r9 integration (2026-12-05): both merged; each mod's change is one unit's alone
 /// (the coin r9/calls', the rest r9/answers'), measured.
+///
+/// The agnostic core's oracle re-cut (stage 12, 2026-12-07): the runtime entry
+/// `patina.task.player_again` is `patina.task.narrowed_again`, a name in the
+/// component's name section two bytes longer. The towers and the auction, which keep a
+/// player across a wait, are 2 bytes larger (72,499 and 47,328); what ships, stripped
+/// of names, is byte for byte as it was.
 const MAIN: [(&str, (usize, usize)); 7] = [
     ("patina-nova", (40_613, 31_008)),
     ("patina-belt", (29_351, 21_719)),
     ("patina-grapple", (27_677, 20_966)),
-    ("patina-towers", (72_497, 59_139)),
+    ("patina-towers", (72_499, 59_139)),
     ("patina-coin", (33_697, 25_166)),
-    ("patina-auction", (47_326, 36_715)),
+    ("patina-auction", (47_328, 36_715)),
     ("patina-beltworks", (35_528, 27_019)),
 ];
 

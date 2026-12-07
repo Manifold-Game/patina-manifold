@@ -616,7 +616,7 @@ impl Glue<'_> {
         }
         // The sender, as they are now: their body, which `with` asks of.
         let found = b.call_fn(
-            task_rt::PLAYER_AGAIN,
+            task_rt::NARROWED_AGAIN,
             vec![l(high), l(low)],
             &[ValTy::I64, ValTy::I64, ValTy::I64],
         );

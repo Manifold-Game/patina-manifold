@@ -291,7 +291,7 @@ impl Glue<'_> {
         }
         let (high, low) = (halves[0], halves[1]);
         let now = b.call_fn(
-            task_rt::PLAYER_AGAIN,
+            task_rt::NARROWED_AGAIN,
             vec![l(high), l(low)],
             &[ValTy::I64, ValTy::I64, ValTy::I64],
         );

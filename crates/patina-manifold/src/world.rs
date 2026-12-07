@@ -992,7 +992,11 @@ impl Glue<'_> {
                 let e = b.bin32(BinOp::Add, l(ptr), l(at));
                 let hi = b.load(MemTy::I64, l(e), mhi);
                 let lo = b.load(MemTy::I64, l(e), mlo);
-                let found = b.call_fn(task_rt::PLAYER_AGAIN, vec![l(hi), l(lo)], &[ValTy::I64; 3]);
+                let found = b.call_fn(
+                    task_rt::NARROWED_AGAIN,
+                    vec![l(hi), l(lo)],
+                    &[ValTy::I64; 3],
+                );
                 let at = b.bin32(BinOp::Mul, l(i), i32c(row));
                 let r = b.bin32(BinOp::Add, l(out), l(at));
                 for (k, v) in [found[0], hi, lo, found[1], found[2]]
@@ -1085,7 +1089,7 @@ impl Glue<'_> {
         Ok(b.finish())
     }
 
-    /// [`patina_ir::lower::task_rt::PLAYER_AGAIN`]: the player a paused call kept,
+    /// [`patina_ir::lower::task_rt::NARROWED_AGAIN`]: the player a paused call kept,
     /// by their id, as they are now: where they are connected, and their body. A
     /// peer and a body's handle are a session's; a player who left and came back,
     /// or whose world was saved and loaded, has others [T6].
@@ -1107,7 +1111,7 @@ impl Glue<'_> {
         let (entity_off, _) = self.types.field(&entity_ref, "entity")?;
         let (eid_off, _) = self.types.field(&entity_ref, "id")?;
         let mut b = FnBuilder::new(
-            task_rt::PLAYER_AGAIN,
+            task_rt::NARROWED_AGAIN,
             vec![ValTy::I64, ValTy::I64],
             vec![ValTy::I64, ValTy::I64, ValTy::I64],
         );

@@ -821,7 +821,7 @@ fn q36_a_release_that_drops_its_edits_keeps_declaring_the_player_frame() {
         later.manifold().player_frame,
         "a later release keeps declaring it"
     );
-    let again = patina_ir::lower::task_rt::PLAYER_AGAIN;
+    let again = patina_ir::lower::task_rt::NARROWED_AGAIN;
     assert!(
         later
             .pir

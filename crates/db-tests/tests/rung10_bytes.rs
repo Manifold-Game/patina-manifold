@@ -177,7 +177,11 @@ fn the_coin_mod_and_the_towers_are_as_they_were() {
     // other mods and are as they were.
     // The r9 integration (2026-12-05): both merged, each its own mod's change: the
     // coin r9/calls' 147 fewer, the towers r9/answers' 181 fewer, measured.
-    assert_eq!((coin, towers), (33_791, 72_418));
+    // The agnostic core's oracle re-cut (stage 12, 2026-12-07; 72,418 before): the
+    // runtime entry `patina.task.player_again` is `patina.task.narrowed_again`, a name
+    // two bytes longer: the towers, which keep a player across a wait, 2 bytes more;
+    // the coin keeps none.
+    assert_eq!((coin, towers), (33_791, 72_420));
 }
 
 /// E13 (feature `player_lookup`): a mod built against an engine that finds one
