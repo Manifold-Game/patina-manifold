@@ -19,9 +19,13 @@ mod review_backend_support;
 
 use std::sync::Arc;
 
-use patina_interp::front::{ASSETS, Compiled};
+use patina_interp::front::Compiled;
 use patina_manifold::{Backend, BodyRef, LinkInput};
 use patina_sema::Assets;
+
+/// The assets a test's script may name: one `kind key` a line, in Manifold's kinds.
+const ASSETS: &str = "action test:act\nitem test:key\nsound test:thud\ntag test:tag/marked\n";
+
 use patina_syntax::MAX_NESTING;
 use review_backend_support::backend;
 

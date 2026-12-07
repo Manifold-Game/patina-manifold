@@ -1991,7 +1991,7 @@ impl Backend {
                 };
                 let seeded = m.functions.iter().any(|f| {
                     f.name.split_once('.').is_some_and(|(n, _)| n == c.name)
-                        && (calls(&f.body, patina_ir::BRUSH_RANDOM)
+                        && (calls(&f.body, crate::brushes::BRUSH_RANDOM)
                             || calls(&f.body, brushes::SCATTER))
                 });
                 // A `cell` brush's own mask [E3; brush-mask]; the checker refuses one

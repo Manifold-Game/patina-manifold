@@ -6,7 +6,7 @@
 
 mod support;
 
-use crate::support::check_with;
+use crate::support::{block_props, check_with};
 use patina_interp::world::{PLAYER, World};
 use patina_interp::{Trap, Val};
 use patina_sema::Assets;
@@ -125,6 +125,7 @@ const TIMER: &str = "Bloom.every ~grow_time#run";
 fn a_bloom_grows_at_night() {
     let c = compiled();
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, true);
     w.m.host.cell.props.insert("stage".into(), 2);
     w.call(TIMER, &[]).unwrap();
@@ -145,6 +146,7 @@ fn a_bloom_grows_at_night() {
     );
     // By day it stands still.
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, false);
     w.m.host.cell.props.insert("stage".into(), 2);
     w.call(TIMER, &[]).unwrap();
@@ -155,6 +157,7 @@ fn a_bloom_grows_at_night() {
 fn a_grown_bloom_spreads_only_onto_grass() {
     let c = compiled();
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, true);
     w.m.host.cell.props.insert("stage".into(), 4);
     // The offset's three draws, each from -2 to 2.
@@ -182,6 +185,7 @@ fn a_grown_bloom_spreads_only_onto_grass() {
 fn picking_a_grown_bloom_mints_what_it_draws() {
     let c = compiled();
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, true);
     w.m.host.cell.props.insert("stage".into(), 4);
     w.m.host.cell.draws.push_back(3);
@@ -194,6 +198,7 @@ fn picking_a_grown_bloom_mints_what_it_draws() {
     assert_eq!(asked(&w, "Player.receive").len(), 1);
     // Below stage 4 nothing is made.
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, true);
     w.m.host.cell.props.insert("stage".into(), 3);
     w.call("Bloom.use", &PLAYER).unwrap();
@@ -206,6 +211,7 @@ fn a_bloom_catches_up_half_the_runs_it_missed() {
     let c = compiled();
     for (from, missed, to) in [(1, 5, 3), (0, 0, 0), (2, 100, 4)] {
         let mut w = World::new(&c);
+        w.m.host.ops = Some(Box::new(block_props));
         host(&mut w, true);
         w.m.host.cell.props.insert("stage".into(), from);
         w.call("Bloom.catch_up", &[Val::I64(missed), Val::F64(60.0)])
@@ -218,6 +224,7 @@ fn a_bloom_catches_up_half_the_runs_it_missed() {
 fn a_bool_property_and_an_empty_range() {
     let c = compiled();
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, true);
     w.m.host.cell.props.insert("stage".into(), 3);
     w.call("Bloom.lit_up", &[]).unwrap();
@@ -225,6 +232,7 @@ fn a_bool_property_and_an_empty_range() {
     assert_eq!(stage(&w), 0);
     // A range whose end is below its start fails the run, in words.
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     host(&mut w, true);
     match w.call("Bloom.empty_range", &[]) {
         Err(Trap::Fault { reason, .. }) => {
@@ -238,6 +246,7 @@ fn a_bool_property_and_an_empty_range() {
 fn a_grown_bloom_spreads_onto_grass() {
     let c = compiled();
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     // The key the host gives back for the block below: grass.
     let key = b"test:grass";
     let at = w.m.host.heap;
@@ -319,6 +328,7 @@ fn a_belt_freezes_and_thaws_by_itself() {
     assert!(errors.is_empty(), "{errors:#?}");
     let c = checked.compiled.unwrap();
     let mut w = World::new(&c);
+    w.m.host.ops = Some(Box::new(block_props));
     w.call("Belt.freeze", &[Val::F64(5.0)]).unwrap();
     assert_eq!(w.m.host.cell.props.get("frozen"), Some(&1));
     assert_eq!(w.call("Belt.is_frozen", &[]).unwrap(), [Val::I32(1)]);

@@ -68,13 +68,13 @@ fn an_entrys_coins_are_in_its_cell() {
     let mut w = World::new(&c);
     call(&mut w, "deposit", &[7, 40]).unwrap();
     call(&mut w, "deposit", &[8, 2]).unwrap();
-    assert_eq!(w.m.host.amounts.cells.get("bank/7"), Some(&40));
-    assert_eq!(w.m.host.amounts.cells.get("bank/8"), Some(&2));
-    assert_eq!(w.m.host.amounts.holding(), 0, "the runs hold nothing");
+    assert_eq!(w.m.host.conserved.cells.get("bank/7"), Some(&40));
+    assert_eq!(w.m.host.conserved.cells.get("bank/8"), Some(&2));
+    assert_eq!(w.m.host.conserved.holding(), 0, "the runs hold nothing");
     call(&mut w, "withdraw", &[7]).unwrap();
     assert_eq!(w.int("House", "got"), 40, "taken out with the entry");
-    assert_eq!(w.m.host.amounts.cells.get("bank/7"), None);
-    assert_eq!(w.m.host.amounts.holding(), 0);
+    assert_eq!(w.m.host.conserved.cells.get("bank/7"), None);
+    assert_eq!(w.m.host.conserved.holding(), 0);
     call(&mut w, "withdraw", &[7]).unwrap();
     assert_eq!(w.int("House", "got"), -1, "and the entry is gone");
 }
@@ -92,7 +92,7 @@ fn putting_an_entry_where_one_holds_coins_fails_the_run() {
         "`bank[id]` already holds coins: putting more there would lose them."
     );
     assert_eq!(
-        w.m.host.amounts.cells.get("bank/1"),
+        w.m.host.conserved.cells.get("bank/1"),
         Some(&5),
         "the first is kept"
     );

@@ -16,9 +16,16 @@
 //! of lang-core-3 I4c ([`crate::event_waits`]), the job as the lasting id.
 
 use patina_ir::build::{FnBuilder, i32c, i64c, l};
-use patina_ir::lower::{AREA_CELLS, FILL_DONE};
+use patina_ir::lower::AREA_CELLS;
 use patina_ir::{BinOp, Expr, Function, Inst, Local, MemTy, Module, Operand, UnOp, ValTy};
 use patina_wasm::abi::CoreSig;
+
+/// `patina.world.fill_done(ptr, len) -> (status, changed, words, len)`: a
+/// `FillDone` read [world-fill]. The edits' reader of their end, as the profile's
+/// `lowering` names it (`"done"`).
+pub const FILL_DONE: &str = "patina.world.fill_done";
+/// The engine's event an edit's end wakes its task with: the edits' `"event"`.
+pub const FILL_EVENT: &str = "World.fill_done";
 
 use crate::glue::{Glue, fill};
 use crate::glue_ext::FAIL_HERE;

@@ -13,9 +13,12 @@
 use std::sync::Arc;
 
 use patina_depth::{Around, Shape, on_measuring_stack, stack_used};
-use patina_interp::front::{ASSETS, Compiled, Front};
+use patina_interp::front::{Compiled, Front};
 use patina_manifold::{Backend, BodyRef, LinkInput};
 use patina_sema::Assets;
+
+/// The assets a test's script may name: one `kind key` a line, in Manifold's kinds.
+const ASSETS: &str = "action test:act\nitem test:key\nsound test:thud\ntag test:tag/marked\n";
 
 /// Manifold's wrapping of a shape: a component, run by a player's `use`.
 pub const MANIFOLD: Around = Around {

@@ -7,16 +7,55 @@
 
 #![allow(dead_code)]
 
+use patina_interp::Val;
 use patina_interp::front::{Checked, Compiled, Front, Typed};
+use patina_interp::world::Cell;
+use patina_ir::{HostOp, ValTy};
 use patina_sema::{Assets, Diagnostic};
 
-/// The front end over Manifold's prelude.
+/// The assets a test's script may name: one `kind key` a line, in Manifold's kinds.
+pub const ASSETS: &str = "action test:act\nitem test:key\nsound test:thud\ntag test:tag/marked\n";
+
+/// The front end over Manifold's prelude, its scripts naming [`ASSETS`].
 pub fn front() -> Front {
     Front::new(
         patina_manifold::bindings::prelude_text(&["other".into()]),
         patina_manifold::bindings::surface(),
         std::sync::Arc::new(patina_manifold::dialect::ManifoldDialect),
     )
+    .with_assets(ASSETS)
+}
+
+/// A block's properties, as Manifold's ops read and write them (`prop.get`,
+/// `prop.of`, `prop.set`), on the test's cell's values [B2]: a world's
+/// `Stub::ops`.
+pub fn block_props(
+    op: &HostOp,
+    args: &[Val],
+    results: &[ValTy],
+    cell: &mut Cell,
+) -> Option<Vec<Val>> {
+    let prop = |i: usize| op.text(i).unwrap_or_default().to_string();
+    Some(match op.name.as_str() {
+        "prop.get" | "prop.of" => {
+            let name = prop(usize::from(op.name == "prop.of"));
+            let v = cell.props.get(&name).copied().unwrap_or(0);
+            match results.first() {
+                Some(ValTy::I32) => vec![Val::I32(v as i32)],
+                _ => vec![Val::I64(v)],
+            }
+        }
+        "prop.set" => {
+            let v = match args.first() {
+                Some(Val::I32(b)) => i64::from(*b),
+                Some(v) => v.i64(),
+                None => 0,
+            };
+            cell.props.insert(prop(0), v);
+            vec![]
+        }
+        _ => return None,
+    })
 }
 
 /// [`Front::compile`] on [`front`].

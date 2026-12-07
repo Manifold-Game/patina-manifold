@@ -19,8 +19,8 @@
 
 mod support;
 
-use crate::support::typed;
-use patina_interp::front::{ASSETS, Typed};
+use crate::support::{ASSETS, typed};
+use patina_interp::front::Typed;
 use patina_sema::Assets;
 use patina_syntax::{MAX_NESTING, parse_file};
 

@@ -257,7 +257,7 @@ fn each_amount_of_an_entry_is_in_its_own_cell() {
     let c = compile(DEALS);
     let mut w = World::new(&c);
     w.call("House.open", &[Val::I64(7), Val::I64(4)]).unwrap();
-    let cells = &w.m.host.amounts.cells;
+    let cells = &w.m.host.conserved.cells;
     assert_eq!(cells.get("deals/7/price"), Some(&4));
     assert_eq!(cells.get("deals/7/fee"), Some(&2));
     assert_eq!(
@@ -265,7 +265,7 @@ fn each_amount_of_an_entry_is_in_its_own_cell() {
         Some(&8),
         "one amount: the entry's cell"
     );
-    assert_eq!(w.m.host.amounts.holding(), 0, "the run holds nothing");
+    assert_eq!(w.m.host.conserved.holding(), 0, "the run holds nothing");
     // Put where one is: the run fails at the line, losing nothing.
     let again = w.call("House.open", &[Val::I64(7), Val::I64(1)]);
     assert!(
@@ -277,10 +277,10 @@ fn each_amount_of_an_entry_is_in_its_own_cell() {
     w.call("House.close", &[Val::I64(7)]).unwrap();
     assert_eq!(w.int("House", "got"), 104_208);
     assert!(
-        w.m.host.amounts.cells.is_empty(),
+        w.m.host.conserved.cells.is_empty(),
         "taken out with the entry"
     );
-    assert_eq!(w.m.host.amounts.holding(), 0);
+    assert_eq!(w.m.host.conserved.holding(), 0);
 }
 
 #[test]

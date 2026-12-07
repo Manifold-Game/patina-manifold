@@ -164,12 +164,30 @@
       "guest:draw.ring": { "anchors": [0] },
       "guest:draw.text": { "anchors": [1] },
       "guest:socket": { "anchor": true },
-      "guest:world.fill": { "job": "patina.world.fill" },
-      "guest:world.replace": { "job": "patina.world.replace" },
-      "guest:edit.revert": { "job": "patina.edit.revert", "receiver": true },
+      "guest:world.fill": {
+        "job": "patina.world.fill",
+        "done": "patina.world.fill_done",
+        "event": "World.fill_done"
+      },
+      "guest:world.replace": {
+        "job": "patina.world.replace",
+        "done": "patina.world.fill_done",
+        "event": "World.fill_done"
+      },
+      "guest:edit.revert": {
+        "job": "patina.edit.revert",
+        "receiver": true,
+        "done": "patina.world.fill_done",
+        "event": "World.fill_done"
+      },
       "guest:handle.drag": { "setting_arg": "sets" }
     },
-    "tool": { "value": "Block", "index": "Blueprint" }
+    "tool": {
+      "value": "Block",
+      "index": "Blueprint",
+      "named": "patina.brush.named",
+      "random": "patina.brush.random"
+    }
   },
   "words": {
     "declaration": "component",

@@ -117,13 +117,26 @@ const OPTION_INFO: u64 = 8;
 pub const MAX_NAMED_BLOCKS: usize = 256;
 /// The most traits one brush may ask of a block (Enki's `TRAITS` row).
 pub const MAX_TRAITS: usize = 16;
+/// `patina.brush.named(key, len) -> (value, type)`: a block a brush's code names
+/// (the profile's `lowering.tool.named`). The lowering calls it; the backend turns
+/// each call into a read of the stroke's table of the brush's named blocks, which
+/// the editor resolves when the stroke starts (Enki K10) [rung 16, stage 4
+/// decision A].
+pub const BRUSH_NAMED: &str = "patina.brush.named";
+/// The type of a block whose value the editor gave no type: it is the same block
+/// only as itself [rung 16].
+pub const BRUSH_NO_TYPE: i32 = patina_ir::TOOL_NO_TYPE;
+/// `patina.brush.random(low, high) -> i64`: a draw in a brush's code, from the
+/// stroke's seed and the position (the profile's `lowering.tool.random`) [E2, E3].
+pub const BRUSH_RANDOM: &str = "patina.brush.random";
+
 /// The block `edit.clear` writes: the engine's air.
 const AIR: &str = "manifold:air";
 
 /// A brush fault's note: its reason and site, then the faulted flag set.
 const NOTE: &str = "patina.brush.note";
 /// `type_of(table, count, value) -> type`: a value's type in the call's table, or
-/// [`patina_ir::BRUSH_NO_TYPE`].
+/// [`BRUSH_NO_TYPE`].
 const TYPE_OF: &str = "patina.brush.type_of";
 /// `patina.brush.apply.<i>(input, len) -> (ok, ptr, len)`.
 const APPLY: &str = "patina.brush.apply.";
@@ -742,7 +755,7 @@ pub fn export(
     let mut traits = Vec::new();
     for b in brushes {
         let mut keys = constants_of(b, block);
-        keys_called(m, b, patina_ir::BRUSH_NAMED, 0, &mut keys);
+        keys_called(m, b, BRUSH_NAMED, 0, &mut keys);
         if m.functions.iter().any(|f| {
             of_brush(&f.name, &b.sig.name) && patina_link::scan::calls(&f.body, area::CLEAR)
         }) && !keys.iter().any(|k| k == AIR)
@@ -899,7 +912,7 @@ fn rewrite_named(body: Vec<Inst>, st: State, keys: &[String], data: &[Vec<u8>]) 
                 callee: Callee::Func(name),
                 args,
                 results,
-            } if name == patina_ir::BRUSH_NAMED => {
+            } if name == BRUSH_NAMED => {
                 let at = match args.first() {
                     Some(Operand::Data(d)) => data.get(d.0 as usize).and_then(|bytes| {
                         let key = String::from_utf8_lossy(bytes);
@@ -1086,18 +1099,14 @@ fn type_of_fn() -> Function {
         );
         b.emit(Inst::Br(0));
     });
-    b.ret(vec![i32c(patina_ir::BRUSH_NO_TYPE)]);
+    b.ret(vec![i32c(BRUSH_NO_TYPE)]);
     b.finish()
 }
 
 /// `random(low, high) -> i64`: splitmix64 over the target's state, `low` to `high`
 /// both in (the lowering checks `high >= low` first).
 fn random_fn(st: State) -> Function {
-    let mut b = FnBuilder::new(
-        patina_ir::BRUSH_RANDOM,
-        vec![ValTy::I64, ValTy::I64],
-        vec![ValTy::I64],
-    );
+    let mut b = FnBuilder::new(BRUSH_RANDOM, vec![ValTy::I64, ValTy::I64], vec![ValTy::I64]);
     let (lo, hi) = (b.param(0), b.param(1));
     let at = b.set(ValTy::I32, Expr::Op(Operand::Global(st.rng)));
     let s = b.load(MemTy::I64, l(at), 0);

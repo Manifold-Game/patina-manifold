@@ -220,10 +220,9 @@ impl Glue<'_> {
             // A fill's end is no host event: its payload is a `FillDone`, whose job
             // is the lasting id its pause named [world-fill].
             let record = if self.fills {
-                let fill_key = patina_host::fnv1a(
-                    patina_ir::lower::FILL_EVENT.as_bytes(),
-                    patina_host::FNV_OFFSET,
-                ) as i64;
+                let fill_key =
+                    patina_host::fnv1a(crate::fill::FILL_EVENT.as_bytes(), patina_host::FNV_OFFSET)
+                        as i64;
                 let is_fill = b.bin64(BinOp::Eq, l(key), i64c(fill_key));
                 b.if_(l(is_fill), |b| {
                     let q = b.set(ValTy::I32, Expr::Op(l(p)));
