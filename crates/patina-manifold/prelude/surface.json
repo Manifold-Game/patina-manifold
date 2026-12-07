@@ -130,6 +130,7 @@
   "groups": {
     "team_kind": { "word": "team", "files": "team_kinds" }
   },
+  "scopes": ["realm"],
   "marks": {
     "predicted": { "on": "fn", "breaking": true },
     "predicted on its first": { "on": "fn", "breaking": true }
