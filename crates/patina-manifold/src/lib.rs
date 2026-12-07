@@ -3555,10 +3555,10 @@ impl Backend {
             }
         }
         // A match on what an entity is asks whether it is a player's body.
-        if m.function(patina_ir::PLAYER_OF).is_none()
+        if m.function(glue::FIND_PLAYER).is_none()
             && m.functions
                 .iter()
-                .any(|f| calls(&f.body, patina_ir::PLAYER_OF))
+                .any(|f| calls(&f.body, glue::FIND_PLAYER))
         {
             let fp = glue.find_player_fn(&mut m)?;
             m.functions.push(fp);

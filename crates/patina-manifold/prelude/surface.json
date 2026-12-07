@@ -103,6 +103,7 @@
       "Entity": "carrier",
       "Player": "narrowed"
     },
+    "narrow": "patina.host.find_player",
     "aliases": {
       "Holder": "Entity"
     },
