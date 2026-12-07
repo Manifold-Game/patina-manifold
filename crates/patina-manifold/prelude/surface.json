@@ -119,7 +119,8 @@
     "clock": "TimeOfDay",
     "units": {
       "t": "ticks"
-    }
+    },
+    "crossing": ["ItemId"]
   },
   "reserved": ["component", "sync"],
   "host_forms": [
