@@ -60,6 +60,10 @@
         summary: "A write could take a property out of its range",
     },
     CodeInfo {
+        code: "P0476",
+        summary: "`block.near` looks too far, or not a fixed distance",
+    },
+    CodeInfo {
         code: "P0480",
         summary: "A brain file names something no script has",
     },
@@ -110,6 +114,10 @@
     CodeInfo {
         code: "P0510",
         summary: "`on every` is given something other than a time",
+    },
+    CodeInfo {
+        code: "P0515",
+        summary: "A button's value is read",
     },
     CodeInfo {
         code: "P0516",
@@ -400,6 +408,18 @@
         summary: "A gizmo is for something that isn't one of the mod's components",
     },
     CodeInfo {
+        code: "P0946",
+        summary: "A brush changes the world other than through its stroke",
+    },
+    CodeInfo {
+        code: "P0947",
+        summary: "A brush's `cell` changes something",
+    },
+    CodeInfo {
+        code: "P0948",
+        summary: "A handle sets a var",
+    },
+    CodeInfo {
         code: "P0949",
         summary: "An editor call is made by the wrong kind of code",
     },
@@ -410,6 +430,10 @@
     CodeInfo {
         code: "P0951",
         summary: "Editor code waits, starts a task or emits",
+    },
+    CodeInfo {
+        code: "P0952",
+        summary: "`sets:` doesn't name a setting",
     },
     CodeInfo {
         code: "P0953",

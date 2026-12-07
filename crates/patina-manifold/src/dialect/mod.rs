@@ -30,6 +30,7 @@ pub mod body;
 pub mod brain_getters;
 pub mod brain_names;
 pub mod brains;
+pub mod calls;
 pub mod client;
 pub mod codes;
 pub mod declarations;
@@ -52,8 +53,8 @@ pub mod timers;
 use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
     BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostProfile, ItemApi,
-    ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries, Verdict,
-    WaitFor,
+    HostCallStep, ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries,
+    Verdict, WaitFor,
 };
 use patina_sema::{BodyRef, Diagnostic, TypedBody};
 use patina_syntax::TextRange;
@@ -121,7 +122,9 @@ impl Dialect for ManifoldDialect {
     fn resolve(&self, cx: &mut BodyApi<'_>, q: Query<'_>) -> Option<patina_sema::thir::Expr> {
         match q {
             Query::HostForm(call) => forms::check(cx, call),
-            Query::Name(t, range) => names::name(cx, t, range),
+            Query::Name(t, range) => {
+                names::name(cx, t, range).or_else(|| calls::edit_in_cell(cx, t, range))
+            }
             Query::Missing {
                 receiver,
                 name,
@@ -141,7 +144,10 @@ impl Dialect for ManifoldDialect {
                 args,
                 range,
                 how,
-            } => realm::word_call(cx, word, at, name, args, range, how),
+            } => realm::word_call(cx, word, at, name, args, range, how).or_else(|| {
+                calls::cell_edit_set(cx, word, name, args, range);
+                None
+            }),
         }
     }
 
@@ -157,6 +163,13 @@ impl Dialect for ManifoldDialect {
     ) -> PlaceAnswer {
         let broken = body::state(cx).broken;
         block_props::place(cx, base, field, range, broken)
+    }
+
+    /// Manifold's checks of a host call ([`calls::host_call`]): `block.near`'s
+    /// reach, input actions, and editor code's calls [E4, E5].
+    #[inline(never)]
+    fn host_call(&self, cx: &mut BodyApi<'_>, step: HostCallStep<'_>) -> Verdict {
+        calls::host_call(cx, step)
     }
 
     /// A world edit waited for: `wait world.fill(area, with: @kind)` [B6;

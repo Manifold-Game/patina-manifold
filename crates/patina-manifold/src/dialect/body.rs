@@ -34,6 +34,20 @@ pub struct BodyState {
     /// The world edit a `wait` is checking the call of, by its range: the one place
     /// `world.fill(…)` may stand [B6; world-fill] ([`super::jobs`]).
     pub fill_at: Option<TextRange>,
+    /// A brush's `cell` or `mask` [E3]: it works out one position's answer (the
+    /// block it becomes, or whether the brush paints it), and changes nothing
+    /// ([`super::calls`]).
+    pub cell: bool,
+    /// That function is the brush's `mask` [E3; brush-mask]: its words say so.
+    pub mask: bool,
+    /// `cell`'s position parameter's name: `edit.set` of it is `return` (s2's fix).
+    pub cell_at: Option<String>,
+    /// The handle's drag being checked was refused before its arguments were.
+    pub drag_refused: bool,
+    /// The quick fix of a brush's world edit (P0946), worked out from the written
+    /// call before its arguments are checked: the host function it is for, what
+    /// replaces the callee, and the edits to its arguments.
+    pub brush_fix: Option<(String, &'static str, Vec<patina_sema::diag::Edit>)>,
 }
 
 /// A body's start: what Manifold keeps of it, and whether its code may wait.
@@ -62,6 +76,18 @@ pub fn enter(head: &BodyHead<'_>) -> BodyStart {
             s.task = Some(unit.fns[i].name.clone());
         }
         _ => {}
+    }
+    // A brush's per-position code: `cell`, and its `mask` [E3; brush-mask].
+    if let BodyRef::Fn(i) = head.which
+        && !head.handler_fn
+    {
+        let sig = &unit.fns[i];
+        s.cell = unit.is(KindClass::Tool) && (sig.name == "cell" || sig.name == "mask");
+        s.mask = unit.is(KindClass::Tool) && sig.name == "mask";
+        // s2's fix (`edit.set(at, b)` is `return b`) is `cell`'s: a mask gives a bool.
+        if s.cell && !s.mask {
+            s.cell_at = sig.params.first().map(|p| p.name.clone());
+        }
     }
     BodyStart {
         // Predicted code, client code and `on catch_up` never wait [P2, P6, B5].
