@@ -14,7 +14,7 @@ export PATINA_MANIFOLD_BASE=E:/manifold-worktrees/base-combined-r2
 python tools/oracle/oracle.py capture --patina target/release/patina.exe --out target/oracle/now.json
 
 # Compare with the baseline: prints the differences by case; exits 1 on any.
-python tools/oracle/oracle.py compare tools/oracle/baseline-207b5c6a.json target/oracle/now.json
+python tools/oracle/oracle.py compare tools/oracle/baseline-4311470b.json target/oracle/now.json
 
 # The cases, and what each is built with.
 python tools/oracle/oracle.py list
@@ -25,10 +25,17 @@ python tools/oracle/oracle.py list
 `--work <folder>` (where the work folder goes; default `target/oracle`) and `--keep` (keep
 the work folder to look at).
 
-The baseline, `baseline-207b5c6a.json`, was captured with the CLI built at 207b5c6a
-(`E:/manifold-worktrees/patina-oracle/patina-207b5c6a.exe`), against the engine and
-base checkouts the record's `inputs` names. Compare against the same engine and base:
-`compare` treats a different engine or base commit as a difference.
+The baseline, `baseline-4311470b.json`, was captured with this repository's CLI built
+on core 4311470b (the agnostic core's stage 12, the oracle re-cut), against the engine
+and base checkouts the record's `inputs` names. Compare against the same engine and
+base: `compare` treats a different engine or base commit as a difference.
+
+The first baseline, `baseline-207b5c6a.json`, was captured with the pre-split CLI built
+at 207b5c6a and is kept. Stages 0 to 11 of the split compared zero-diff against it.
+Against the new baseline it differs in 45 cases, each a `*.component.wasm` two bytes
+longer and nothing else. The cause is the runtime entry `patina.task.player_again`,
+renamed `patina.task.narrowed_again` in the name section. The core proposal's
+"Stage 12" log classifies the re-cut.
 
 ## What it compiles
 
