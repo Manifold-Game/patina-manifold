@@ -214,6 +214,17 @@ impl Dialect for ManifoldDialect {
         editor_members::offers(code, offer)
     }
 
+    /// A `pub block`'s type key: its definition's, the one whose name is the block's
+    /// (as `block_sig` finds it); none where no definition or two have the name [X5].
+    fn handle_key(&self, assets: &patina_sema::items::Assets, name: &str) -> Option<String> {
+        let local = patina_sema::items::snake(name);
+        let mut found = assets.blocks().filter(|d| d.local_name() == local);
+        match (found.next(), found.next()) {
+            (Some(d), None) => Some(d.key.clone()),
+            _ => None,
+        }
+    }
+
     /// What an editor says of Manifold's nodes: a block's properties.
     #[inline(never)]
     fn describe(
