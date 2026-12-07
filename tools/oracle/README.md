@@ -14,7 +14,7 @@ export PATINA_MANIFOLD_BASE=E:/manifold-worktrees/base-combined-r2
 python tools/oracle/oracle.py capture --patina target/release/patina.exe --out target/oracle/now.json
 
 # Compare with the baseline: prints the differences by case; exits 1 on any.
-python tools/oracle/oracle.py compare tools/oracle/baseline-4311470b.json target/oracle/now.json
+python tools/oracle/oracle.py compare tools/oracle/baseline-ad91db50.json target/oracle/now.json
 
 # The cases, and what each is built with.
 python tools/oracle/oracle.py list
@@ -25,14 +25,25 @@ python tools/oracle/oracle.py list
 `--work <folder>` (where the work folder goes; default `target/oracle`) and `--keep` (keep
 the work folder to look at).
 
-The baseline, `baseline-4311470b.json`, was captured with this repository's CLI built
-on core 4311470b (the agnostic core's stage 12, the oracle re-cut), against the engine
-and base checkouts the record's `inputs` names. Compare against the same engine and
-base: `compare` treats a different engine or base commit as a difference.
+The baseline, `baseline-ad91db50.json`, was captured with this repository's CLI built
+on core ad91db50 (the agnostic core's stage 15, interface format v2), against the
+engine and base checkouts the record's `inputs` names. Compare against the same engine
+and base: `compare` treats a different engine or base commit as a difference.
+
+The stage 12 baseline, `baseline-4311470b.json`, is kept: stages 12 to 14 and interop A1
+compared zero-diff against it. Against the new baseline it differs in 152 cases, each a
+`*.component.wasm` of the same size and nothing else: diagnostics, notes and every
+other file are identical. In each, the only bytes that differ are the sha256 the
+component's source table keeps of a dependency's interface (`deps/<id>.pta`), for the
+dependencies whose interface has marks (base-logic, base-player, base-quests,
+base-teams, and the test mods beltworks and rails): a compiler now reads it with v2's
+`@` marks. With those hashes masked every component is byte-identical, so the code
+built is the same. No case's own build writes an interface section. The core
+proposal's "Stage 15" log has the classification.
 
 The first baseline, `baseline-207b5c6a.json`, was captured with the pre-split CLI built
 at 207b5c6a and is kept. Stages 0 to 11 of the split compared zero-diff against it.
-Against the new baseline it differs in 45 cases, each a `*.component.wasm` two bytes
+Against the stage 12 baseline it differs in 45 cases, each a `*.component.wasm` two bytes
 longer and nothing else. The cause is the runtime entry `patina.task.player_again`,
 renamed `patina.task.narrowed_again` in the name section. The core proposal's
 "Stage 12" log classifies the re-cut.
