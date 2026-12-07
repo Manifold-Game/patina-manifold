@@ -35,7 +35,7 @@ pub fn held_view(c: &UnitSig) -> Ty {
         fields: c
             .vars
             .iter()
-            .filter(|v| v.audience != Audience::Server)
+            .filter(|v| v.audience != Audience::Authority)
             .map(|v| (v.name.clone(), v.ty))
             .collect(),
         unique: false,
@@ -90,7 +90,7 @@ fn plain_var(api: &mut BodyApi<'_>, item: &str, n: &SyntaxToken) -> bool {
     let Some(var) = unit
         .vars
         .iter()
-        .find(|v| v.name == n.text && v.audience == Audience::Server)
+        .find(|v| v.name == n.text && v.audience == Audience::Authority)
     else {
         return false;
     };
@@ -118,7 +118,7 @@ fn held(
 ) -> Expr {
     let on_me = matches!(&receiver.kind, ExprKind::HostCall { binding, .. }
         if api.prelude().binding(*binding).and_then(|m| m.target.as_deref()) == Some("guest:me"));
-    if api.unit().client.is_some() && on_me {
+    if api.unit().local_side.is_some() && on_me {
         return Expr {
             kind: ExprKind::Host(Box::new(HostExpr {
                 node: &HELD_ITEM,

@@ -198,7 +198,7 @@ pub fn shown(path: &str, text: &str, mod_id: &str, components: &[UnitSig]) -> Ve
         };
         let showable = c
             .var(&var)
-            .is_some_and(|(_, v)| v.audience != Audience::Server || c.client.is_some());
+            .is_some_and(|(_, v)| v.audience != Audience::Authority || c.local_side.is_some());
         let s = Shown {
             screen: path.to_string(),
             component: c.name.clone(),
@@ -263,7 +263,7 @@ pub fn gone<'t>(
                 .help("put it back, or change the screen's binding")
                 .in_file(&c.file),
             ),
-            Some((_, v)) if v.audience == Audience::Server && c.client.is_none() => {
+            Some((_, v)) if v.audience == Audience::Authority && c.local_side.is_none() => {
                 let mut d = Diagnostic::error(
                     "P0630",
                     v.name_range,
@@ -367,7 +367,7 @@ pub fn check<'t>(
         // team the reader is a member of [C5, Q4].
         if let Some((_, v)) = c.var(var)
             && v.audience == Audience::Owner
-            && c.client.is_none()
+            && c.local_side.is_none()
             && let Some(other) = not_the_readers(&component_path)
         {
             out.push(
@@ -389,7 +389,7 @@ pub fn check<'t>(
                     .in_file(path),
             ),
             // Client code's vars are on this machine: its HUD shows them.
-            Some((_, v)) if v.audience == Audience::Server && c.client.is_none() => {
+            Some((_, v)) if v.audience == Audience::Authority && c.local_side.is_none() => {
                 let mut d = Diagnostic::error(
                     "P0603",
                     range,

@@ -70,7 +70,7 @@ pub const BLOCK_CLOSE: &str = "patina.frames.block_close";
 /// Whether a part is the server's alone: the presser's machine is never sent it,
 /// so a predicted run reads and writes it only inside `server { }`.
 fn servers_own(part: &Part) -> bool {
-    !part.settings && part.audience == Audience::Server
+    !part.settings && part.audience == Audience::Authority
 }
 
 /// `patina.bulk.part.<part key>`: a part's shared bulk read ([`Glue::bulk_fn`])
