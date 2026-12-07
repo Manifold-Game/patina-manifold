@@ -16,12 +16,7 @@ use super::*;
 /// ticks (`20t`) is the engine's count of ticks, and one that is a setting times
 /// or over a number (`grow_time / 2`, `stages * 20t`) follows the setting when it
 /// changes [blocks-1b]. `None` when this compiler can't work it out.
-pub fn timer_form(
-    h: ast::Handler<'_>,
-    words: Words<'_>,
-    sig: &UnitSig,
-) -> Option<patina_sema::items::BlockTimer> {
-    use patina_sema::items::BlockTimer;
+pub fn timer_form(h: ast::Handler<'_>, words: Words<'_>, sig: &UnitSig) -> Option<BlockTimer> {
     let written = h.interval()?;
     if let ExprKind::Binary {
         lhs: Some(a),
@@ -96,8 +91,7 @@ impl Part {
 pub fn interval(
     e: ast::Expr<'_>,
     sig: &UnitSig,
-) -> Option<(f64, bool, patina_sema::items::Interval)> {
-    use patina_sema::items::Interval;
+) -> Option<(f64, bool, crate::block_rules::Interval)> {
     let p = part(e, sig)?;
     let ticks = p.count == Count::Ticks;
     if !(p.now.is_finite() && p.now > 0.0) || (ticks && p.now < 1.0) {
@@ -427,9 +421,8 @@ pub fn chance_in_if(
     h: ast::Handler<'_>,
     words: Words<'_>,
     sig: &UnitSig,
-    form: &patina_sema::items::BlockTimer,
+    form: &BlockTimer,
 ) -> Option<Diagnostic> {
-    use patina_sema::items::BlockTimer;
     // A block's own function named `random` is an ordinary call.
     if matches!(form, BlockTimer::Range(..)) || sig.fns.iter().any(|f| f.name == "random") {
         return None;
@@ -745,5 +738,143 @@ fn edit(range: TextRange, insert: impl Into<String>) -> Edit {
         range,
         insert: insert.into(),
         file: None,
+    }
+}
+
+/// How a block's timer runs, as the engine is told it [B4]: its intervals, and a
+/// chance (a float's bits, so a signature stays comparable) worked out from the
+/// numbers and settings it is written with, each setting's value its definition's,
+/// else its default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BlockTimer {
+    /// `on every 2s`: every block, each at its own place in the interval.
+    Exact(Interval),
+    /// `on every ~8min`: the same small chance every tick, averaging this.
+    Memoryless(Interval),
+    /// `on every 20t, chance: 0.05`: a roll each step.
+    Chance { step: Interval, chance: u64 },
+    /// `on every 6min..10min`: a wait drawn between the two.
+    Range(Interval, Interval),
+}
+
+/// One interval of a block's timer [B4; blocks-1b]: a time, a count of ticks, or one
+/// of the block's settings times a number, which the engine follows when the
+/// setting changes (a data patch, a live edit of the definition).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Interval {
+    /// Seconds (a float's bits).
+    Secs(u64),
+    /// Ticks (`20t`), at least one.
+    Ticks(u32),
+    /// `grow_time / 2`: the block's setting (its index among the block's settings)
+    /// times `scale` (a float's bits), in seconds, or in ticks for a number times a
+    /// count of ticks (`stages * 20t`). `now` is its value with the setting's
+    /// value now (a float's bits): what an engine that can't follow a setting is
+    /// told.
+    Setting {
+        setting: u16,
+        scale: u64,
+        ticks: bool,
+        now: u64,
+    },
+}
+
+impl Interval {
+    /// The interval as the engine is told it when it can't follow a setting.
+    pub fn fixed(self) -> Interval {
+        match self {
+            Interval::Setting {
+                ticks: false, now, ..
+            } => Interval::Secs(now),
+            Interval::Setting {
+                ticks: true, now, ..
+            } => Interval::Ticks(f64::from_bits(now).round().max(1.0) as u32),
+            x => x,
+        }
+    }
+
+    /// Whether it is counted in ticks.
+    pub fn in_ticks(self) -> bool {
+        matches!(
+            self,
+            Interval::Ticks(_) | Interval::Setting { ticks: true, .. }
+        )
+    }
+
+    /// Whether it follows a setting.
+    pub fn follows_a_setting(self) -> bool {
+        matches!(self, Interval::Setting { .. })
+    }
+}
+
+impl BlockTimer {
+    /// Its intervals.
+    pub fn intervals(self) -> Vec<Interval> {
+        match self {
+            BlockTimer::Exact(x) | BlockTimer::Memoryless(x) => vec![x],
+            BlockTimer::Chance { step, .. } => vec![step],
+            BlockTimer::Range(lo, hi) => vec![lo, hi],
+        }
+    }
+
+    /// The timer with each interval [`Interval::fixed`].
+    pub fn fixed(self) -> BlockTimer {
+        match self {
+            BlockTimer::Exact(x) => BlockTimer::Exact(x.fixed()),
+            BlockTimer::Memoryless(x) => BlockTimer::Memoryless(x.fixed()),
+            BlockTimer::Chance { step, chance } => BlockTimer::Chance {
+                step: step.fixed(),
+                chance,
+            },
+            BlockTimer::Range(lo, hi) => BlockTimer::Range(lo.fixed(), hi.fixed()),
+        }
+    }
+}
+
+impl patina_sema::kinds::KindData for BlockTimer {
+    fn shape(&self, what: &mut dyn std::hash::Hasher, _places: &mut dyn std::hash::Hasher) {
+        use std::hash::Hash;
+        let mut what = what;
+        self.hash(&mut what);
+    }
+
+    /// How the timer runs, as a word with no spaces: `memoryless:480`, in ticks
+    /// `exact:20t`, following a setting `exact:grow_time*0.5@480`: the setting, the
+    /// number and the script's default. The definition's value is not in it: the
+    /// engine follows a data patch or a live edit of the definition, so that is no
+    /// change of the timer; a new default in the script is said to need a restart, as
+    /// before [blocks-1b].
+    fn load_form(&self, settings: &[patina_sema::items::SettingSig]) -> Option<String> {
+        use patina_sema::items::Const;
+        let s = |bits: u64| f64::from_bits(bits);
+        let i = |x: Interval| match x {
+            Interval::Secs(b) => format!("{}", s(b)),
+            Interval::Ticks(n) => format!("{n}t"),
+            Interval::Setting {
+                setting,
+                scale,
+                ticks,
+                ..
+            } => {
+                let named = settings.get(usize::from(setting));
+                let default = match named.map(|x| &x.init) {
+                    Some(Const::Float(b)) => f64::from_bits(*b),
+                    Some(Const::Int(n)) => *n as f64,
+                    _ => 0.0,
+                };
+                format!(
+                    "{}*{}{}@{default}",
+                    named.map_or("?", |x| x.name.as_str()),
+                    s(scale),
+                    if ticks { "t" } else { "" }
+                )
+            }
+        };
+        Some(match *self {
+            BlockTimer::Exact(x) => format!("exact:{}", i(x)),
+            BlockTimer::Memoryless(x) => format!("memoryless:{}", i(x)),
+            BlockTimer::Chance { step, chance } => format!("chance:{}:{}", i(step), s(chance)),
+            BlockTimer::Range(lo, hi) => format!("range:{}:{}", i(lo), i(hi)),
+        })
     }
 }

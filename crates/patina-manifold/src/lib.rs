@@ -39,6 +39,7 @@ pub mod glue_ext;
 pub mod hooks;
 mod host_backend;
 pub mod item_kinds;
+pub mod item_sig;
 pub mod items;
 pub mod kinds;
 pub mod motion;
@@ -2962,7 +2963,9 @@ impl Backend {
                         continue;
                     };
                     let mut form = h
-                        .block_timer
+                        .ext
+                        .get::<crate::block_rules::BlockTimer>()
+                        .copied()
                         .ok_or_else(|| format!("`{}` has no form the engine runs", h.qualified))?;
                     // An engine that can't follow a setting is told its value now; one
                     // that counts only seconds takes no ticks [blocks-1 E4, E5].
@@ -2996,7 +2999,7 @@ impl Backend {
                     // asked for each record instead.
                     let guard = (check.is_some()
                         && self.resolved.block_timer_held.is_some()
-                        && !matches!(form, patina_sema::items::BlockTimer::Range(..)))
+                        && !matches!(form, crate::block_rules::BlockTimer::Range(..)))
                     .then(|| h.qualified.clone());
                     r.timers.push(blocks::BlockTimer {
                         key: format!("{}:{}", input.mod_id, h.qualified),

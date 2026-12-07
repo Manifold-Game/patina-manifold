@@ -342,7 +342,7 @@ fn a_belt_freezes_and_thaws_by_itself() {
 
 #[test]
 fn a_block_timer_is_worked_out_from_its_numbers_and_settings() {
-    use patina_sema::items::{BlockTimer, Interval};
+    use patina_manifold::block_rules::{BlockTimer, Interval};
     let src = "block Bloom {
     let grow_time = 8min
     let quick = 2s
@@ -361,7 +361,11 @@ fn a_block_timer_is_worked_out_from_its_numbers_and_settings() {
         bloom
             .handlers
             .iter()
-            .filter_map(|h| h.block_timer)
+            .filter_map(|h| {
+                h.ext
+                    .get::<patina_manifold::block_rules::BlockTimer>()
+                    .copied()
+            })
             .collect()
     };
     let s = |x: f64| Interval::Secs(x.to_bits());

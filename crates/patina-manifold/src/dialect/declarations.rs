@@ -11,11 +11,10 @@
 //! and the unit once read (a block's `use` and states [B1, B2]).
 
 use crate::block_rules;
+use crate::item_sig::{ItemSig, MergeRule};
 use patina_sema::diag::{Diagnostic, common};
 use patina_sema::dialect::{HandlerForm, HandlerHead, ItemApi, ItemStep};
-use patina_sema::items::{
-    Audience, HandlerSig, ItemSig, MergeRule, UnitSig, VarSig, a_type, closest,
-};
+use patina_sema::items::{Audience, HandlerSig, UnitSig, VarSig, a_type, closest};
 use patina_sema::prelude::HostPrelude;
 use patina_sema::runs::first_mark;
 use patina_sema::surface::{ModifierClass, TriggerOptionClass, VarClauseClass};
@@ -620,7 +619,9 @@ fn timer(cx: &mut ItemApi<'_, '_>, h: ast::Handler<'_>, sig: &mut HandlerSig) {
     for d in found {
         cx.report(d);
     }
-    sig.block_timer = form;
+    if let Some(form) = form {
+        sig.ext.insert(form);
+    }
 }
 
 /// A handler of one of the host's events as read: the end of a motion is heard

@@ -1170,7 +1170,7 @@ pub struct BlockTimerDecl {
     pub name: String,
     /// Its block type's key.
     pub block_type: String,
-    pub form: patina_sema::items::BlockTimer,
+    pub form: crate::block_rules::BlockTimer,
     /// The block's settings' names, by index: what an interval that follows a
     /// setting names [blocks-1b].
     pub settings: Vec<String>,
@@ -1180,8 +1180,8 @@ pub struct BlockTimerDecl {
 /// is, in ticks (4 to 7) when every interval is, else with each interval its own
 /// (8 to 11, `IntervalWire`): a time, a count of ticks, or a setting times a
 /// number [blocks-1 E4, E5].
-fn timer_form(t: patina_sema::items::BlockTimer, settings: &[String]) -> Value {
-    use patina_sema::items::{BlockTimer as T, Interval as I};
+fn timer_form(t: crate::block_rules::BlockTimer, settings: &[String]) -> Value {
+    use crate::block_rules::{BlockTimer as T, Interval as I};
     let f = |bits: u64| Value::F32(f64::from_bits(bits) as f32);
     let intervals = t.intervals();
     if let Some(secs) = intervals

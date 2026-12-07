@@ -76,6 +76,11 @@ fn saved(components: &[UnitSig]) -> Vec<Vec<patina_backend::SavedPart>> {
         .collect()
 }
 
+/// Manifold's prelude: what the reload check names a unit's kind from.
+fn prelude() -> patina_sema::HostPrelude {
+    patina_manifold::bindings::prelude(&["other".into()], &patina_manifold::bindings::surface())
+}
+
 fn shape(components: &[UnitSig]) -> ReloadShape {
     ReloadShape::of(
         components,
@@ -103,7 +108,7 @@ fn a_block_timer_is_kept_until_a_restart() {
     let before = shape(&bloom(both, "8min"));
     assert_eq!(
         before
-            .block_timers
+            .load_forms
             .get("Bloom.every ~grow_time")
             .map(String::as_str),
         Some("memoryless:grow_time*1@480")
@@ -124,7 +129,8 @@ fn a_block_timer_is_kept_until_a_restart() {
             &Plain,
             &[],
             &BTreeMap::new(),
-            Live::default()
+            Live::default(),
+            &prelude(),
         )
         .diagnostics
         .is_empty()
@@ -145,6 +151,7 @@ fn a_block_timer_is_kept_until_a_restart() {
         &[],
         &BTreeMap::new(),
         Live::default(),
+        &prelude(),
     );
     // The engine takes the code: these wait for a start, and the reload is not
     // refused.
@@ -206,6 +213,7 @@ component Lid {
         &[],
         &BTreeMap::new(),
         Live::default(),
+        &prelude(),
     );
     assert!(older.refused);
     let messages: Vec<&str> = older
@@ -234,6 +242,7 @@ component Lid {
         &[],
         &BTreeMap::new(),
         live,
+        &prelude(),
     );
     assert!(!said.refused);
     assert!(said.diagnostics.is_empty(), "{said:#?}");
@@ -260,6 +269,7 @@ fn an_engine_that_reapproves_uses_is_not_said_to_need_a_restart_for_them() {
         &[],
         &BTreeMap::new(),
         Live::default(),
+        &prelude(),
     );
     assert!(older.refused);
     assert_eq!(
@@ -285,6 +295,7 @@ fn an_engine_that_reapproves_uses_is_not_said_to_need_a_restart_for_them() {
         &[],
         &BTreeMap::new(),
         live,
+        &prelude(),
     );
     assert!(!said.refused);
     assert!(said.diagnostics.is_empty(), "{said:#?}");

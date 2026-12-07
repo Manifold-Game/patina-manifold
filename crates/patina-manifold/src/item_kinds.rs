@@ -25,8 +25,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::item_sig::{ItemUnit, MergeRule};
 use patina_sema::Audience;
-use patina_sema::items::{Const, MergeRule, UnitSig};
+use patina_sema::items::{Const, UnitSig};
 use patina_sema::prelude::HostPrelude;
 use patina_sema::ty::Ty;
 
