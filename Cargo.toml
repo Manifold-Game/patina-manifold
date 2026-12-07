@@ -25,19 +25,19 @@ publish = false
 # e2e/manifold and in bench/rust-guest; commit it with Cargo.lock.
 # To build against a local core checkout, `tools/link-core.sh <checkout>` writes a
 # `[patch]` of these into `.cargo/config.toml` (not committed; see its `.example`).
-patina-syntax = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-host = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-sema = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-ir = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-interp = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-wasm = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-backend = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-link = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-db = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-lsp = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-cli = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-depth = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
-patina-fuzz = { git = "https://github.com/Manifold-Game/patina-lang", rev = "42b33351bfe94e489ee998dde259bd4eb7ce55de" }
+patina-syntax = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-host = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-sema = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-ir = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-interp = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-wasm = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-backend = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-link = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-db = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-lsp = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-cli = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-depth = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
+patina-fuzz = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a5ecc8c286778f98c2714dd2535c0ca178694353" }
 serde_json = "1"
 wasmparser = "0.254.2"
 wit-parser = "0.254.2"
