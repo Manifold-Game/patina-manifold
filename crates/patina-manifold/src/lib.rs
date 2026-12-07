@@ -323,7 +323,7 @@ fn starts(m: &Module, fid: u32) -> bool {
                 args,
                 ..
             } = i
-                && name == patina_ir::lower::SPAWN
+                && name == patina_ir::lower::START_TASK
                 && args.get(2) == Some(&patina_ir::Operand::I32(fid as i32))
             {
                 found = true;
@@ -2652,7 +2652,7 @@ impl Backend {
         let spawns = m
             .functions
             .iter()
-            .any(|f| calls(&f.body, patina_ir::lower::SPAWN));
+            .any(|f| calls(&f.body, patina_ir::lower::START_TASK));
         // A brain task that waits needs the task runtime, not the task system.
         let brain_tasks_wait = hooks
             .iter()
@@ -2719,7 +2719,7 @@ impl Backend {
                 glue.blocks
                     .iter()
                     .any(|n| f.name.starts_with(&format!("{n}.")))
-                    && calls(&f.body, patina_ir::lower::SPAWN)
+                    && calls(&f.body, patina_ir::lower::START_TASK)
             });
             let f = glue.spawn(&mut m, input.components, block_starts)?;
             m.functions.push(f);
