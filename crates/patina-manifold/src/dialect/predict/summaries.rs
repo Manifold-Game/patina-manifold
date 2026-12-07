@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use patina_syntax::TextRange;
 
 use patina_sema::items::UnitSig;
-use patina_sema::prelude::Predicted;
+use patina_sema::prelude::RollbackUse;
 use patina_sema::summary::{Call, summarize_by};
 
 use super::walk::{Op, Pass, Walk, Whose, passed};
@@ -133,7 +133,7 @@ pub(super) fn of_functions(
                         if let Some(e) = pass.host_effect(target.as_deref(), key.as_deref()) {
                             s.effects.push(e);
                         }
-                        (*class == Predicted::Server).then(|| format!("calls `{name}`"))
+                        (*class == RollbackUse::Authority).then(|| format!("calls `{name}`"))
                     }
                     Op::Remote(f) => Some(format!("calls `{f}` on another entity")),
                     Op::HostOther(f) => Some(format!("calls `{f}` on another entity")),

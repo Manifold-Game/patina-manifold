@@ -502,7 +502,10 @@ fn a_move_is_a_change_and_the_speeds_are_reads() {
     let tp = id("guest:player.teleport");
     assert!(!r.reads[&tp]);
     assert!(!r.client[&tp]);
-    assert_eq!(r.predicted[&tp], patina_sema::prelude::Predicted::Server);
+    assert_eq!(
+        r.predicted[&tp],
+        patina_sema::prelude::RollbackUse::Authority
+    );
     for s in ["walk", "sprint", "sneak"] {
         let b = id(&format!("guest:player.{s}_speed"));
         assert!(r.reads[&b], "{s}");

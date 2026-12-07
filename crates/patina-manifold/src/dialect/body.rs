@@ -57,7 +57,7 @@ pub fn enter(head: &BodyHead<'_>) -> BodyStart {
     match head.which {
         BodyRef::Handler(i) => {
             let sig = &unit.handlers[i];
-            s.predicted = sig.predicted.is_some();
+            s.predicted = sig.rollback.is_some();
             s.catch_up = sig.event == "catch_up";
             s.broken = unit.is(KindClass::PerHandle) && sig.event == "broken";
         }
@@ -91,7 +91,7 @@ pub fn enter(head: &BodyHead<'_>) -> BodyStart {
     }
     BodyStart {
         // Predicted code, client code and `on catch_up` never wait [P2, P6, B5].
-        waits: unit.client.is_none() && !s.predicted && !s.catch_up,
+        waits: unit.local_side.is_none() && !s.predicted && !s.catch_up,
         // Predicted code runs ahead on the player's machine outside `server { }`.
         ahead: s.predicted,
         state: Box::new(s),

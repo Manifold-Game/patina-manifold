@@ -950,12 +950,12 @@ fn backend_saying(
         Some(on) => {
             let table = bundle
                 .description
-                .assets_predicted
+                .rollback_assets
                 .as_mut()
                 .expect("the table");
             table.insert(kind.to_string(), on);
         }
-        None => bundle.description.assets_predicted = None,
+        None => bundle.description.rollback_assets = None,
     }
     Some(std::sync::Arc::new(
         patina_manifold::Backend::new(bundle).expect("the backend"),

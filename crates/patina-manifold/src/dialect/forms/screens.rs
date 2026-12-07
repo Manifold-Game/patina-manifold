@@ -77,7 +77,7 @@ pub(super) fn screen_open(api: &mut BodyApi<'_>, call: HostFormCall<'_>) -> Expr
         .iter()
         .any(|a| a.label().is_some_and(|t| t.text == "on"));
     let on_team = member.target.as_deref() == Some("guest:screen.open_team");
-    let client = api.unit().client.is_some();
+    let client = api.unit().local_side.is_some();
     let refusal: Option<(&'static str, String, Option<String>)> = match subject {
         "block" if client => Some((
             "P0869",
@@ -268,7 +268,7 @@ fn block_screen(
         .find(|a| a.label().is_some_and(|t| t.text == "on"))
         .and_then(|a| a.value())
         .is_some_and(|v| matches!(v.kind(), AK::Name(t) if t.text == "block"));
-    let here = api.unit().is(KindClass::PerHandle) && api.unit().client.is_none();
+    let here = api.unit().is(KindClass::PerHandle) && api.unit().local_side.is_none();
     (about_block && on_block && here && member.target.as_deref() == Some("guest:screen.open"))
         .then(|| {
             api.prelude()

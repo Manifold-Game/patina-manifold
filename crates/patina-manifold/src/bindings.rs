@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 
 use patina_host::{BindingId, HostBundle, SurfaceProfile};
 use patina_sema::HostPrelude;
-use patina_sema::prelude::Predicted;
+use patina_sema::prelude::RollbackUse;
 
 /// The Manifold host prelude, as shipped with this backend.
 pub const PRELUDE: &str = include_str!("../prelude/manifold.pta");
@@ -746,7 +746,7 @@ pub struct Resolved {
     /// What predicted code may do with each binding, from the host description's
     /// `predicted` column (and, for what the backend makes in the guest, from what
     /// it calls) [P3].
-    pub predicted: BTreeMap<BindingId, Predicted>,
+    pub predicted: BTreeMap<BindingId, RollbackUse>,
     /// Whether code that computes only (a brain's score, condition or target)
     /// may call each binding: the host admits what it calls in `read` mode [H3].
     pub reads: BTreeMap<BindingId, bool>,
@@ -1293,9 +1293,9 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
         split_function(&d.member(kind, name)?.function, &version)
     };
     let class = |s: &str| match s {
-        "route" => Predicted::Route,
-        "read" => Predicted::Read,
-        _ => Predicted::Server,
+        "route" => RollbackUse::Route,
+        "read" => RollbackUse::Read,
+        _ => RollbackUse::Authority,
     };
     let mut predicted = BTreeMap::new();
     let mut lowerings = BTreeMap::new();
@@ -1409,52 +1409,52 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
                 | "guest:item.kind"
                 | "guest:item.slot"
                 | "guest:item.id",
-            ) => Predicted::Read,
+            ) => RollbackUse::Read,
             // The presser's own body's tags, as both machines have them, and changed
             // through the press's reaction [P3; tags-and-cues].
             Some("guest:tags.contains") => d
-                .predicted_of("manifold:entity/predicted#has-tag")
-                .map_or(Predicted::Server, class),
+                .rollback_of("manifold:entity/predicted#has-tag")
+                .map_or(RollbackUse::Authority, class),
             Some("guest:tags.add" | "guest:tags.remove") => d
-                .predicted_of("manifold:entity/predicted#set-tag")
-                .map_or(Predicted::Server, class),
+                .rollback_of("manifold:entity/predicted#set-tag")
+                .map_or(RollbackUse::Authority, class),
             // The presser's own body's input, as both machines played it.
             Some("guest:input.held") => d
-                .predicted_of("manifold:entity/entity#input-held")
-                .map_or(Predicted::Server, class),
+                .rollback_of("manifold:entity/entity#input-held")
+                .map_or(RollbackUse::Authority, class),
             Some("guest:input.value") => d
-                .predicted_of("manifold:entity/entity#input-value")
-                .map_or(Predicted::Server, class),
+                .rollback_of("manifold:entity/entity#input-value")
+                .map_or(RollbackUse::Authority, class),
             // The item's cooldown is its holder's, as the host says a body's is.
             Some("guest:item.cooldown_ready") => d
                 .member("Reaction", "cooldown_ready_of")
-                .map_or(Predicted::Server, |x| class(&x.predicted)),
+                .map_or(RollbackUse::Authority, |x| class(&x.rollback)),
             Some("guest:item.start_cooldown") => d
                 .member("Reaction", "start_cooldown_of")
-                .map_or(Predicted::Server, |x| class(&x.predicted)),
+                .map_or(RollbackUse::Authority, |x| class(&x.rollback)),
             Some(t)
                 if prelude.surface.lowering.inline(t).is_some()
                     && t != "guest:world.random_offset" =>
             {
-                Predicted::Read
+                RollbackUse::Read
             }
             // What the compiler makes itself is as safe as the host function it
             // calls: listing the world's players asks the server.
             Some("guest:world.players") => d
-                .predicted_of("manifold:entity/entity#players-in")
-                .map_or(Predicted::Server, class),
+                .rollback_of("manifold:entity/entity#players-in")
+                .map_or(RollbackUse::Authority, class),
             // Where an entity is, is the server's to say unless the host says its
             // rows are the same on the player's machine.
             Some("guest:position") => d
-                .predicted_of("manifold:entity/entity#read-entities")
-                .map_or(Predicted::Server, class),
+                .rollback_of("manifold:entity/entity#read-entities")
+                .map_or(RollbackUse::Authority, class),
             Some(t) => match t.split_once('.') {
                 Some((kind, name)) if !t.starts_with("guest:") => d
                     .member(kind, name)
-                    .map_or(Predicted::Server, |x| class(&x.predicted)),
-                _ => Predicted::Server,
+                    .map_or(RollbackUse::Authority, |x| class(&x.rollback)),
+                _ => RollbackUse::Authority,
             },
-            None => Predicted::Server,
+            None => RollbackUse::Authority,
         };
         predicted.insert(m.id, p);
         let lowering = match m.target.as_deref() {
@@ -2079,10 +2079,10 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
         server_assets: d
             .assets
             .keys()
-            .filter(|kind| !d.asset_predicted(kind))
+            .filter(|kind| !d.rollback_asset(kind))
             .cloned()
             .collect(),
-        assets_told: d.assets_predicted.is_some(),
+        assets_told: d.rollback_assets.is_some(),
         world_events,
         team_events,
         load_event: prelude

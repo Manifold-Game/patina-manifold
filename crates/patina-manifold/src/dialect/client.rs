@@ -61,18 +61,18 @@ pub fn check(
     let is_client = |name: &str| {
         components
             .iter()
-            .any(|c| c.name == name && c.client.is_some() && c.is_attached())
+            .any(|c| c.name == name && c.local_side.is_some() && c.is_attached())
     };
     for c in components
         .iter()
         .filter(|c| c.is_attached() && c.foreign.is_none())
     {
-        if c.client.is_some() {
+        if c.local_side.is_some() {
             // A client component's vars are each machine's own: never synced.
             for v in c
                 .vars
                 .iter()
-                .filter(|v| v.audience != patina_sema::items::Audience::Server)
+                .filter(|v| v.audience != patina_sema::items::Audience::Authority)
             {
                 out.push(
                     Diagnostic::error(
@@ -119,7 +119,7 @@ pub fn check(
         if comp.is_gizmo() {
             continue;
         }
-        if comp.client.is_none() {
+        if comp.local_side.is_none() {
             // Drawing, a model's drawn sockets and `me` are client code's.
             patina_sema::thir::walk(&b.body.stmts, &mut |node| {
                 if let Node::Expr(e) = node
@@ -295,7 +295,7 @@ pub fn check(
                         // An entity's tags are the server's, and a press's [P3;
                         // tags-and-cues].
                         Some(m)
-                            if !m.client
+                            if !m.local_side
                                 && m.target
                                     .as_deref()
                                     .is_some_and(|t| t.starts_with("guest:tags.")) =>
@@ -309,7 +309,7 @@ pub fn check(
                                 ),
                             ))
                         }
-                        Some(m) if !m.client => Some((
+                        Some(m) if !m.local_side => Some((
                             e.range,
                             format!(
                                 "`{}` is the server's: client code reads what this machine \
@@ -426,7 +426,7 @@ impl Computes<'_> {
         match self.why.get(&(component, func)) {
             Some(None) if value => None,
             // Another client component's runs with that component's own vars.
-            Some(_) if c.client.is_some() => Some(format!(
+            Some(_) if c.local_side.is_some() => Some(format!(
                 "`{qualified}` is another client component's function: client code \
                  calls its own component's functions, and a struct's or an extended \
                  type's that only computes."

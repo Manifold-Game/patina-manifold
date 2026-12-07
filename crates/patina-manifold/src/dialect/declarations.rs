@@ -251,9 +251,9 @@ fn var(cx: &mut ItemApi<'_, '_>, v: ast::VarMember<'_>, index: usize, broken: bo
     };
     // An item's vars go where its stack goes: to everyone who sees it, or to its
     // holder [O6]. Neither a screen nor a team is about an item [C4, M6].
-    if (is_item || cx.unit().client.is_some())
+    if (is_item || cx.unit().local_side.is_some())
         && matches!(var.audience, Audience::Viewers | Audience::Team(_))
-        && let Some(s) = cx.cx().words().sync(v.modifiers())
+        && let Some(s) = cx.cx().words().replicate(v.modifiers())
     {
         cx.report(
             Diagnostic::error(
@@ -417,7 +417,7 @@ fn item_var(
             .help("`.keep` keeps the value of the stack merged into; `.equal` keeps stacks apart"),
         );
     }
-    if rule == MergeRule::Equal && var.audience == Audience::Server {
+    if rule == MergeRule::Equal && var.audience == Audience::Authority {
         diags.push(
             Diagnostic::error(
                 "P0875",
@@ -509,7 +509,7 @@ fn handler(cx: &mut ItemApi<'_, '_>, head: &HandlerHead<'_>) -> bool {
         Some(HandlerForm::Start) => "start",
         _ => return true,
     };
-    let client = cx.unit().client.is_some();
+    let client = cx.unit().local_side.is_some();
     if !block && !client {
         return true;
     }
@@ -630,7 +630,7 @@ fn timer(cx: &mut ItemApi<'_, '_>, h: ast::Handler<'_>, sig: &mut HandlerSig) {
 fn heard(cx: &mut ItemApi<'_, '_>, h: ast::Handler<'_>, sig: &mut HandlerSig) {
     let range = sig.event_range;
     let event = sig.event.clone();
-    if sig.predicted.is_none() && event == "entity.motion.ended" {
+    if sig.rollback.is_none() && event == "entity.motion.ended" {
         cx.report(
             Diagnostic::error(
                 "P0839",
@@ -645,7 +645,7 @@ fn heard(cx: &mut ItemApi<'_, '_>, h: ast::Handler<'_>, sig: &mut HandlerSig) {
             ),
         );
     }
-    let client = cx.unit().client.is_some();
+    let client = cx.unit().local_side.is_some();
     match (client, event.as_str()) {
         (false, "frame") => cx.report(
             Diagnostic::error(
@@ -685,7 +685,7 @@ fn heard(cx: &mut ItemApi<'_, '_>, h: ast::Handler<'_>, sig: &mut HandlerSig) {
 /// Client code's `on press` and `on release`: this machine's own, once per input
 /// tick, predicted for no one and given no hold time [P1, D5; client-team, E2].
 fn client_press(cx: &mut ItemApi<'_, '_>, event: &str, sig: &mut HandlerSig) {
-    if let Some(p) = sig.predicted {
+    if let Some(p) = sig.rollback {
         cx.report(
             Diagnostic::error(
                 "P0516",
