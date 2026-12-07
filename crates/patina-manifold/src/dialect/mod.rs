@@ -35,6 +35,7 @@ pub mod client;
 pub mod codes;
 pub mod declarations;
 pub mod editor;
+pub mod editor_members;
 pub mod forms;
 pub mod held;
 pub mod hooks;
@@ -54,8 +55,8 @@ pub mod timers;
 use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
     BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostCallStep, HostProfile,
-    ItemApi, ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries,
-    Verdict, WaitFor,
+    ItemApi, ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, Offer, PlaceAnswer, Query,
+    Summaries, Verdict, WaitFor,
 };
 use patina_sema::{BodyRef, Diagnostic, TypedBody};
 use patina_syntax::TextRange;
@@ -190,6 +191,13 @@ impl Dialect for ManifoldDialect {
         let rolled = matches!(&e.kind, patina_sema::thir::ExprKind::HostCall { binding, .. }
             if prelude.binding(*binding).and_then(|m| m.target.as_deref()) == Some(forms::LOOT_ROLL));
         rolled.then_some("the roll")
+    }
+
+    /// What an editor's completion offers in editor code: a brush's and a gizmo's
+    /// members only in their own kind of code, what each sandbox has, and no var
+    /// or asset setting in a gizmo [E1 to E5] ([`editor_members::offers`]).
+    fn offers(&self, code: Option<&patina_sema::UnitSig>, offer: Offer<'_>) -> bool {
+        editor_members::offers(code, offer)
     }
 
     /// What an editor says of Manifold's nodes: a block's properties.

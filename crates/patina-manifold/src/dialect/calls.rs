@@ -22,9 +22,9 @@ use patina_syntax::{SyntaxKind, SyntaxToken, TextRange};
 use super::body::state;
 
 /// The prelude's `edit` (the stroke) [E4].
-const EDIT: &str = patina_sema::editor::EDIT;
+const EDIT: &str = super::editor_members::EDIT;
 /// A handle's drag [E5].
-const DRAG: &str = patina_sema::editor::DRAG;
+const DRAG: &str = super::editor_members::DRAG;
 
 /// What Manifold says of a host call at `step`.
 pub fn host_call(api: &mut BodyApi<'_>, step: HostCallStep<'_>) -> Verdict {
