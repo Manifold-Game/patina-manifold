@@ -55,7 +55,7 @@ pub const BUILD_EDIT: &str = "build.edit";
 /// them: a request, a use, or a block's placing, breaking or neighbour's change,
 /// which name the player who did it [B6; blocks-1].
 pub fn caused_by_a_player(c: &UnitSig, h: &patina_sema::items::HandlerSig) -> bool {
-    h.request.is_some()
+    h.call_name.is_some()
         || (h.script.is_none()
             && matches!(
                 h.event.as_str(),

@@ -69,13 +69,13 @@ pub(super) fn request_send(api: &mut BodyApi<'_>, call: HostFormCall<'_>) -> Exp
     let Some(h) = api.units()[ci]
         .handlers
         .iter()
-        .find(|h| h.request.as_deref() == Some(req.as_str()))
+        .find(|h| h.call_name.as_deref() == Some(req.as_str()))
         .cloned()
     else {
         let have: Vec<String> = api.units()[ci]
             .handlers
             .iter()
-            .filter_map(|h| h.request.clone())
+            .filter_map(|h| h.call_name.clone())
             .collect();
         api.report(diag(|| {
             Diagnostic::error("P0864", at, format!("`{comp}` has no request `{req}`")).help(

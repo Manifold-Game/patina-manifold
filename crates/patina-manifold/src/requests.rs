@@ -38,7 +38,7 @@ pub struct RequestDispatch<'a> {
 
 impl RequestDispatch<'_> {
     pub fn name(&self) -> &str {
-        self.handler.request.as_deref().unwrap_or_default()
+        self.handler.call_name.as_deref().unwrap_or_default()
     }
 }
 
@@ -914,7 +914,7 @@ impl Glue<'_> {
         comp: &patina_sema::UnitSig,
         h: &HandlerSig,
     ) -> Result<Function, String> {
-        let request = h.request.clone().unwrap_or_default();
+        let request = h.call_name.clone().unwrap_or_default();
         let (iface, func) = self.host_fn("Client", "request")?;
         let (send, sig) = self.import(m, &iface, &func)?;
         let ret = self.types.result_of(&iface, &func)?;
