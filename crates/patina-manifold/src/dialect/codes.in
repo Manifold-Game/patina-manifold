@@ -148,6 +148,10 @@
         summary: "An amount's var is set or added to",
     },
     CodeInfo {
+        code: "P0824",
+        summary: "A fill isn't waited for",
+    },
+    CodeInfo {
         code: "P0825",
         summary: "A tag is changed outside a press, or on another entity",
     },
@@ -350,6 +354,10 @@
     CodeInfo {
         code: "P0888",
         summary: "an event's field isn't a scalar",
+    },
+    CodeInfo {
+        code: "P0889",
+        summary: "`undo:` isn't written at the call",
     },
     CodeInfo {
         code: "P0891",

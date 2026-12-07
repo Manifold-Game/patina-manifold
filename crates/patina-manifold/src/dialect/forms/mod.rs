@@ -9,6 +9,7 @@
 //! | `analytics.emit("name", key: value, …)` | [`ANALYTICS_EMIT`] | the event's name and fields [TIER-2 A4] |
 //! | `world.spawn(kind, at:, with:)` | [`SPAWN`] | `with:`'s components and vars [TIER-2 D6] |
 //! | `player.open_screen(@screen, on:)` | [`SCREEN_OPEN`]`…` | what the screen is about [C5] |
+//! | `world.fill(…)`, `world.replace(…)`, `edit.revert()` | [`super::jobs::WORLD_FILL`]… | only waited [B6] ([`super::jobs`]) |
 
 pub mod analytics;
 pub mod requests;
@@ -50,6 +51,8 @@ pub fn check(api: &mut BodyApi<'_>, call: HostFormCall<'_>) -> Option<Expr> {
         // `player.open_screen(@game:auction, on: house)`: what the screen is about
         // [C5; items-screens-1].
         Some(t) if t.starts_with(SCREEN_OPEN) => screens::screen_open(api, call),
+        // `wait world.fill(area, with: @base:stone)`: only waited [B6; world-fill].
+        Some(t) if super::jobs::is_world_edit(t) => super::jobs::edit_form(api, call),
         _ => return None,
     })
 }

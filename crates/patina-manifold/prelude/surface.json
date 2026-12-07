@@ -117,7 +117,10 @@
     "guest:loot.roll",
     "guest:analytics.emit",
     "guest:spawn",
-    "guest:screen.open*"
+    "guest:screen.open*",
+    "guest:world.fill",
+    "guest:world.replace",
+    "guest:edit.revert"
   ],
   "lowering": {
     "members": {

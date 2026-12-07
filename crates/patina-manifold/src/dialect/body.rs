@@ -31,6 +31,9 @@ pub struct BodyState {
     /// A block's `on broken`: its cell holds what replaced it, so the block's
     /// properties are read as they were and can't be written [B3; blocks-1].
     pub broken: bool,
+    /// The world edit a `wait` is checking the call of, by its range: the one place
+    /// `world.fill(…)` may stand [B6; world-fill] ([`super::jobs`]).
+    pub fill_at: Option<TextRange>,
 }
 
 /// A body's start: what Manifold keeps of it, and whether its code may wait.

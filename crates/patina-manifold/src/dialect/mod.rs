@@ -11,7 +11,8 @@
 //!   ways [H2];
 //! - at the calls of its host forms ([`Dialect::resolve`], [`forms`]): a request
 //!   sent [A7], a loot roll [B7], an analytics event [TIER-2 A4], a spawn's first
-//!   values [TIER-2 D6] and a screen opened [C5];
+//!   values [TIER-2 D6], a screen opened [C5] and a world edit, only waited [B6];
+//! - at a wait ([`Dialect::wait_for`], [`jobs`]): a world edit waited for [B6];
 //! - at the end of each typed body ([`Dialect::finish_body`]): a block's properties
 //!   kept in range [B2];
 //! - the bodies the compiler makes ([`Dialect::made_bodies`]): a getter for what a
@@ -36,6 +37,7 @@ pub mod editor;
 pub mod forms;
 pub mod held;
 pub mod hooks;
+pub mod jobs;
 pub mod mint_grants;
 pub mod names;
 pub mod nodes;
@@ -50,6 +52,7 @@ use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
     BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostProfile, ItemApi,
     ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries, Verdict,
+    WaitFor,
 };
 use patina_sema::{BodyRef, Diagnostic, TypedBody};
 use patina_syntax::TextRange;
@@ -110,8 +113,8 @@ impl Dialect for ManifoldDialect {
     }
 
     /// Manifold's host forms ([`forms`]): `requests.send`, `Loot.roll`,
-    /// `analytics.emit`, `world.spawn` and `open_screen`; and its names beyond its
-    /// kinds' receivers ([`names`]): `team`, and what is no entity.
+    /// `analytics.emit`, `world.spawn`, `open_screen` and the world edits; and its
+    /// names beyond its kinds' receivers ([`names`]): `team`, and what is no entity.
     #[inline(never)]
     fn resolve(&self, cx: &mut BodyApi<'_>, q: Query<'_>) -> Option<patina_sema::thir::Expr> {
         match q {
@@ -129,6 +132,7 @@ impl Dialect for ManifoldDialect {
                 range,
             } => held::member(cx, receiver, name, call.is_some(), range)
                 .or_else(|| block_props::member(cx, receiver, name, call, range)),
+
         }
     }
 
@@ -144,6 +148,17 @@ impl Dialect for ManifoldDialect {
     ) -> PlaceAnswer {
         let broken = body::state(cx).broken;
         block_props::place(cx, base, field, range, broken)
+    }
+
+    /// A world edit waited for: `wait world.fill(area, with: @kind)` [B6;
+    /// world-fill] ([`jobs::wait_for`]).
+    #[inline(never)]
+    fn wait_for(
+        &self,
+        cx: &mut BodyApi<'_>,
+        wait: WaitFor<'_>,
+    ) -> Option<patina_sema::thir::Expr> {
+        jobs::wait_for(cx, wait)
     }
 
     /// "the roll": the stacks `Loot.roll(table)` gives, which a loop hands on in
