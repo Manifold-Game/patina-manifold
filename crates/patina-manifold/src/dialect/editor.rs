@@ -39,11 +39,11 @@
 //! the world is s1's P0946, `edit` in `cell` s2's P0947, and a handle that names state
 //! s3's P0948.
 
-use crate::kinds::ManifoldKinds;
-use patina_sema::diag::Diagnostic;
 use super::editor_members::{
     DRAG, GIZMO_DRAWS, brush_may_call, editor_member, gizmo_may_call, names_asset,
 };
+use crate::kinds::ManifoldKinds;
+use patina_sema::diag::Diagnostic;
 use patina_sema::items::UnitSig;
 use patina_sema::kinds::KindClass;
 use patina_sema::prelude::HostPrelude;

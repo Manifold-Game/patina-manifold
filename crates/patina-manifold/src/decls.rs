@@ -103,7 +103,7 @@ impl Part {
     /// `Option`, so a screen reads none as nothing, not as that value [R9-4; the
     /// owner's decision, 2026-12-05].
     pub fn screen_reads(&self) -> bool {
-        !self.settings && self.audience != Audience::Server
+        !self.settings && self.audience != Audience::Authority
     }
 
     /// Whether member type `ty` of the part travels in the cell format
@@ -132,7 +132,7 @@ pub fn parts(c: &UnitSig) -> Vec<Part> {
     let base = snake(&c.name);
     let mut out = vec![Part {
         local_id: base.clone(),
-        audience: Audience::Server,
+        audience: Audience::Authority,
         vars: Vec::new(),
         settings: false,
     }];
@@ -140,7 +140,7 @@ pub fn parts(c: &UnitSig) -> Vec<Part> {
         let local_id = match v.audience.part_suffix() {
             // A client component's vars are each machine's own: a client-only part
             // beside its replicated one [P6; rung 14, E5].
-            None if c.client.is_some() => format!("{base}--client"),
+            None if c.local_side.is_some() => format!("{base}--client"),
             None => base.clone(),
             Some(s) => format!("{base}--{s}"),
         };
@@ -157,7 +157,7 @@ pub fn parts(c: &UnitSig) -> Vec<Part> {
     if !c.settings.is_empty() {
         out.push(Part {
             local_id: format!("{base}--settings"),
-            audience: Audience::Server,
+            audience: Audience::Authority,
             vars: (0..c.settings.len()).collect(),
             settings: true,
         });
@@ -176,7 +176,7 @@ pub fn watch_parts(
     components
         .iter()
         .filter(|c| {
-            c.is_attached() && c.block().is_none() && c.client.is_none() && c.foreign.is_none()
+            c.is_attached() && c.block().is_none() && c.local_side.is_none() && c.foreign.is_none()
         })
         .map(|c| {
             let ps = parts(c);
@@ -417,15 +417,15 @@ fn field_kind(ty: Ty, prelude: &HostPrelude, registries: &BTreeMap<String, Strin
 /// is sent to only at a start).
 /// A client component's vars part: on each client only, never sent [P6; rung 14].
 pub fn client_vars_part(c: &UnitSig, part: &Part) -> bool {
-    c.client.is_some() && !part.settings && part.local_id.ends_with("--client")
+    c.local_side.is_some() && !part.settings && part.local_id.ends_with("--client")
 }
 
 pub fn part_replicates(c: &UnitSig, part: &Part, replicated_settings: &[String]) -> bool {
     // A client component is on every machine that sees its entity: its part says it
     // is there, and its settings go with it [P6; rung 14]. Its vars are each
     // machine's own.
-    (c.client.is_some() && !client_vars_part(c, part))
-        || part.audience != Audience::Server
+    (c.local_side.is_some() && !client_vars_part(c, part))
+        || part.audience != Audience::Authority
         || (part.settings && replicated_settings.contains(&snake(&c.name)))
 }
 
@@ -1499,7 +1499,7 @@ pub fn block_component_files(
             ));
         }
         let replicate = match part.audience {
-            Audience::Server => "None",
+            Audience::Authority => "None",
             _ => "ToAll",
         };
         // A `sync(viewers)` record reaches the players with a screen open on its

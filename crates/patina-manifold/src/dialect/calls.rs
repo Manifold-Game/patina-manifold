@@ -148,7 +148,7 @@ fn input_action(api: &mut BodyApi<'_>, target: &str, args: &[ast::Arg<'_>]) {
         return;
     };
     let value = target == "guest:input.value";
-    if api.unit().client.is_none() && api.assets().has(&key, "action_local") {
+    if api.unit().local_side.is_none() && api.assets().has(&key, "action_local") {
         let what = if value { "input.value" } else { "input.held" };
         let d = patina_sema::diag::common::local_action(api.prelude().words(), at, &key, what);
         api.report(d);

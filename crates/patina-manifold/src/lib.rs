@@ -494,8 +494,8 @@ impl Backend {
         c: &patina_sema::items::UnitSig,
         h: &patina_sema::items::HandlerSig,
     ) -> bool {
-        c.client.is_none()
-            && h.predicted.is_none()
+        c.local_side.is_none()
+            && h.rollback.is_none()
             && h.action.is_some()
             && h.script.is_none()
             && (Some(h.event_id) == self.resolved.press_event
@@ -618,7 +618,7 @@ impl Backend {
         prelude.text_per_reader = bundle.schemas.variant("LocArg", "Str").is_ok();
         // What predicted code may do with each binding [P3].
         for (id, p) in &resolved.predicted {
-            prelude.set_predicted(*id, *p);
+            prelude.set_rollback(*id, *p);
         }
         // What code that computes only may call [H3], and what is named but not
         // built yet.
@@ -630,12 +630,12 @@ impl Backend {
         }
         // What client code may call [P6; rung 14].
         for (id, c) in &resolved.client {
-            prelude.set_client(*id, *c);
+            prelude.set_local_side(*id, *c);
         }
         // And which asset settings it may read outside `server { }`, when the host
         // says: a host that says nothing gets no new rule.
         if resolved.assets_told {
-            prelude.server_assets = resolved.server_assets.clone();
+            prelude.authority_assets = resolved.server_assets.clone();
         }
         let mut resolve = bundle.wit.resolve()?;
         let pkg = resolve
@@ -915,7 +915,7 @@ impl Backend {
             // A block's handlers are heard by the block system (below); a brush's
             // stroke is its extender's call, never the engine's event [rung 16].
             // Client code's handlers are heard on players' machines (below) [C9].
-            if c.is_block() || c.is_editor() || c.client.is_some() || c.is_item() {
+            if c.is_block() || c.is_editor() || c.local_side.is_some() || c.is_item() {
                 continue;
             }
             for (hi, h) in c.handlers.iter().enumerate() {
@@ -1376,7 +1376,7 @@ impl Backend {
             // engine sends the entity as that machine knows it, with no lasting id.
             let synced = frames.iter().any(|fr| {
                 fr.component.vars.iter().any(|v| {
-                    v.audience != patina_sema::Audience::Server && decls::names_an_entity(v.ty)
+                    v.audience != patina_sema::Audience::Authority && decls::names_an_entity(v.ty)
                 })
             });
             let fns = glue.var_entity_fns(&mut m, synced)?;
@@ -1582,7 +1582,7 @@ impl Backend {
         let client_names: Vec<String> = input
             .components
             .iter()
-            .filter(|c| c.client.is_some() && c.foreign.is_none() && c.is_attached())
+            .filter(|c| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
             .map(|c| c.name.clone())
             .collect();
         glue.client_components.replace(client_names.clone());
@@ -3639,7 +3639,7 @@ impl Backend {
                 }
                 let mut sig = h.clone();
                 sig.qualified = format!("{}#relay", h.qualified);
-                sig.predicted = Some(h.event_range);
+                sig.rollback = Some(h.event_range);
                 // A release whose handler names `held` is given it, as the
                 // predicted one is, and its relay raises it as the event's value
                 // [items-screens-1]; every other relay is given nothing.
@@ -3770,7 +3770,7 @@ impl Backend {
                     || Some(h.event_id) == self.resolved.release_event;
                 let ended =
                     h.script.is_none() && Some(h.event_id) == self.resolved.motion_ended_event;
-                if h.predicted.is_some()
+                if h.rollback.is_some()
                     && ((h.action.is_some() && input_event) || ended)
                     && labels.contains_key(&(ci, BodyRef::Handler(hi)))
                 {
@@ -3835,7 +3835,7 @@ impl Backend {
             let synced = |c: &UnitSig| -> Vec<String> {
                 parts(c)
                     .iter()
-                    .filter(|x| !x.settings && x.audience != patina_sema::Audience::Server)
+                    .filter(|x| !x.settings && x.audience != patina_sema::Audience::Authority)
                     .map(|x| x.local_id.clone())
                     .collect()
             };
@@ -3918,7 +3918,7 @@ impl Backend {
         // another entity [D3]: that component's settings part goes to every machine
         // that sees the entity. A body with no summary may read any of its needs'.
         for (ci, c) in input.components.iter().enumerate() {
-            if c.client.is_none() {
+            if c.local_side.is_none() {
                 continue;
             }
             let bodies: Vec<_> = input
@@ -3928,7 +3928,7 @@ impl Backend {
                 .map(|(_, a)| a)
                 .collect();
             for (ni, other) in input.components.iter().enumerate() {
-                if other.client.is_some() || other.settings.is_empty() {
+                if other.local_side.is_some() || other.settings.is_empty() {
                     continue;
                 }
                 let needed = c.needs.iter().any(|n| n.component == other.name);
@@ -4594,7 +4594,7 @@ impl Backend {
             .components
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.client.is_some() && c.foreign.is_none() && c.is_attached())
+            .filter(|(_, c)| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
             .flat_map(|(ci, c)| {
                 c.handlers
                     .iter()
@@ -4617,7 +4617,7 @@ impl Backend {
             .components
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.client.is_some() && c.foreign.is_none() && c.is_attached())
+            .filter(|(_, c)| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
             .flat_map(|(ci, c)| {
                 c.handlers
                     .iter()
@@ -4696,7 +4696,7 @@ impl Backend {
             .components
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.client.is_some() && c.foreign.is_none() && c.is_attached())
+            .filter(|(_, c)| c.local_side.is_some() && c.foreign.is_none() && c.is_attached())
             .flat_map(|(ci, c)| {
                 c.handlers
                     .iter()
@@ -5092,7 +5092,7 @@ impl Backend {
         let client_components: Vec<&str> = input
             .components
             .iter()
-            .filter(|c| c.client.is_some())
+            .filter(|c| c.local_side.is_some())
             .map(|c| c.name.as_str())
             .collect();
         let source: std::collections::BTreeSet<String> = input

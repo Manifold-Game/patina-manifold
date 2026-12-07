@@ -39,7 +39,7 @@ fn asked(plain: i64, server: bool) -> (Vec<String>, i64) {
         .map(|t| Val::zero(*t))
         .collect();
     let mut w = World::new(&c);
-    w.m.host.server = server;
+    w.m.host.authority = server;
     w.set_var("Staff", "plain", &[Val::I64(plain)]);
     w.call(&name, &params).unwrap();
     let log =

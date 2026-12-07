@@ -26,7 +26,7 @@ fn counter(audience: Audience) -> UnitSig {
         holder: patina_sema::Holder::Kind(
             patina_sema::KindId::of(&crate::bindings::surface(), "component").expect("a kind"),
         ),
-        client: None,
+        local_side: None,
         side: patina_sema::surface::SideRole::Authority,
         offers: vec![],
         unknown_offers: false,
@@ -100,7 +100,7 @@ fn a_synced_var_binds() {
 #[test]
 fn an_unsynced_var_cannot_be_shown() {
     const SCRIPT: &str = "component Counter {\n    var clicks: int = 0\n}\n";
-    let mut c = counter(Audience::Server);
+    let mut c = counter(Audience::Authority);
     c.vars[0].name_range = TextRange::new(28, 34);
     let d = check("ui.ron", HUD, "patina-counter", &[c], &|f| {
         (f == "scripts/counter.pta").then_some(SCRIPT)
@@ -123,8 +123,8 @@ fn an_unsynced_var_cannot_be_shown() {
 /// [P6; client-team, E1].
 #[test]
 fn a_client_var_binds_on_its_machine() {
-    let mut c = counter(Audience::Server);
-    c.client = Some(TextRange::default());
+    let mut c = counter(Audience::Authority);
+    c.local_side = Some(TextRange::default());
     let hud = HUD.replace("e/patina-counter", "me/patina-counter");
     assert!(check("ui.ron", &hud, "patina-counter", &[c], &|_| None).is_empty());
 }

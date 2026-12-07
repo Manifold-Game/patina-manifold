@@ -79,7 +79,7 @@ fn manifold_says_which_asset_kinds_predicted_code_resolves() {
     let Some(engine) = engine() else { return };
     let bundle = patina_manifold::checkout::read_bundle(&engine).expect("the bundle reads");
     let d = &bundle.description;
-    let table = d.assets_predicted.as_ref().expect("the table");
+    let table = d.rollback_assets.as_ref().expect("the table");
     for kind in d.assets.keys() {
         assert!(table.contains_key(kind), "`{kind}` is in the table");
     }
@@ -92,9 +92,9 @@ fn manifold_says_which_asset_kinds_predicted_code_resolves() {
         "sound",
         "tag",
     ] {
-        assert!(d.asset_predicted(kind), "{kind}");
+        assert!(d.rollback_asset(kind), "{kind}");
     }
     for kind in ["amount", "loot_table", "team_kind"] {
-        assert!(!d.asset_predicted(kind), "{kind}");
+        assert!(!d.rollback_asset(kind), "{kind}");
     }
 }

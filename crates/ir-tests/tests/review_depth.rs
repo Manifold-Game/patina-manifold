@@ -99,7 +99,8 @@ fn small(name: &str, front: Typed) {
     let stage = |s: &str| only.is_empty() || only == s;
     // `place`, `slots`, `analyze` and `body` run one step of lowering alone.
     if ["place", "slots", "analyze", "body"].contains(&only.as_str()) {
-        let names = patina_ir::lower::Names::of(&front.prelude, &front.components, &front.conserved);
+        let names =
+            patina_ir::lower::Names::of(&front.prelude, &front.components, &front.conserved);
         let index = patina_syntax::LineIndex::new(&front.src);
         for (ci, body, resumable) in &front.bodies {
             match only.as_str() {

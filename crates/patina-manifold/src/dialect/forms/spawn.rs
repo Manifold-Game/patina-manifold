@@ -143,7 +143,7 @@ fn spawn_one(
     };
     let ci = match callee.kind() {
         AK::Name(t) => api.units().iter().position(|c| {
-            c.name == t.text && c.is_attached() && c.foreign.is_none() && c.client.is_none()
+            c.name == t.text && c.is_attached() && c.foreign.is_none() && c.local_side.is_none()
         }),
         _ => None,
     };

@@ -479,7 +479,7 @@ impl Classes {
     /// The class of import `name` (`manifold:entity/entity#ref-of`): `route`,
     /// `read`, `server`, or `absent` when the engine says nothing of it.
     pub fn of(&self, name: &str) -> String {
-        if let Some(c) = self.host.description.predicted_of(name) {
+        if let Some(c) = self.host.description.rollback_of(name) {
             return c.to_string();
         }
         let (iface, func) = name.split_once('#').unwrap_or((name, ""));

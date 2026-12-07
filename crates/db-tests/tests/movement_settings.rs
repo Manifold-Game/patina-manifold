@@ -238,11 +238,17 @@ fn it_is_server_codes_and_predicted_code_sets_it_in_a_server_block() {
     let set = member("Entity.set_movement_gravity");
     assert!(!r.reads[&set]);
     assert!(!r.client[&set]);
-    assert_eq!(r.predicted[&set], patina_sema::prelude::Predicted::Server);
+    assert_eq!(
+        r.predicted[&set],
+        patina_sema::prelude::RollbackUse::Authority
+    );
     let get = member("Entity.movement_gravity");
     assert!(r.reads[&get]);
     assert!(!r.client[&get]);
-    assert_eq!(r.predicted[&get], patina_sema::prelude::Predicted::Server);
+    assert_eq!(
+        r.predicted[&get],
+        patina_sema::prelude::RollbackUse::Authority
+    );
 
     let predicted = |body: &str| {
         format!(

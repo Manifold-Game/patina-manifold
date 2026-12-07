@@ -9,7 +9,7 @@ use patina_syntax::{LineIndex, TextRange};
 
 use patina_sema::diag::Diagnostic;
 use patina_sema::dialect::{EffectSite, HandlerEffects};
-use patina_sema::prelude::Predicted;
+use patina_sema::prelude::RollbackUse;
 
 use super::walk::{Op, Pass, Walk, Whose, passed};
 use super::{BodyIn, CURRENT, Summary, Which, a_kind, var_field};
@@ -64,7 +64,7 @@ pub(super) fn check(
         let comp = &components[b.component];
         CURRENT.with(|c| c.set(b.component));
         let predicted = match b.which {
-            Which::Handler(hi) => comp.handlers[hi].predicted.is_some(),
+            Which::Handler(hi) => comp.handlers[hi].rollback.is_some(),
             _ => false,
         };
         let mut sites: Vec<EffectSite> = Vec::new();
@@ -93,7 +93,7 @@ pub(super) fn check(
                         match &op {
                             // A tag is changed only through a press's reaction
                             // [P3; tags-and-cues]. Client code's is P0854.
-                            Op::TagWrite { name, .. } if comp.client.is_none() => out.push(
+                            Op::TagWrite { name, .. } if comp.local_side.is_none() => out.push(
                                 Diagnostic::error(
                                     "P0825",
                                     at,
@@ -273,7 +273,7 @@ pub(super) fn check(
                                 range: at,
                             });
                         }
-                        if class == Predicted::Server {
+                        if class == RollbackUse::Authority {
                             // Designed (examples/scripts/08-grapple/mistakes/q1): at
                             // the function's name.
                             out.push(wrap_fix(

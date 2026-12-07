@@ -39,7 +39,7 @@ pub fn item_parts(c: &UnitSig) -> Vec<Part> {
     let base = snake(&c.name);
     let mut out = vec![Part {
         local_id: base.clone(),
-        audience: Audience::Server,
+        audience: Audience::Authority,
         vars: Vec::new(),
         settings: false,
     }];
@@ -61,7 +61,7 @@ pub fn item_parts(c: &UnitSig) -> Vec<Part> {
     if !c.settings.is_empty() {
         out.push(Part {
             local_id: format!("{base}--settings"),
-            audience: Audience::Server,
+            audience: Audience::Authority,
             vars: (0..c.settings.len()).collect(),
             settings: true,
         });
@@ -208,7 +208,7 @@ pub fn component_file(
         }
         let (version, draft) = version_of(&part);
         let audience = match part.audience {
-            Audience::Server => "ServerOnly",
+            Audience::Authority => "ServerOnly",
             Audience::Public => "Public",
             Audience::Owner => "Owner",
             // An item's vars are `sync` or `sync(owner)`: the checker refuses the rest.
@@ -573,7 +573,7 @@ impl Glue<'_> {
             let start = Operand::Data(m.data(default.clone()));
             let sp = b.set(ValTy::I32, Expr::Op(start));
             let sl = b.set(ValTy::I32, Expr::Op(i32c(default.len() as i32)));
-            if part.audience != Audience::Server {
+            if part.audience != Audience::Authority {
                 let (pk, pkl) = Self::text(m, &part.key(self.key_ns));
                 let rp = Self::alloc(&mut b, self.types.size(&so_ret).max(16), 8);
                 let args = vec![l(section), l(index), pk, pkl, l(rp)];
@@ -603,7 +603,7 @@ impl Glue<'_> {
         // The answer: it is there, then each synced var's values from its slot.
         let mut out = vec![i32c(1)];
         for (vi, v) in comp.vars.iter().enumerate() {
-            if v.audience == Audience::Server {
+            if v.audience == Audience::Authority {
                 continue;
             }
             let slot = fr.layout.var(vi);
@@ -799,7 +799,7 @@ impl Glue<'_> {
                             b.call_fn(crate::predicted::SERVER_END, vec![], &[]);
                         },
                         |b| {
-                            if part.audience == Audience::Server {
+                            if part.audience == Audience::Authority {
                                 // Nothing read: an ok of none.
                                 b.store(MemTy::I32, l(rp), 0, i32c(0));
                                 b.store(MemTy::I32, l(rp), po, i32c(0));
@@ -893,7 +893,7 @@ impl Glue<'_> {
         args.extend(fill(vec![l(has_uid), l(uid)], &uid_flat));
         args.extend([key, key_len, l(bytes), l(len), l(rp)]);
         self.checked_read(&sig, &args, b)?;
-        let predicted_synced = via == ReadVia::Predicted && part.audience != Audience::Server;
+        let predicted_synced = via == ReadVia::Predicted && part.audience != Audience::Authority;
         if predicted_synced && !self.resolved.item_predicted_writes {
             return Err(format!(
                 "this engine predicts no item var write (`{}`): its contract lacks `features.item_predicted_writes`",

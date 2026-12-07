@@ -4,7 +4,7 @@
 use patina_syntax::TextRange;
 
 use patina_sema::items::{Audience, UnitSig};
-use patina_sema::prelude::{HostPrelude, Predicted};
+use patina_sema::prelude::{HostPrelude, RollbackUse};
 use patina_sema::thir::{Expr, ExprKind, LocalId, Place, Stmt, children};
 
 use super::{BodyIn, CURRENT, Which, cooldown_key};
@@ -30,7 +30,7 @@ pub(super) enum Op {
     WriteSynced(usize),
     Host {
         name: String,
-        class: Predicted,
+        class: RollbackUse,
         target: Option<String>,
         key: Option<String>,
     },
@@ -120,7 +120,7 @@ impl Pass<'_> {
                     Place::Var(i) => {
                         // A write of a synced var reads nothing of the server's.
                         let op = match self.var_audience(w, *i) {
-                            Audience::Server => Op::WritePlain(*i),
+                            Audience::Authority => Op::WritePlain(*i),
                             _ => Op::WriteSynced(*i),
                         };
                         // The var's name, which starts the statement.
@@ -210,7 +210,7 @@ impl Pass<'_> {
                 self.walk_expr(w, key);
                 self.walk_expr(w, value);
                 let op = match self.var_audience(w, *var) {
-                    Audience::Server => Op::WritePlain(*var),
+                    Audience::Authority => Op::WritePlain(*var),
                     _ => Op::WriteSynced(*var),
                 };
                 (w.found)(op, *range, w.in_server, w.stmt);
@@ -218,7 +218,7 @@ impl Pass<'_> {
             Stmt::ForMap {
                 var, body, range, ..
             } => {
-                if self.var_audience(w, *var) == Audience::Server {
+                if self.var_audience(w, *var) == Audience::Authority {
                     (w.found)(Op::ReadPlain(*var), *range, w.in_server, w.stmt);
                 }
                 self.walk_stmts(w, body, false);
@@ -346,7 +346,7 @@ impl Pass<'_> {
         }
         match &e.kind {
             ExprKind::Var(i) | ExprKind::MapAll { var: i, .. } => {
-                if self.var_audience(w, *i) == Audience::Server {
+                if self.var_audience(w, *i) == Audience::Authority {
                     (w.found)(Op::ReadPlain(*i), at, w.in_server, w.stmt);
                 }
             }
@@ -354,8 +354,8 @@ impl Pass<'_> {
             ExprKind::MapKey { op, var, .. } => {
                 let changes = *op == patina_sema::thir::MapOp::Remove;
                 let op = match (self.var_audience(w, *var), changes) {
-                    (Audience::Server, false) => Some(Op::ReadPlain(*var)),
-                    (Audience::Server, true) => Some(Op::WritePlain(*var)),
+                    (Audience::Authority, false) => Some(Op::ReadPlain(*var)),
+                    (Audience::Authority, true) => Some(Op::WritePlain(*var)),
                     (_, true) => Some(Op::WriteSynced(*var)),
                     (_, false) => None,
                 };
@@ -370,14 +370,14 @@ impl Pass<'_> {
                 ..
             } => {
                 let op = match self.var_audience(w, *i) {
-                    Audience::Server => Op::WritePlain(*i),
+                    Audience::Authority => Op::WritePlain(*i),
                     _ => Op::WriteSynced(*i),
                 };
                 (w.found)(op, at, w.in_server, w.stmt);
             }
             ExprKind::Setting(i) => {
                 let ty = CURRENT.with(|c| self.components[c.get()].settings[*i].ty);
-                if let Some(kind) = self.prelude.server_asset(ty) {
+                if let Some(kind) = self.prelude.authority_asset(ty) {
                     (w.found)(
                         Op::ReadServerSetting(*i, kind.to_string()),
                         at,
@@ -426,7 +426,7 @@ impl Pass<'_> {
                     }
                     // The reaction is the presser's: its motions, cooldowns and tags
                     // are predicted on the handler's own body and on no other.
-                    if m.predicted == Predicted::Route {
+                    if m.rollback == RollbackUse::Route {
                         match whose(receiver, w.params) {
                             Whose::Own => {}
                             Whose::Param(i) => (w.found)(Op::OnParam(i), at, w.in_server, w.stmt),
@@ -456,7 +456,7 @@ impl Pass<'_> {
                     (w.found)(
                         Op::Host {
                             name: m.name.clone(),
-                            class: m.predicted,
+                            class: m.rollback,
                             target: m.target.clone(),
                             key,
                         },
@@ -505,7 +505,7 @@ impl Pass<'_> {
             ExprKind::AddComponent { .. } => (w.found)(
                 Op::Host {
                     name: "add".into(),
-                    class: Predicted::Server,
+                    class: RollbackUse::Authority,
                     target: None,
                     key: None,
                 },
@@ -519,7 +519,7 @@ impl Pass<'_> {
             ExprKind::ScriptCall { .. } => (w.found)(
                 Op::Host {
                     name: "a `Script` another mod's data names".into(),
-                    class: Predicted::Server,
+                    class: RollbackUse::Authority,
                     target: None,
                     key: None,
                 },

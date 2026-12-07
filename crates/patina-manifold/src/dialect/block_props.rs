@@ -252,7 +252,7 @@ pub fn place(
     };
     // Client code changes only looks: another component's var is game state
     // (designed: examples/scripts/08-grapple/mistakes/q3) [P6].
-    if api.unit().client.is_some() && api.unit().need(&t.text).is_some() {
+    if api.unit().local_side.is_some() && api.unit().need(&t.text).is_some() {
         api.report(Diagnostic::error("P0850", field.range, "Client code can only change how things look.")
                 .help(format!(
                     "`{}` is game state: only the server (or predicted code) changes it. To ask the server for something, send a `request` (A7).",
