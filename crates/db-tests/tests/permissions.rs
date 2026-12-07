@@ -6,6 +6,7 @@
 //! engine each test passes without building (`review_driver_support/engine.rs`).
 
 mod review_sema_support;
+use patina_manifold::block_rules::BlockAssets;
 use review_sema_support::{Out, assets, backend};
 
 const TOML: &str = "[package]\nid = \"game\"\n\n[permissions]\nuses = [\"entity.others\"]\n";

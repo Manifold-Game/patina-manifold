@@ -8,6 +8,7 @@
 //! source names, so an edit to a body never changes them and the engine reloads the
 //! code live.
 
+use crate::block_rules::BlockUnit;
 use crate::kinds::ManifoldKinds;
 use std::collections::BTreeMap;
 
@@ -1437,7 +1438,7 @@ pub fn held_part(c: &UnitSig) -> Option<Part> {
         .iter()
         .copied()
         .filter(kept)
-        .partition(|&i| patina_sema::blocks::held_in_cells(c.vars[i].ty));
+        .partition(|&i| crate::block_rules::held_in_cells(c.vars[i].ty));
     plain.extend(rows);
     part.vars = plain;
     Some(part)
@@ -1448,7 +1449,7 @@ pub fn held_part(c: &UnitSig) -> Option<Part> {
 pub fn holds_cells(c: &UnitSig) -> bool {
     c.vars
         .iter()
-        .any(|v| patina_sema::blocks::held_in_cells(v.ty))
+        .any(|v| crate::block_rules::held_in_cells(v.ty))
 }
 
 /// Whether the held part is the component's own part as it is (no coins left out,
@@ -1495,7 +1496,7 @@ pub fn block_component_files(
             .iter()
             .filter_map(|&i| {
                 let v = &c.vars[i];
-                let kind = patina_sema::blocks::block_schema_kind(v.ty)?;
+                let kind = crate::block_rules::block_schema_kind(v.ty)?;
                 Some(format!("        (name: \"{}\", kind: {kind}),\n", v.name))
             })
             .collect();
@@ -1504,7 +1505,7 @@ pub fn block_component_files(
         if let Some(&first) = part
             .vars
             .iter()
-            .find(|&&i| patina_sema::blocks::held_in_cells(c.vars[i].ty))
+            .find(|&&i| crate::block_rules::held_in_cells(c.vars[i].ty))
         {
             schema.push(format!(
                 "        (name: \"{}\", kind: Opaque),\n",

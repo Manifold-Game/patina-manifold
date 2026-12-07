@@ -7,6 +7,7 @@ mod review_sema_support;
 
 use patina_backend::ShapeLedger;
 use patina_db::Db;
+use patina_manifold::block_rules::BlockAssets;
 use patina_syntax::LineIndex;
 use review_sema_support::{assets, backend};
 

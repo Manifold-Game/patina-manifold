@@ -10,7 +10,7 @@
 //! var (an item's merge rule [items-1, R2]), each handler (the events each kind hears)
 //! and the unit once read (a block's `use` and states [B1, B2]).
 
-use patina_sema::blocks;
+use crate::block_rules;
 use patina_sema::diag::{Diagnostic, common};
 use patina_sema::dialect::{HandlerForm, HandlerHead, ItemApi, ItemStep};
 use patina_sema::items::{
@@ -93,7 +93,7 @@ fn head(cx: &mut ItemApi<'_, '_>) -> bool {
             return false;
         };
         let mut found = Vec::new();
-        let sig = blocks::block_sig(item, name, cx.cx(), &mut found);
+        let sig = block_rules::block_sig(item, name, cx.cx(), &mut found);
         for d in found {
             cx.report(d);
         }
@@ -164,9 +164,9 @@ fn member(cx: &mut ItemApi<'_, '_>, m: Member<'_>) -> bool {
     if unit.is_block() {
         match m {
             // A block's state is its definition's [B2]; a component it needs is kept
-            // on its cell (B3; checked in `blocks::needs_on_blocks`).
+            // on its cell (B3; checked in `block_rules::needed_by_block`).
             Member::Var(v) => {
-                let d = blocks::var_in_block(v, cx.unit(), cx.cx().src);
+                let d = block_rules::var_in_block(v, cx.unit(), cx.cx().src);
                 cx.report(d);
                 return false;
             }
@@ -609,12 +609,12 @@ fn timer(cx: &mut ItemApi<'_, '_>, h: ast::Handler<'_>, sig: &mut HandlerSig) {
         return;
     };
     let unit = cx.unit();
-    let form = blocks::timer_form(h, words, unit);
+    let form = block_rules::timer_form(h, words, unit);
     let found: Vec<Diagnostic> = match &form {
-        None => blocks::timer_refused(h, words, unit, how_often.range()),
-        Some(f) => blocks::timer_fixed(h, words, unit)
+        None => block_rules::timer_refused(h, words, unit, how_often.range()),
+        Some(f) => block_rules::timer_fixed(h, words, unit)
             .into_iter()
-            .chain(blocks::chance_in_if(h, words, unit, f))
+            .chain(block_rules::chance_in_if(h, words, unit, f))
             .collect(),
     };
     for d in found {
@@ -719,10 +719,10 @@ fn client_press(cx: &mut ItemApi<'_, '_>, event: &str, sig: &mut HandlerSig) {
 /// definition, and its states [B1, B2].
 fn done(cx: &mut ItemApi<'_, '_>) {
     let mut found = Vec::new();
-    blocks::check_catch_up(cx.unit(), &mut found);
+    block_rules::check_catch_up(cx.unit(), &mut found);
     if cx.unit().is_block() {
-        blocks::check_block(cx.unit(), &mut found);
-        blocks::check_states(cx.unit(), cx.cx().assets, &mut found);
+        block_rules::check_block(cx.unit(), &mut found);
+        block_rules::check_states(cx.unit(), cx.cx().assets, &mut found);
     }
     for d in found {
         cx.report(d);

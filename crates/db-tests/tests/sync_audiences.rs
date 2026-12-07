@@ -12,6 +12,7 @@
 
 mod review_backend_support;
 
+use patina_manifold::block_rules::BlockAssets;
 use review_backend_support::*;
 
 /// `Party` is a team kind (`game:party`, the test assets' `team_kind`).

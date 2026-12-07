@@ -14,7 +14,7 @@ fn the_motion_limit_is_the_engines() {
 #[test]
 fn the_reserved_property_names_are_the_engines() {
     assert_eq!(
-        patina_sema::blocks::RESERVED_NAMES,
+        patina_manifold::block_rules::RESERVED_NAMES,
         manifold_world::block_model::props::RESERVED_NAMES
     );
 }

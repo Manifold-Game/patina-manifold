@@ -2,6 +2,7 @@
 //! a restart, and an engine's live flags say what it takes without one. Moved from
 //! `patina-db`'s unit tests at the cut: these read Manifold's front end and its parts.
 
+use patina_manifold::block_rules::BlockAssets;
 use std::collections::BTreeMap;
 
 use patina_db::reload::{Live, ReloadShape, check};
@@ -26,7 +27,7 @@ impl patina_sema::Names for Plain {
 
 /// The block `Bloom`'s components, its timers written as `timers`.
 fn bloom(timers: &str, grow_time: &str) -> Vec<UnitSig> {
-    use patina_sema::blocks::{BlockDef, PropDef, PropKind};
+    use patina_manifold::block_rules::{BlockDef, PropDef, PropKind};
     let src = format!(
         "block Bloom {{
     let grow_time = {grow_time}

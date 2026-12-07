@@ -117,7 +117,7 @@ fn near_within(api: &mut BodyApi<'_>, args: &[ast::Arg<'_>]) {
     let Some(v) = given else {
         return;
     };
-    let said = match patina_sema::blocks::number(v, api.unit()) {
+    let said = match crate::block_rules::number(v, api.unit()) {
         Some(x) if x.fract() != 0.0 || (1.0..=16.0).contains(&x) => return,
         Some(x) => format!("`near` looks from 1 to 16 blocks away, and this is {x}"),
         None => {

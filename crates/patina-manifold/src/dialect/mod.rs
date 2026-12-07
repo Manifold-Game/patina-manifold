@@ -53,6 +53,7 @@ pub mod screen_values;
 pub mod scripts;
 pub mod timers;
 
+use crate::block_rules::BlockAssets;
 use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
     BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostCallStep, HostProfile,
@@ -212,6 +213,18 @@ impl Dialect for ManifoldDialect {
     /// or asset setting in a gizmo [E1 to E5] ([`editor_members::offers`]).
     fn offers(&self, code: Option<&patina_sema::UnitSig>, offer: Offer<'_>) -> bool {
         editor_members::offers(code, offer)
+    }
+
+    /// What a block needs: kept on its cell, or the container its cell hosts
+    /// ([`crate::block_rules::block_need`]).
+    fn handle_need(
+        &self,
+        prelude: &patina_sema::HostPrelude,
+        unit: &patina_sema::UnitSig,
+        need: &patina_sema::items::NeedSig,
+        held: Option<&patina_sema::UnitSig>,
+    ) -> Option<Vec<patina_sema::Diagnostic>> {
+        crate::block_rules::block_need(prelude, unit, need, held)
     }
 
     /// A `pub block`'s type key: its definition's, the one whose name is the block's

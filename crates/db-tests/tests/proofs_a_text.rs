@@ -11,6 +11,7 @@
 
 mod review_backend_support;
 
+use patina_manifold::block_rules::BlockAssets;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;

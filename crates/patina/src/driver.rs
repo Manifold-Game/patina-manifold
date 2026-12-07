@@ -11,6 +11,7 @@
 //! The host bundle is read by its own crate, so its files are stamped apart
 //! ([`Host::stamp`]).
 
+use patina_manifold::block_rules::BlockAssets;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};

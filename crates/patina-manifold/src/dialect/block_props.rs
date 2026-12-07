@@ -4,8 +4,9 @@
 //! node ([`PROP_GET`], [`PROP_OF`]) or a host place ([`PROP_SET`]) the backend
 //! lowers through the block's slot ([`crate::glue`]).
 
+use crate::block_rules::PropKind;
+use crate::block_rules::{BlockAssets, BlockUnit};
 use patina_sema::Diagnostic;
-use patina_sema::blocks::PropKind;
 use patina_sema::dialect::{BodyApi, PlaceAnswer};
 use patina_sema::items::{UnitSig, closest};
 use patina_sema::kinds::KindClass;
@@ -328,14 +329,14 @@ pub fn describe(
 ) -> Option<(Option<String>, Option<String>)> {
     if std::ptr::eq(h.node, &PROP_OF) {
         let (key, name) = (h.text(0)?, h.text(1)?);
-        return Some(patina_sema::blocks::prop_of_sig(
+        return Some(crate::block_rules::prop_of_sig(
             assets, key, name, ty, names,
         ));
     }
     if std::ptr::eq(h.node, &PROP_GET) {
         let def = unit.block().and_then(|b| b.def.as_ref());
         return Some(match (def, unit.property(h.text(0)?)) {
-            (Some(def), Some((i, _))) => patina_sema::blocks::prop_sig(def, i, ty, names),
+            (Some(def), Some((i, _))) => crate::block_rules::prop_sig(def, i, ty, names),
             _ => (None, None),
         });
     }
@@ -399,7 +400,7 @@ pub fn call_member(
             )
             .help(format!(
                 "a block's properties are read from its definition, listed in {}",
-                patina_sema::blocks::DECLARED
+                crate::block_rules::DECLARED
             )),
         );
         return None;

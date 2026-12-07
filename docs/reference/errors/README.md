@@ -139,23 +139,23 @@ same across releases so the studio, the language server and tests can name it.
 | [P0443](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04b.md#p0443-a-pub-traits-function-takes-or-gives-what-cant-cross-between-mods) | error | A `pub` trait's function takes or gives what can't cross between mods (core) | `patina-sema/prelude.rs` |
 | [P0444](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04b.md#p0444-acts-on-a-function-that-offers-no-acting-trait-function) | error | `acts` on a function that offers no acting trait function (core) | `patina-sema/items.rs` |
 | [P0445](p04.md#p0445-a-call-needs-a-permission-the-mods-modtoml-doesnt-ask-for) | error | A call needs a permission the mod's `mod.toml` doesn't ask for | `patina-manifold/permissions.rs` |
-| [P0446](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04b.md#p0446-a-host-timers-interval-uses-a-setting-the-host-cant-follow) | warning | A host timer's interval uses a setting the host can't follow (core) | `patina-sema/blocks.rs` |
+| [P0446](p04.md#p0446-a-block-timers-interval-uses-a-setting-the-engine-cant-follow) | warning | A block timer's interval uses a setting the engine can't follow | `patina-manifold/timers.rs` |
 | [P0447](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04b.md#p0447-extend-names-traits-for-a-type-that-cant-offer-them-there) | error | `extend` names traits for a type that can't offer them there (core) | `patina-sema/items.rs` |
 | [P0448](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04b.md#p0448-a-contract-mod-holds-something-other-than-traits-enums-and-structs) | error | A contract mod holds something other than traits, enums and structs (core) | `patina-sema/interface.rs` |
 | [P0449](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04b.md#p0449-a-mod-uses-what-its-dependency-marks-deprecated) | warning | A mod uses what its dependency marks deprecated (core) | `patina-sema/check.rs`, `patina-sema/data.rs`, `patina-sema/items.rs` |
 | [P0450](p04.md#p0450-the-type-a-block-is-read-as-is-not-written-out) | error | The type a block is read as is not written out | `patina-manifold/block_props.rs` |
 | [P0451](p04.md#p0451-a-components-timer-has--or-chance) | error | A component's timer has `~` or `chance:` | `patina-manifold/declarations.rs` |
-| [P0452](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0452-a-word-stands-before-a-per-handle-kind) | error | A word stands before a per-handle kind (core) | `patina-sema/blocks.rs` |
-| [P0453](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0453-a-per-handle-unit-has-no-definition) | error | A per-handle unit has no definition (core) | `patina-sema/blocks.rs` |
-| [P0454](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0454-two-definitions-have-the-per-handle-units-name) | error | Two definitions have the per-handle unit's name (core) | `patina-sema/blocks.rs` |
-| [P0455](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0455-a-per-handle-unit-has-a-var) | error | A per-handle unit has a `var` (core) | `patina-sema/blocks.rs` |
-| [P0456](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0456-a-unit-a-per-handle-unit-needs-cant-be-kept-on-its-handle) | error | A unit a per-handle unit needs can't be kept on its handle (core) | `patina-sema/blocks.rs`, `patina-sema/items.rs` |
+| [P0452](p04.md#p0452-a-word-stands-before-block) | error | A word stands before `block` | `patina-manifold/rules.rs` |
+| [P0453](p04.md#p0453-a-block-has-no-definition) | error | A block has no definition | `patina-manifold/rules.rs` |
+| [P0454](p04.md#p0454-two-definitions-have-the-blocks-name) | error | Two definitions have the block's name | `patina-manifold/rules.rs` |
+| [P0455](p04.md#p0455-a-block-has-a-var) | error | A block has a `var` | `patina-manifold/rules.rs` |
+| [P0456](p04.md#p0456-a-component-a-block-needs-cant-be-kept-on-its-cell) | error | A component a block needs can't be kept on its cell | `patina-manifold/rules.rs` |
 | [P0457](p04.md#p0457-a-block-has-an-upgrade) | error | A block has an `upgrade` | `patina-manifold/declarations.rs` |
 | [P0458](p04.md#p0458-a-block-hears-a-request) | error | A block hears a request | `patina-manifold/declarations.rs` |
-| [P0459](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0459-on-catch_up-counts-no-single-timer) | error | `on catch_up` counts no single timer (core) | `patina-sema/blocks.rs` |
-| [P0460](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0460-a-per-handle-unit-hears-an-event-its-definition-cant-raise) | warning | A per-handle unit hears an event its definition can't raise (core) | `patina-sema/blocks.rs` |
-| [P0461](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0461-a-definition-gives-a-value-to-a-setting-the-script-doesnt-have) | error | A definition gives a value to a setting the script doesn't have (core) | `patina-sema/blocks.rs` |
-| [P0462](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0462-a-definitions-value-is-not-of-the-settings-type) | error | A definition's value is not of the setting's type (core) | `patina-sema/blocks.rs` |
+| [P0459](p04.md#p0459-on-catch_up-counts-no-single-timer) | error | `on catch_up` counts no single timer | `patina-manifold/rules.rs` |
+| [P0460](p04.md#p0460-a-block-hears-an-event-its-definition-cant-raise) | warning | A block hears an event its definition can't raise | `patina-manifold/rules.rs` |
+| [P0461](p04.md#p0461-a-definition-gives-a-value-to-a-setting-the-script-doesnt-have) | error | A definition gives a value to a setting the script doesn't have | `patina-manifold/rules.rs` |
+| [P0462](p04.md#p0462-a-definitions-value-is-not-of-the-settings-type) | error | A definition's value is not of the setting's type | `patina-manifold/rules.rs` |
 | [P0463](p04.md#p0463-a-script-uses-a-property-that-names-its-values) | error | A script uses a property that names its values | `patina-manifold/block_props.rs` |
 | [P0464](p04.md#p0464-block-has-no-such-property) | error | `block` has no such property | `patina-manifold/block_props.rs` |
 | [P0465](p04.md#p0465-block-or-item-code-names-entity) | error | Block or item code names `entity` | `patina-manifold/names.rs` |
@@ -163,14 +163,14 @@ same across releases so the studio, the language server and tests can name it.
 | [P0467](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0467-a-mints-reason-is-not-fixed-text) | error | A mint's reason is not fixed text (core) | `patina-sema/check.rs` |
 | [P0468](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0468-random-is-not-given-a-range) | error | `random` is not given a range (core) | `patina-sema/check.rs` |
 | [P0469](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0469-randomin-is-not-given-a-range-it-can-draw-from) | error | `random(in:)` is not given a range it can draw from (core) | `patina-sema/check.rs` |
-| [P0470](p04.md#p0470-a-block-timers-chance-is-not-a-float-from-0-to-1) | error | A block timer's chance is not a float from 0 to 1 | `patina-manifold/timers.rs`, `patina-sema/blocks.rs` |
-| [P0471](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0471-a-host-timer-is-set-from-something-other-than-settings-and-numbers) | error | A host timer is set from something other than settings and numbers (core) | `patina-sema/blocks.rs` |
+| [P0470](p04.md#p0470-a-block-timers-chance-is-not-a-float-from-0-to-1) | error | A block timer's chance is not a float from 0 to 1 | `patina-manifold/timers.rs` |
+| [P0471](p04.md#p0471-a-block-timer-is-set-from-something-other-than-settings-and-numbers) | error | A block timer is set from something other than settings and numbers | `patina-manifold/timers.rs` |
 | [P0472](p04.md#p0472-a-mod-mints-a-dependencys-amount-without-the-grant) | error | A mod mints a dependency's amount without the grant | `patina-manifold/mint_grants.rs` |
 | [P0473](p04.md#p0473-a-comparison-with-a-property-can-never-hold) | error | A comparison with a property can never hold | `patina-manifold/ranges.rs` |
 | [P0474](p04.md#p0474-a-write-could-take-a-property-out-of-its-range) | error | A write could take a property out of its range | `patina-manifold/ranges.rs` |
-| [P0475](p04.md#p0475-a-blocks-timer-runs-at-no-interval-the-compiler-can-work-out) | error | A block's timer runs at no interval the compiler can work out | `patina-manifold/declarations.rs`, `patina-sema/blocks.rs` |
+| [P0475](p04.md#p0475-a-blocks-timer-runs-at-no-interval-the-compiler-can-work-out) | error | A block's timer runs at no interval the compiler can work out | `patina-manifold/declarations.rs`, `patina-manifold/timers.rs` |
 | [P0476](p04.md#p0476-blocknear-looks-too-far-or-not-a-fixed-distance) | error | `block.near` looks too far, or not a fixed distance | `patina-manifold/calls.rs` |
-| [P0477](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0477-a-property-takes-a-name-the-host-keeps) | error | A property takes a name the host keeps (core) | `patina-sema/blocks.rs` |
+| [P0477](p04.md#p0477-a-block-property-takes-a-name-the-engine-keeps) | error | A block property takes a name the engine keeps | `patina-manifold/rules.rs` |
 | [P0478](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0478-a-per-handle-unit-hears-another-holders-event) | error | A per-handle unit hears another holder's event (core) | `patina-sema/items.rs` |
 | [P0479](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0479-a-value-written-to-be-fixed-has-a--in-it) | error | A value written to be fixed has a `{…}` in it (core) | `patina-sema/items.rs` |
 | [P0480](p04.md#p0480-a-brain-file-names-something-no-script-has) | error | A brain file names something no script has | `patina-manifold/brains.rs` |
@@ -210,7 +210,7 @@ same across releases so the studio, the language server and tests can name it.
 | [P0515](p05.md#p0515-a-buttons-value-is-read) | error | A button's value is read | `patina-manifold/calls.rs` |
 | [P0516](p05.md#p0516-client-codes-press-is-marked-predicted) | error | Client code's press is marked `predicted` | `patina-manifold/declarations.rs` |
 | [P0517](p05.md#p0517-client-codes-release-names-how-long-it-was-held) | error | Client code's release names how long it was held | `patina-manifold/declarations.rs` |
-| [P0518](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p05.md#p0518-a-host-timers-chance-is-written-as-an-if) | warning | A host timer's chance is written as an `if` (core) | `patina-sema/blocks.rs` |
+| [P0518](p05.md#p0518-a-block-timers-chance-is-written-as-an-if) | warning | A block timer's chance is written as an `if` | `patina-manifold/timers.rs` |
 | [P0519](p05.md#p0519-a-value-from-a-players-screen-is-kept-without-being-checked) | warning | A value from a player's screen is kept without being checked | `patina-manifold/screen_values.rs` |
 | [P0601](p06.md#p0601-there-is-no-asset-or-no-component-by-that-name) | error | There is no asset, or no component, by that name | `patina-manifold/screens.rs`, `patina-sema/items.rs` |
 | [P0602](p06.md#p0602-a-screen-names-a-var-the-component-doesnt-have) | error | A screen names a var the component doesn't have | `patina-manifold/screens.rs`, `patina-sema/items.rs` |
@@ -225,7 +225,7 @@ same across releases so the studio, the language server and tests can name it.
 | [P0612](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0612-a-data-file-writes-a-field-the-struct-doesnt-have) | error | A data file writes a field the struct doesn't have (core) | `patina-sema/data.rs` |
 | [P0613](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0613-a-data-file-leaves-out-a-field-the-struct-needs) | error | A data file leaves out a field the struct needs (core) | `patina-sema/data.rs` |
 | [P0614](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0614-a-traits-field-is-filled-by-a-struct-that-doesnt-offer-the-trait) | error | A trait's field is filled by a struct that doesn't offer the trait (core) | `patina-sema/data.rs` |
-| [P0615](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0615-a-data-file-names-an-asset-key-that-doesnt-exist) | error | A data file names an asset key that doesn't exist (core) | `patina-sema/blocks.rs`, `patina-sema/data.rs` |
+| [P0615](p06.md#p0615-a-data-file-names-an-asset-key-that-doesnt-exist) | error | A data file names an asset key that doesn't exist | `patina-manifold/rules.rs`, `patina-sema/data.rs` |
 | [P0616](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0616-an-entrys-id-isnt-in-the-mods-namespace-or-two-entries-share-it) | error | An entry's id isn't in the mod's namespace, or two entries share it (core) | `patina-sema/data.rs` |
 | [P0617](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0617-two-records-in-one-list-have-the-same-id) | error | Two records in one list have the same id (core) | `patina-sema/data.rs` |
 | [P0618](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0618-a-ref-names-a-record-that-doesnt-exist) | error | A `ref` names a record that doesn't exist (core) | `patina-sema/data.rs` |
@@ -235,10 +235,10 @@ same across releases so the studio, the language server and tests can name it.
 | [P0622](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0622-if-mod-names-a-mod-that-isnt-a-dependency) | error | `if mod` names a mod that isn't a dependency (core) | `patina-sema/check.rs` |
 | [P0623](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0623-if-mod-names-a-required-dependency) | warning | `if mod` names a required dependency (core) | `patina-sema/check.rs` |
 | [P0624](p06.md#p0624-a-data-files-script-names-no-world-components-function-that-computes-only) | error | A data file's `Script` names no world component's function that computes only | `patina-manifold/scripts.rs` |
-| [P0625](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0625-a-per-handle-units-state-names-a-property-or-value-its-definition-doesnt-declare) | error | A per-handle unit's state names a property or value its definition doesn't declare (core) | `patina-sema/blocks.rs` |
+| [P0625](p06.md#p0625-a-block-state-names-a-property-or-value-its-definition-doesnt-declare) | error | A block state names a property or value its definition doesn't declare | `patina-manifold/rules.rs` |
 | [P0626](p06.md#p0626-a-screen-shows-an-owners-var-under-another-subject) | warning | A screen shows an owner's var under another subject | `patina-manifold/screens.rs` |
 | [P0628](p06.md#p0628-a-brain-names-something-a-creature-running-it-doesnt-carry) | error | A brain names something a creature running it doesn't carry | `patina-manifold/brains.rs` |
-| [P0629](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0629-a-per-handle-unit-needs-a-container-and-its-definition-names-no-layout) | error | A per-handle unit needs a container and its definition names no layout (core) | `patina-sema/blocks.rs` |
+| [P0629](p06.md#p0629-a-block-needs-a-container-and-its-definition-names-no-layout) | error | A block needs a container and its definition names no layout | `patina-manifold/rules.rs` |
 | [P0630](p06.md#p0630-a-script-removes-or-un-syncs-a-var-a-screen-shows) | error | A script removes or un-syncs a var a screen shows | `patina-manifold/screens.rs` |
 | [P0631](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0631-a-one-of-modifier-marks-a-field-that-isnt-a-list-of-refs) | error | A one-of modifier marks a field that isn't a list of refs (core) | `patina-sema/prelude.rs` |
 | [P0632](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0632-a-kind-of-data-holds-a-trait-no-struct-can-offer) | error | A kind of data holds a trait no struct can offer (core) | `patina-sema/data_traits.rs` |

@@ -20,11 +20,12 @@
 //!   into it ("… and `block.stage += 1` below could go past 4."), one error a
 //!   cause. Any other write that could leave the range is said at the write.
 
+use crate::block_rules::BlockUnit;
 use std::collections::BTreeMap;
 
 use patina_syntax::{SyntaxNode, TextRange};
 
-use patina_sema::blocks::{BlockDef, PropKind};
+use crate::block_rules::{BlockDef, PropKind};
 use patina_sema::diag::Diagnostic;
 use patina_sema::items::UnitSig;
 use patina_sema::thir::{BinOp, Expr, ExprKind, LocalId, Place, Stmt, UnOp, children};

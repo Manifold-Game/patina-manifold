@@ -28,6 +28,7 @@
 //! a use's from its user, and a resumed call from the player its stack keeps
 //! ([`crate::tasks`]); each puts back what it held after its run.
 
+use crate::block_rules::BlockUnit;
 use patina_ir::build::{FnBuilder, i32c, i64c, l};
 use patina_ir::lower::flat;
 use patina_ir::{BinOp, Expr, Function, Inst, Local, MemTy, Module, Operand, UnOp, ValTy};

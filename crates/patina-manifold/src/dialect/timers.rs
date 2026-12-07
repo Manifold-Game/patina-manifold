@@ -230,7 +230,7 @@ fn block_timer(api: &mut BodyApi<'_>, h: ast::Handler<'_>) {
     // ([`crate::blocks::timer_refused`]). Said here: a chance whose value is in
     // range but isn't a float.
     let words = api.prelude().words();
-    let formed = patina_sema::blocks::timer_form(h, words, api.unit()).is_some();
+    let formed = crate::block_rules::timer_form(h, words, api.unit()).is_some();
     if let Some(c) = words.chance(h) {
         let e = api.expr(c, Some(Ty::Float));
         if formed && !e.ty.is_error() && e.ty != Ty::Float {

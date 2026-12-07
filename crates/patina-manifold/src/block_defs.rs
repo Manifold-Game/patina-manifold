@@ -10,7 +10,7 @@
 //! A mod's blocks are the files its `data/declarations/blocks.ron` lists under
 //! `assets/` (`["blocks/nightbloom.ron", …]`), as the engine reads them.
 
-use patina_sema::blocks::{BlockDef, PropDef, PropKind, SettingValue, StateDef, When, WhenProp};
+use crate::block_rules::{BlockDef, PropDef, PropKind, SettingValue, StateDef, When, WhenProp};
 use patina_syntax::TextRange;
 
 use crate::ron::{self, Tok, Token};

@@ -9,8 +9,9 @@ mod support;
 use crate::support::{block_props, check_with};
 use patina_interp::world::{PLAYER, World};
 use patina_interp::{Trap, Val};
+use patina_manifold::block_rules::BlockAssets;
+use patina_manifold::block_rules::{BlockDef, PropDef, PropKind};
 use patina_sema::Assets;
-use patina_sema::blocks::{BlockDef, PropDef, PropKind};
 use patina_syntax::TextRange;
 
 const SRC: &str = "block Bloom {
@@ -397,12 +398,13 @@ fn a_block_timer_is_worked_out_from_its_numbers_and_settings() {
     // The definition's value of a setting wins over the script's default.
     let mut a = assets();
     let mut def = a.blocks().next().unwrap().clone();
-    def.settings.push(patina_sema::blocks::SettingValue {
-        name: "grow_time".into(),
-        value: "600.0".into(),
-        name_range: TextRange::default(),
-        value_range: TextRange::default(),
-    });
+    def.settings
+        .push(patina_manifold::block_rules::SettingValue {
+            name: "grow_time".into(),
+            value: "600.0".into(),
+            name_range: TextRange::default(),
+            value_range: TextRange::default(),
+        });
     a.add_block(def);
     assert_eq!(forms(&a)[0], BlockTimer::Memoryless(grow(600.0)));
 }

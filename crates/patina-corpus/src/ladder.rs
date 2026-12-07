@@ -46,6 +46,7 @@
 //! and is neither checked nor compiled, so it is on no other rung. The report lists
 //! the comparisons.
 
+use patina_manifold::block_rules::BlockAssets;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -195,7 +196,7 @@ fn components_of(src: &str, host: Words<'_>) -> Vec<String> {
 /// The block definitions of a folder (`*.block.ron`) that belong to mod `id`: a
 /// file named `<mod>__<name>.block.ron` is `<mod>`'s, the others the first mod's,
 /// as for scripts. Each is read as the mod's own [B2].
-fn block_defs(folder: &Path, id: &str, first: &str) -> Vec<patina_sema::blocks::BlockDef> {
+fn block_defs(folder: &Path, id: &str, first: &str) -> Vec<patina_manifold::block_rules::BlockDef> {
     let Ok(dir) = std::fs::read_dir(folder) else {
         return Vec::new();
     };

@@ -289,10 +289,15 @@ fn mod_checks(src: &str) -> Vec<(u32, &'static str, String)> {
         .map(|a| (a.name.clone(), a.name_range, "scripts/t.pta".to_string()))
         .collect();
     let ix = LineIndex::new(src);
-    patina_sema::items::check_mod(&p, &items.components, &conserved_ranges)
-        .into_iter()
-        .map(|(_, d)| (ix.line_col(d.range.start).line, d.code, d.message))
-        .collect()
+    patina_sema::items::check_mod(
+        &p,
+        &items.components,
+        &conserved_ranges,
+        patina_sema::dialect::data_only(),
+    )
+    .into_iter()
+    .map(|(_, d)| (ix.line_col(d.range.start).line, d.code, d.message))
+    .collect()
 }
 
 #[test]

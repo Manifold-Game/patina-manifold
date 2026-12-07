@@ -8,6 +8,7 @@
 
 mod review_backend_support;
 
+use patina_manifold::block_rules::BlockAssets;
 use review_backend_support::*;
 
 const JAR_DEF: &str = r#"Block(

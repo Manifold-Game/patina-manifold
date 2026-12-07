@@ -7,6 +7,7 @@
 
 mod review_backend_support;
 
+use patina_manifold::block_rules::BlockAssets;
 use patina_manifold_interp::scripted::Scripted;
 use review_backend_support::*;
 

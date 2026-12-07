@@ -5,6 +5,7 @@
 //! real host bundle; without an engine it fails
 //! (`review_driver_support/engine.rs`).
 
+use patina_manifold::block_rules::BlockAssets;
 use std::sync::Arc;
 
 use patina_db::Db;

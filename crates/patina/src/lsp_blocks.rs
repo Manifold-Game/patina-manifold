@@ -1,7 +1,7 @@
 //! The language server over Manifold's block definitions (the files
 //! `data/declarations/blocks.ron` lists) [B2; blocks E6]: Manifold's editor plug-in's
 //! answer for its own data files ([`patina_lsp::Mods::data_hover`] and the others),
-//! in what the checker reads of one ([`patina_sema::blocks::BlockDef`]).
+//! in what the checker reads of one ([`patina_manifold::block_rules::BlockDef`]).
 //!
 //! A property, where it is declared and where a state's or a part's `when` names it,
 //! hovers as `block.stage` does in the script (its values, and what switches on it); a
@@ -15,8 +15,9 @@ use patina_db::Analysis;
 use patina_lsp::complete::{Item, kind};
 use patina_lsp::data::data_assets;
 use patina_lsp::nav::{self, Hover, Place, holds};
+use patina_manifold::block_rules::{BlockAssets, BlockUnit};
+use patina_manifold::block_rules::{BlockDef, PropKind};
 use patina_sema::Ty;
-use patina_sema::blocks::{BlockDef, PropKind};
 use patina_sema::items::UnitSig;
 use patina_syntax::TextRange;
 
@@ -100,7 +101,7 @@ pub fn hover(a: &Analysis, rel: &str, offset: u32) -> Option<Hover> {
                 PropKind::Bool => Ty::Bool,
                 PropKind::Enum(_) => Ty::Str,
             };
-            let (sig, doc) = patina_sema::blocks::prop_sig(def, i, ty, &cx);
+            let (sig, doc) = patina_manifold::block_rules::prop_sig(def, i, ty, &cx);
             let sig = match &p.kind {
                 PropKind::Enum(cases) => format!("block.{}: {}", p.name, cases.join(" | ")),
                 _ => sig?,
@@ -196,7 +197,7 @@ pub fn keyed_members(a: &Analysis, key: &str) -> Vec<Item> {
                 PropKind::Enum(_) => continue,
             };
             let (sig, doc) =
-                patina_sema::blocks::prop_of_sig(&a.assets, key, &p.name, pty, &a.names());
+                patina_manifold::block_rules::prop_of_sig(&a.assets, key, &p.name, pty, &a.names());
             out.push(Item::new(p.name.clone(), kind::PROPERTY, sig.unwrap_or_default()).doc(doc));
         }
     }

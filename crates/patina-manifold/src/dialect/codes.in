@@ -20,6 +20,10 @@
         summary: "A call needs a permission the mod's `mod.toml` doesn't ask for",
     },
     CodeInfo {
+        code: "P0446",
+        summary: "A block timer's interval uses a setting the engine can't follow",
+    },
+    CodeInfo {
         code: "P0450",
         summary: "The type a block is read as is not written out",
     },
@@ -28,12 +32,48 @@
         summary: "A component's timer has `~` or `chance:`",
     },
     CodeInfo {
+        code: "P0452",
+        summary: "A word stands before `block`",
+    },
+    CodeInfo {
+        code: "P0453",
+        summary: "A block has no definition",
+    },
+    CodeInfo {
+        code: "P0454",
+        summary: "Two definitions have the block's name",
+    },
+    CodeInfo {
+        code: "P0455",
+        summary: "A block has a `var`",
+    },
+    CodeInfo {
+        code: "P0456",
+        summary: "A component a block needs can't be kept on its cell",
+    },
+    CodeInfo {
         code: "P0457",
         summary: "A block has an `upgrade`",
     },
     CodeInfo {
         code: "P0458",
         summary: "A block hears a request",
+    },
+    CodeInfo {
+        code: "P0459",
+        summary: "`on catch_up` counts no single timer",
+    },
+    CodeInfo {
+        code: "P0460",
+        summary: "A block hears an event its definition can't raise",
+    },
+    CodeInfo {
+        code: "P0461",
+        summary: "A definition gives a value to a setting the script doesn't have",
+    },
+    CodeInfo {
+        code: "P0462",
+        summary: "A definition's value is not of the setting's type",
     },
     CodeInfo {
         code: "P0463",
@@ -52,6 +92,14 @@
         summary: "Code changes `block.position`",
     },
     CodeInfo {
+        code: "P0470",
+        summary: "A block timer's chance is not a float from 0 to 1",
+    },
+    CodeInfo {
+        code: "P0471",
+        summary: "A block timer is set from something other than settings and numbers",
+    },
+    CodeInfo {
         code: "P0472",
         summary: "A mod mints a dependency's amount without the grant",
     },
@@ -64,8 +112,16 @@
         summary: "A write could take a property out of its range",
     },
     CodeInfo {
+        code: "P0475",
+        summary: "A block's timer runs at no interval the compiler can work out",
+    },
+    CodeInfo {
         code: "P0476",
         summary: "`block.near` looks too far, or not a fixed distance",
+    },
+    CodeInfo {
+        code: "P0477",
+        summary: "A block property takes a name the engine keeps",
     },
     CodeInfo {
         code: "P0480",
@@ -136,6 +192,10 @@
         summary: "Client code's release names how long it was held",
     },
     CodeInfo {
+        code: "P0518",
+        summary: "A block timer's chance is written as an `if`",
+    },
+    CodeInfo {
         code: "P0519",
         summary: "A value from a player's screen is kept without being checked",
     },
@@ -152,12 +212,20 @@
         summary: "A data file's `Script` names no world component's function that computes only",
     },
     CodeInfo {
+        code: "P0625",
+        summary: "A block state names a property or value its definition doesn't declare",
+    },
+    CodeInfo {
         code: "P0626",
         summary: "A screen shows an owner's var under another subject",
     },
     CodeInfo {
         code: "P0628",
         summary: "A brain names something a creature running it doesn't carry",
+    },
+    CodeInfo {
+        code: "P0629",
+        summary: "A block needs a container and its definition names no layout",
     },
     CodeInfo {
         code: "P0630",

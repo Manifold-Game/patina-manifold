@@ -21,6 +21,7 @@
 mod review_backend_support;
 
 use patina_host::Value;
+use patina_manifold::block_rules::BlockAssets;
 use review_backend_support::*;
 
 const SPROUT_DEF: &str = r#"Block(

@@ -6,6 +6,7 @@
 //! without building (`review_driver_support/engine.rs`).
 
 mod review_sema_support;
+use patina_manifold::block_rules::BlockAssets;
 use review_sema_support::{Out, alone, assets, backend, probe};
 
 /// Build `script` beside the block definition `def` (`assets/blocks/<name>.block.ron`).

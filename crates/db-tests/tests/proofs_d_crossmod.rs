@@ -4,6 +4,7 @@
 
 mod review_backend_support;
 
+use patina_manifold::block_rules::BlockAssets;
 use std::sync::Arc;
 
 use patina_db::{Build, Db};

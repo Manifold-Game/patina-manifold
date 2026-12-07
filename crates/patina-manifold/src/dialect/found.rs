@@ -5,6 +5,7 @@
 //! ([`NodeLowering::Inline`]) by [`FoundLowering`], from the offer id and cell the
 //! found block's values hold.
 
+use crate::block_rules::BlockUnit;
 use patina_ir::inline::{Builder, InlineLowering};
 use patina_ir::{BinOp, Expr as IrExpr, Operand, UnOp, ValTy};
 use patina_sema::Diagnostic;

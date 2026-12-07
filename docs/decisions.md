@@ -2436,7 +2436,7 @@ in bulk-12; each call below decided under the owner's delegation, with its alter
   with the script's setting it gives a value (its definition goes there); a state's
   loot table with whether the catalog has it. Completion, inside a string, offers a
   `when`'s properties and then their values, the script's settings the definition
-  doesn't give yet, and the loot tables [built 2026-12-04, gaps/data-brains]. <!-- proof: test crates/patina/tests/lsp_protocol.rs::a_block_definition_hovers_and_completes; test crates/patina-lsp/tests/src/data_test.rs::where_a_string_in_a_block_definition_stands -->
+  doesn't give yet, and the loot tables [built 2026-12-04, gaps/data-brains]. <!-- proof: test crates/patina/tests/lsp_protocol.rs::a_block_definition_hovers_and_completes; test crates/patina/tests/src/lsp_blocks_test.rs::where_a_string_in_a_block_definition_stands -->
 
 - **Asking about an area** (TIER-2 A1): `world.count(@kind, in: area)` and
   `world.find(@kind, in: area, at_most: n)` read an area's cells one by one through the

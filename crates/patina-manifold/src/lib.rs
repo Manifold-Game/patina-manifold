@@ -12,6 +12,7 @@ pub mod bindings;
 pub mod block_cells;
 pub mod block_defs;
 pub mod block_inventory;
+pub mod block_rules;
 pub mod blocks;
 pub mod body;
 pub mod brain_defs;
@@ -58,6 +59,7 @@ pub mod worlds;
 pub mod xcalls;
 pub mod zones;
 
+use crate::block_rules::BlockUnit;
 use crate::kinds::ManifoldKinds;
 use patina_host::HostBundle;
 use patina_ir::{Module, frame, runtime};
