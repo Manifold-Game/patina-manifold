@@ -1,0 +1,21 @@
+[package]
+name = "patina-manifold-db-tests"
+description = "The compiler's database (patina-db) built through Manifold's backend: every stage of a build, the backend's glue and the link, run against Manifold's real host bundle. Tests only; they moved here from patina-db at the core's cut."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+patina-backend.workspace = true
+patina-db.workspace = true
+patina-host.workspace = true
+patina-interp.workspace = true
+patina-ir.workspace = true
+patina-link.workspace = true
+patina-manifold = { path = "../patina-manifold" }
+patina-manifold-interp = { path = "../patina-manifold-interp" }
+patina-sema.workspace = true
+patina-syntax.workspace = true
+patina-wasm.workspace = true
+serde_json.workspace = true
+wasmparser.workspace = true

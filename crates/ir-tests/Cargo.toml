@@ -1,0 +1,13 @@
+[package]
+name = "patina-manifold-ir-tests"
+description = "Lowering (patina-ir) of scripts in Manifold's words: the front end over Manifold's prelude, profile and dialect, and the PIR interpreter. Tests only; they moved here from patina-ir at the core's cut, which tests lowering on the toy host."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+patina-interp.workspace = true
+patina-ir.workspace = true
+patina-manifold = { path = "../patina-manifold" }
+patina-sema.workspace = true
+patina-syntax.workspace = true

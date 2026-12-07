@@ -1,0 +1,9 @@
+[package]
+name = "patina-manifold-syntax-tests"
+description = "The parser and the formatter over Manifold's corpus: the example scripts, the conformance folders, the test mods and the prelude parse, round-trip and format. Tests only; they moved here from patina-syntax at the core's cut, which keeps the same guards over its own corpus."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+patina-syntax.workspace = true

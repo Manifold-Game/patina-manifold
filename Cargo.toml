@@ -1,0 +1,54 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/patina-manifold",
+    "crates/patina-manifold-interp",
+    "crates/patina",
+    "crates/patina-corpus",
+    "crates/patina-web",
+    "crates/fuzz",
+    "crates/db-tests",
+    "crates/ir-tests",
+    "crates/syntax-tests",
+]
+# The engine end-to-end tests pull in the engine; they build on their own
+# (e2e/manifold/README.md).
+exclude = ["e2e"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.0"
+publish = false
+
+[workspace.dependencies]
+# The core (patina-lang), pinned by commit: `tools/pin-core.sh <sha>` bumps it here, in
+# e2e/manifold and in bench/rust-guest; commit it with Cargo.lock.
+# To build against a local core checkout, `tools/link-core.sh <checkout>` writes a
+# `[patch]` of these into `.cargo/config.toml` (not committed; see its `.example`).
+patina-syntax = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-host = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-sema = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-ir = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-interp = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-wasm = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-backend = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-link = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-db = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-lsp = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-cli = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-depth = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+patina-fuzz = { git = "https://github.com/Manifold-Game/patina-lang", rev = "290c467623899e0cda663f44617c39279f02f82d" }
+serde_json = "1"
+wasmparser = "0.254.2"
+wit-parser = "0.254.2"
+# A published package (`.mod`) read as a folder (`patina::archive`): the engine's
+# pin, exact, as its packer and reader use it (zip 2.6 changed `read::ZipFile`'s
+# generics within 2.x).
+zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
+
+# A release of the creator toolchain (`tools/release/`): built as `release`, with thin
+# LTO and no symbols, for the smallest download. Built only by the release scripts.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+strip = "symbols"

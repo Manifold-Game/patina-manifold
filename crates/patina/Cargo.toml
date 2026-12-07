@@ -1,0 +1,23 @@
+[package]
+name = "patina"
+description = "The patina command: build, check and watch a Patina mod."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+patina-backend.workspace = true
+patina-cli.workspace = true
+patina-db.workspace = true
+patina-lsp.workspace = true
+patina-host.workspace = true
+patina-ir.workspace = true
+patina-manifold = { path = "../patina-manifold" }
+patina-sema.workspace = true
+patina-syntax.workspace = true
+patina-wasm.workspace = true
+serde_json.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+wasmparser.workspace = true

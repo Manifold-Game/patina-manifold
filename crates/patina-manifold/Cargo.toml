@@ -1,0 +1,21 @@
+[package]
+name = "patina-manifold"
+description = "The Manifold host backend: bindings, parts and declarations, glue, payload codecs, screen checks and the package."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+patina-backend.workspace = true
+patina-host.workspace = true
+patina-ir.workspace = true
+patina-link.workspace = true
+patina-sema.workspace = true
+patina-syntax.workspace = true
+patina-wasm.workspace = true
+wasmparser.workspace = true
+wit-parser.workspace = true
+
+[dev-dependencies]
+patina-depth.workspace = true
+patina-interp.workspace = true

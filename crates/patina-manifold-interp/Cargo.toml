@@ -1,0 +1,10 @@
+[package]
+name = "patina-manifold-interp"
+description = "Manifold's engine, stubbed for the PIR interpreter (patina-interp): a scripted host that answers and records every import a linked module makes, and a creature that answers the prelude's creature members. For tests."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+patina-interp.workspace = true
+patina-ir.workspace = true
