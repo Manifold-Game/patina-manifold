@@ -321,6 +321,48 @@ impl Mods for FolderMods {
         keep_file(&std::env::temp_dir(), name, text)
     }
 
+    fn data_file_is_own(&mut self, a: &patina_db::Analysis, rel: &str) -> bool {
+        crate::lsp_blocks::is_block_file(a, rel)
+    }
+
+    fn data_hover(
+        &mut self,
+        a: &patina_db::Analysis,
+        rel: &str,
+        _text: &str,
+        offset: u32,
+    ) -> Option<patina_lsp::nav::Hover> {
+        crate::lsp_blocks::hover(a, rel, offset)
+    }
+
+    fn data_definition(
+        &mut self,
+        a: &patina_db::Analysis,
+        rel: &str,
+        _text: &str,
+        offset: u32,
+    ) -> Option<patina_lsp::nav::Place> {
+        crate::lsp_blocks::definition(a, rel, offset)
+    }
+
+    fn data_completion(
+        &mut self,
+        a: &patina_db::Analysis,
+        rel: &str,
+        text: &str,
+        offset: u32,
+    ) -> Option<(u32, Vec<patina_lsp::complete::Item>)> {
+        crate::lsp_blocks::completion(a, rel, text, offset)
+    }
+
+    fn keyed_members(
+        &mut self,
+        a: &patina_db::Analysis,
+        key: &str,
+    ) -> Vec<patina_lsp::complete::Item> {
+        crate::lsp_blocks::keyed_members(a, key)
+    }
+
     fn collect_types(&mut self) -> bool {
         // Everything here that holds the compiler's types: the sessions (their
         // databases, the dependencies' surfaces, what the game runs) and the hosts'

@@ -10,6 +10,7 @@ pub mod driver;
 pub mod host;
 pub mod install;
 pub mod lsp;
+pub mod lsp_blocks;
 pub mod publish;
 
 pub use patina_cli::fmt;
