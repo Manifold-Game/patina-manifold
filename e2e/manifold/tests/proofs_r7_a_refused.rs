@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 use patina::disk::RealDisk;
 use patina::driver::Host;
+use patina_backend::HostBackend;
 use patina_manifold::Backend;
 use proofs_r7_a_rig::{key, rig_built};
 
@@ -52,12 +53,12 @@ impl Host for Flipped {
         1
     }
 
-    fn backend(&self) -> Result<Arc<Backend>, String> {
+    fn backend(&self) -> Result<Arc<dyn HostBackend>, String> {
         let mut bundle = patina_manifold::checkout::read_bundle(&self.0)?;
         let mut flipped = 0;
         for m in bundle
             .description
-            .kinds
+            .types
             .values_mut()
             .flat_map(|k| k.members.values_mut())
             .filter(|m| m.function == READ)

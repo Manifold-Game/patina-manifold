@@ -575,8 +575,10 @@ impl Session {
         let before = self.stamp();
         let started = Instant::now();
         let packer = InPlace {
-            sdk: patina::publish::track_of(&self.driver.db.backend.resolved.version)
-                .expect("the host bundle names an SDK track"),
+            sdk: patina::publish::track_of(
+                &self.driver.db.backend.bundle().description.contract_version,
+            )
+            .expect("the host bundle names an SDK track"),
             archive: self.dir.join(format!("{}.mod", self.driver.m.id)),
         };
         let p = self

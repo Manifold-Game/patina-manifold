@@ -14,6 +14,7 @@ publish = false
 
 [dev-dependencies]
 patina = { path = "../../crates/patina" }
+patina-backend = { git = "https://github.com/Manifold-Game/patina-lang", rev = "6bc43742377c9c4cd4b627689daf1eb2fe5188d4" }
 patina-db = { git = "https://github.com/Manifold-Game/patina-lang", rev = "6bc43742377c9c4cd4b627689daf1eb2fe5188d4" }
 patina-host = { git = "https://github.com/Manifold-Game/patina-lang", rev = "6bc43742377c9c4cd4b627689daf1eb2fe5188d4" }
 patina-manifold = { path = "../../crates/patina-manifold" }

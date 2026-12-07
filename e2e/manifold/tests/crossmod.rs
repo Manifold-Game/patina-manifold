@@ -2379,7 +2379,9 @@ component Teller {{
         .build()
         .expect_err("the clerk can't name it now");
     assert!(refused.iter().any(|e| e.contains("P0230")), "{refused:#?}");
-    if !provider.driver.db.backend.reads_callers() {
+    let manifold = patina_manifold::Backend::of(&*provider.driver.db.backend)
+        .expect("the session builds Manifold mods");
+    if !manifold.reads_callers() {
         return;
     }
 
