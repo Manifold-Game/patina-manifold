@@ -119,7 +119,7 @@ pub fn effect(api: &mut BodyApi<'_>, atom: &EffectAtom<'_>, at: TextRange) -> Ve
             ty: Ty::Conserved(am),
             name,
         } => {
-            let coins = api.names().amounts[am as usize].to_ascii_lowercase();
+            let coins = api.names().conserved[am as usize].to_ascii_lowercase();
             api.report(Diagnostic::error(
                             "P0707",
                             at,

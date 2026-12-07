@@ -19,13 +19,13 @@ pub fn check(m: &ModBodies<'_>) -> Vec<Diagnostic> {
     for b in m.bodies() {
         walk(&b.body.stmts, &mut |node| {
             if let Node::Expr(e) = node
-                && let ExprKind::Mint { amount, .. } = &e.kind
+                && let ExprKind::Mint { kind, .. } = &e.kind
                 && let Some((_, owner)) = m
-                    .amount_owners
+                    .conserved_owners
                     .iter()
-                    .find(|(i, _)| *i == usize::from(*amount))
+                    .find(|(i, _)| *i == usize::from(*kind))
             {
-                let name = &m.amounts[usize::from(*amount)];
+                let name = &m.conserved[usize::from(*kind)];
                 out.push(
                     Diagnostic::error(
                         "P0472",

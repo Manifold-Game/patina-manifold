@@ -34,7 +34,7 @@ fn items(src: &str) -> Vec<Diagnostic> {
             prelude: &p,
             assets: &assets,
             src,
-            amounts: &[],
+            conserved: &[],
             file: "",
             dialect: &ManifoldDialect,
         },
