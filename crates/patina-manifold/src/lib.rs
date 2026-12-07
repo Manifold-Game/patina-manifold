@@ -768,7 +768,7 @@ impl Backend {
                     .collect()
             })
             .unwrap_or_default();
-        decls::distinct_keys(input.components, input.amounts, &motions)?;
+        decls::distinct_keys(input.components, input.conserved, &motions)?;
         let mut m = Module::new();
         m.files = input.files.clone();
         m.host_records = input.effects.iter().map(effect_records::encode).collect();
@@ -784,7 +784,7 @@ impl Backend {
             &self.resolved,
             input.mod_id,
             bundle_global,
-            input.amounts.to_vec(),
+            input.conserved.to_vec(),
         );
         glue.pred_global = pred_global;
         (glue.entity, glue.player) = (input.prelude.carrier(), input.prelude.narrowed());
@@ -830,7 +830,7 @@ impl Backend {
             }
         }
         glue.case_sums = input.prelude.case_sums.clone();
-        glue.amount_owners = input.amount_owners.to_vec();
+        glue.amount_owners = input.conserved_owners.to_vec();
         // The mod's events that carry a value whose case sums [rung 13, E4].
         // The events marked `sync` [C9].
         glue.synced = input
@@ -5012,8 +5012,8 @@ impl Backend {
                     .manifest
                     .map(package::declared_of_mod_toml)
                     .unwrap_or_default(),
-                amounts: input.amounts,
-                amount_owners: input.amount_owners,
+                amounts: input.conserved,
+                amount_owners: input.conserved_owners,
                 asset_registries: &self.resolved.asset_registries,
                 upgrades: &upgrade_decls,
                 functions: &functions,
@@ -5189,10 +5189,10 @@ impl Backend {
                 input.key_ns,
                 input.mod_id,
                 &input
-                    .amounts
+                    .conserved
                     .iter()
                     .enumerate()
-                    .filter(|(i, _)| !input.amount_owners.iter().any(|(at, _)| at == i))
+                    .filter(|(i, _)| !input.conserved_owners.iter().any(|(at, _)| at == i))
                     .map(|(_, a)| a.clone())
                     .collect::<Vec<_>>(),
             )
