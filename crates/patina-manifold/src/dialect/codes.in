@@ -20,6 +20,10 @@
         summary: "A call needs a permission the mod's `mod.toml` doesn't ask for",
     },
     CodeInfo {
+        code: "P0450",
+        summary: "The type a block is read as is not written out",
+    },
+    CodeInfo {
         code: "P0451",
         summary: "A component's timer has `~` or `chance:`",
     },
@@ -106,6 +110,10 @@
     CodeInfo {
         code: "P0498",
         summary: "Code changes a broken block",
+    },
+    CodeInfo {
+        code: "P0499",
+        summary: "A block is read as a type with no definition known",
     },
     CodeInfo {
         code: "P0505",
