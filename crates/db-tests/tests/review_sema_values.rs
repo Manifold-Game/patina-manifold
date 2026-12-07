@@ -20,7 +20,7 @@ fn tooltips(src: &str) -> Option<Vec<(String, Option<String>)>> {
             prelude: &prelude,
             assets: &assets,
             src,
-            amounts: &[],
+            conserved: &[],
             file: "",
             dialect: backend.dialect(),
         },

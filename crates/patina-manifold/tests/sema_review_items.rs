@@ -35,7 +35,7 @@ fn items(src: &str) -> (FileItems, HostPrelude, Vec<(u32, &'static str, String)>
             prelude: &p,
             assets: &assets,
             src,
-            amounts: &[],
+            conserved: &[],
             file: "",
             dialect: patina_sema::dialect::data_only(),
         },
@@ -268,7 +268,7 @@ fn mod_checks(src: &str) -> Vec<(u32, &'static str, String)> {
     assert!(parse.errors.is_empty(), "{:?}", parse.errors);
     let declared = patina_sema::prelude::declare_types(&mut p, &[("scripts/t.pta", &parse.tree)]);
     assert!(declared.is_empty(), "{declared:?}");
-    let amounts = patina_sema::items::amounts_of(&parse.tree, p.words());
+    let conserved = patina_sema::items::conserved_of(&parse.tree, p.words());
     let assets = Assets::default();
     let items = file_items(
         "scripts/t.pta",
@@ -277,19 +277,19 @@ fn mod_checks(src: &str) -> Vec<(u32, &'static str, String)> {
             prelude: &p,
             assets: &assets,
             src,
-            amounts: &amounts,
+            conserved: &conserved,
             file: "",
             dialect: patina_sema::dialect::data_only(),
         },
     );
     assert!(items.diagnostics.is_empty(), "{:?}", items.diagnostics);
-    let amount_ranges: Vec<_> = items
-        .amounts
+    let conserved_ranges: Vec<_> = items
+        .conserved
         .iter()
         .map(|a| (a.name.clone(), a.name_range, "scripts/t.pta".to_string()))
         .collect();
     let ix = LineIndex::new(src);
-    patina_sema::items::check_mod(&p, &items.components, &amount_ranges)
+    patina_sema::items::check_mod(&p, &items.components, &conserved_ranges)
         .into_iter()
         .map(|(_, d)| (ix.line_col(d.range.start).line, d.code, d.message))
         .collect()
@@ -460,7 +460,7 @@ fn bk5_a_key_that_is_two_kinds_is_the_one_its_type_says() {
             prelude: &p,
             assets: &assets,
             src,
-            amounts: &[],
+            conserved: &[],
             file: "",
             dialect: patina_sema::dialect::data_only(),
         },
@@ -527,7 +527,7 @@ fn a_race_is_named_by_what_its_arms_wait_for() {
             components: &items.components,
             prelude: &p,
             assets: &assets,
-            amounts: &[],
+            conserved: &[],
             dialect: patina_sema::dialect::data_only(),
         },
         0,

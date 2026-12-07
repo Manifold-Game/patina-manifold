@@ -110,7 +110,7 @@ fn check(src: &str) -> usize {
             prelude: &p,
             assets: &assets,
             src,
-            amounts: &[],
+            conserved: &[],
             file: "",
             dialect: &patina_manifold::dialect::ManifoldDialect,
         },
@@ -121,7 +121,7 @@ fn check(src: &str) -> usize {
         components: &items.components,
         prelude: &p,
         assets: &assets,
-        amounts: &[],
+        conserved: &[],
         dialect: &ManifoldDialect,
     };
     let mut bodies = Vec::new();
