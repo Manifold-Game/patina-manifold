@@ -137,7 +137,7 @@ pub fn check(
             Which::Handler(h) => components
                 .get(b.component)
                 .and_then(|c| c.handlers.get(h))
-                .is_some_and(|h| h.request.is_some()),
+                .is_some_and(|h| h.call_name.is_some()),
             _ => false,
         })
         .collect();

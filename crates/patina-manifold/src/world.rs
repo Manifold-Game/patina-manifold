@@ -184,7 +184,7 @@ pub fn data_find_fn(prelude: &patina_sema::HostPrelude, name: &str) -> Result<Fu
         .iter()
         .find(|s| s.name == name)
         .ok_or_else(|| format!("no struct `{name}` to find"))?;
-    let (k, field) = patina_sema::items::request_record(prelude, sig.ty)
+    let (k, field) = patina_sema::items::call_record(prelude, sig.ty)
         .ok_or_else(|| format!("`{name}` is found in no one kind of data"))?;
     let root = &prelude.structs[prelude.data_kinds[k].root as usize];
     // The cell a field starts at, among a struct's flat values.

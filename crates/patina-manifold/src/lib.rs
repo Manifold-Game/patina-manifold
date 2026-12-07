@@ -956,7 +956,7 @@ impl Backend {
                     }
                     // A timer hears no event: the engine's timer for it runs its
                     // code [T5]. A request is heard on its own path [A7].
-                    None if h.every.is_some() || h.request.is_some() => continue,
+                    None if h.every.is_some() || h.call_name.is_some() => continue,
                     None if self.resolved.arrived.map(|a| a.0) == Some(h.event_id) => {
                         DispatchEvent::Arrived
                     }
@@ -1836,7 +1836,7 @@ impl Backend {
                     let h = c
                         .handlers
                         .iter()
-                        .find(|h| c.name == comp && h.request.as_deref() == Some(req))?;
+                        .find(|h| c.name == comp && h.call_name.as_deref() == Some(req))?;
                     Some((c, h))
                 });
                 let Some((c, h)) = found else {
@@ -3120,7 +3120,7 @@ impl Backend {
         let mut requests: Vec<requests::RequestDispatch<'_>> = Vec::new();
         for (ci, c) in input.components.iter().enumerate() {
             for (hi, h) in c.handlers.iter().enumerate() {
-                if h.request.is_none() {
+                if h.call_name.is_none() {
                     continue;
                 }
                 let Some(label) = labels.get(&(ci, BodyRef::Handler(hi))) else {

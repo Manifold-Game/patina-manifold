@@ -449,7 +449,7 @@ fn handler(cx: &mut ItemApi<'_, '_>, head: &HandlerHead<'_>) -> bool {
         .and_then(|k| profile.kind(k.word(profile)?))
         .and_then(|k| k.hears.only.clone());
     if let Some(own) = &own
-        && (head.request.is_some() || head.event != *own)
+        && (head.call_name.is_some() || head.event != *own)
     {
         let brush = unit.is_brush();
         let what = if brush { "a brush" } else { "a gizmo" };
@@ -465,7 +465,7 @@ fn handler(cx: &mut ItemApi<'_, '_>, head: &HandlerHead<'_>) -> bool {
         .kinds
         .values()
         .filter_map(|k| k.hears.only.as_deref());
-    if own.is_none() && head.request.is_none() && editors.clone().any(|e| e == head.event) {
+    if own.is_none() && head.call_name.is_none() && editors.clone().any(|e| e == head.event) {
         let stroke = head.event == "stroke";
         cx.report(
             Diagnostic::error(
@@ -486,7 +486,7 @@ fn handler(cx: &mut ItemApi<'_, '_>, head: &HandlerHead<'_>) -> bool {
         return false;
     }
     let (block, item) = (unit.is_block(), unit.is_item());
-    if let Some(name) = head.request {
+    if let Some(name) = head.call_name {
         if block || item {
             cx.report(Diagnostic::error(
                 "P0458",
