@@ -4088,7 +4088,7 @@ impl Backend {
             // A glue mod's for a dependency's block type, under that type's offer id,
             // its key as the dependency's surface names it [X3; the owner's
             // decision, 2026-12-05].
-            if patina_sema::items::is_glue_block(c) {
+            if patina_sema::items::is_glue_handle(c) {
                 let key = c.glue_for.as_ref().and_then(|g| g.block.as_ref());
                 let key = key.ok_or_else(|| format!("`{}` names no block type's key", c.name))?;
                 return Ok(blocks::block_offer_id(key));
@@ -4181,7 +4181,7 @@ impl Backend {
                     glue.item_offer_entry(&mut m, o, input.prelude, &frames, &kind, &defaults)?;
                 item_offer_entries.push((id, f.name.clone()));
                 f
-            } else if patina_sema::items::is_glue_block(o.comp) {
+            } else if patina_sema::items::is_glue_handle(o.comp) {
                 // A glue mod's for a dependency's block type: called on one of its
                 // cells, through the mod's block export [X3; the owner's decision,
                 // 2026-12-05].
@@ -4202,7 +4202,7 @@ impl Backend {
             if tf.fails.is_some()
                 && !o.comp.is_block()
                 && !o.comp.is_item()
-                && !patina_sema::items::is_glue_block(o.comp)
+                && !patina_sema::items::is_glue_handle(o.comp)
             {
                 failing_entries.insert(f.name.clone());
             }
