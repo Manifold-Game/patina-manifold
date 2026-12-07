@@ -87,23 +87,18 @@ pub fn shape(prelude: &HostPrelude, t: u16) -> String {
 }
 
 fn signature_text(prelude: &HostPrelude, f: &patina_sema::prelude::TraitFn) -> String {
-    let mut text = format!(
-        "fn {}({})->{}",
-        f.name,
-        f.params
-            .iter()
-            .map(|(_, ty)| spell(*ty, prelude))
-            .collect::<Vec<_>>()
-            .join(","),
-        spell(f.ret, prelude)
-    );
+    let mut sig = wire::spell::Signature::new(&f.name);
+    for (_, ty) in &f.params {
+        sig = sig.param(&spell(*ty, prelude));
+    }
+    sig = sig.returns(&spell(f.ret, prelude));
     // What it fails with, only when it can: a caller built against another error,
     // or none, reads a failure's bytes wrong, so the two must disagree [crossmod-1].
     // A function that can't fail keeps the text, and every shape its bytes.
     if let Some(e) = f.fails {
-        text.push_str(&format!(" fails {}", spell(e, prelude)));
+        sig = sig.fails(&spell(e, prelude));
     }
-    text
+    sig.text()
 }
 
 /// What a function's `FunctionDecl.signature` is: a hash of what it takes and
@@ -598,44 +593,16 @@ pub(crate) fn reply_bytes(
     [l(buf), l(len)]
 }
 
-/// How a type is spelled in a trait's shape: its structure all the way down, so
-/// two mods agree on the bytes exactly when they agree on this. A struct is its
-/// fields and an enum its cases with their values, each by name and in order:
-/// adding a case to an enum a function takes changes the shape.
+/// How a type is spelled in a trait's shape and a function's signature: the core's
+/// spelling (`patina_link::wire::spell`, the grammar of the core's
+/// `docs/reference/signatures.md`), its structure all the way down, so two mods
+/// agree on the bytes exactly when they agree on this. Manifold's own rule: a thing
+/// and a trait value are spelled by their trait's key, as a search names it
+/// [lists-seams S2].
 pub fn spell(ty: Ty, prelude: &patina_sema::HostPrelude) -> String {
-    let fields = |fields: &[(String, Ty)]| {
-        fields
-            .iter()
-            .map(|(n, t)| format!("{n}:{}", spell(*t, prelude)))
-            .collect::<Vec<_>>()
-            .join(",")
-    };
-    // A type by its name as its own mod declares it: the mod holds a dependency's
-    // type whose name another also has as `beltworks.Speed`, and both sides of a call
-    // spell it alike [X1].
-    let bare = patina_sema::HostPrelude::bare;
-    match ty {
-        Ty::Struct(s) => format!("struct {}{{{}}}", bare(&s.name), fields(&s.fields)),
-        Ty::Payload(p) => format!(
-            "enum {}{{{}}}",
-            bare(&p.name),
-            p.cases
-                .iter()
-                .map(|(c, values)| format!("{c}({})", fields(values)))
-                .collect::<Vec<_>>()
-                .join(",")
-        ),
-        Ty::Enum(e) => match prelude.enums.get(e as usize) {
-            Some(sig) => format!("enum {}{{{}}}", bare(&sig.name), sig.cases.join(",")),
-            None => "enum ?".into(),
-        },
-        Ty::Host(h) => prelude.type_name(h.id),
-        Ty::Opt(t) => format!("{}?", spell(*t, prelude)),
-        Ty::List(t) => format!("[{}]", spell(*t, prelude)),
-        Ty::Map(kv) => format!("[{}:{}]", spell(kv.0, prelude), spell(kv.1, prelude)),
-        // A thing by its trait's key, as a search names it [lists-seams S2].
-        Ty::Thing(t) => format!("thing {}", trait_key(prelude, t)),
-        Ty::Trait(t) => format!("trait {}", trait_key(prelude, t)),
-        other => other.to_string(),
-    }
+    wire::spell::spell(ty, prelude, &|t| match t {
+        Ty::Thing(t) => Some(format!("thing {}", trait_key(prelude, t))),
+        Ty::Trait(t) => Some(format!("trait {}", trait_key(prelude, t))),
+        _ => None,
+    })
 }

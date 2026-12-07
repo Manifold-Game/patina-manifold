@@ -60,26 +60,29 @@ pub fn function_id(qualified: &str) -> u64 {
     type_id(qualified)
 }
 
-/// What a function's signature is, for a call between mods: its parameters' and
-/// result's types spelled out ([`crate::offers::spell`]), an amount by its kind's key.
-/// `amount` gives an amount type's key (`cash:gold`).
+/// What a function's signature is, for a call between mods: the core's signature
+/// (`patina_link::wire::spell::Signature`, FNV-1a of `fn name(p1,p2)->ret[ fails
+/// E]`) of its parameters' and result's types spelled out ([`crate::offers::spell`]),
+/// and Manifold's rule for an amount, spelled `amount <key>` by its kind's key where
+/// it is a parameter, the result or the error itself. `amount` gives an amount
+/// type's key (`cash:gold`).
 pub fn signature(prelude: &HostPrelude, f: &FnSig, amount: &dyn Fn(u16) -> String) -> u64 {
     let spell = |t: Ty| match t {
         Ty::Conserved(a) => format!("amount {}", amount(a)),
         t => crate::offers::spell(t, prelude),
     };
-    let params: Vec<String> = f.params.iter().map(|p| spell(p.ty)).collect();
     let name = f.qualified.rsplit('.').next().unwrap_or(&f.qualified);
+    let mut sig = wire::spell::Signature::new(name);
+    for p in &f.params {
+        sig = sig.param(&spell(p.ty));
+    }
+    sig = sig.returns(&spell(f.ret));
     // What it fails with is part of it: a caller built against another error is
     // refused at load [crossmod-1]. One that can't fail is spelled as before.
-    let fails = f
-        .fails
-        .map_or(String::new(), |e| format!(" fails {}", spell(e)));
-    type_id(&format!(
-        "fn {name}({})->{}{fails}",
-        params.join(","),
-        spell(f.ret)
-    ))
+    if let Some(e) = f.fails {
+        sig = sig.fails(&spell(e));
+    }
+    sig.hash()
 }
 
 /// Whether a `pub fn` of a `pub` component is one other mods may call
