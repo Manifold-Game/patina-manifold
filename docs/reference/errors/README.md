@@ -151,10 +151,10 @@ under.
 | [P0460](p04.md#p0460-a-block-hears-on-use-and-its-definition-isnt-usable) | warning | A block hears `on use`, and its definition isn't usable | `patina-sema/blocks.rs` |
 | [P0461](p04.md#p0461-a-definition-gives-a-value-to-a-setting-the-script-doesnt-have) | error | A definition gives a value to a setting the script doesn't have | `patina-sema/blocks.rs` |
 | [P0462](p04.md#p0462-a-definitions-value-is-not-of-the-settings-type) | error | A definition's value is not of the setting's type | `patina-sema/blocks.rs` |
-| [P0463](p04.md#p0463-a-script-uses-a-property-that-names-its-values) | error | A script uses a property that names its values | `patina-sema/check.rs` |
-| [P0464](p04.md#p0464-block-has-no-such-property) | error | `block` has no such property | `patina-sema/check.rs` |
+| [P0463](p04.md#p0463-a-script-uses-a-property-that-names-its-values) | error | A script uses a property that names its values | `patina-manifold/block_props.rs` |
+| [P0464](p04.md#p0464-block-has-no-such-property) | error | `block` has no such property | `patina-manifold/block_props.rs` |
 | [P0465](p04.md#p0465-block-or-item-code-names-entity) | error | Block or item code names `entity` | `patina-manifold/names.rs` |
-| [P0466](p04.md#p0466-code-changes-blockposition) | error | Code changes `block.position` | `patina-sema/check.rs` |
+| [P0466](p04.md#p0466-code-changes-blockposition) | error | Code changes `block.position` | `patina-manifold/block_props.rs` |
 | [P0467](p04.md#p0467-a-mints-reason-is-not-fixed-text) | error | A mint's reason is not fixed text | `patina-sema/check.rs` |
 | [P0468](p04.md#p0468-random-is-not-given-a-range) | error | `random` is not given a range | `patina-sema/check.rs` |
 | [P0469](p04.md#p0469-randomin-is-not-given-a-range-it-can-draw-from) | error | `random(in:)` is not given a range it can draw from | `patina-sema/check.rs` |
@@ -186,7 +186,7 @@ under.
 | [P0495](p04.md#p0495-a-case-sums-two-values) | error | A case sums two values | `patina-sema/prelude.rs` |
 | [P0496](p04.md#p0496-sum-is-not-on-an-enum-cases-value) | error | `sum` is not on an enum case's value | `patina-sema/items.rs` |
 | [P0497](p04.md#p0497-an-event-carries-two-values-whose-cases-sum) | error | An event carries two values whose cases sum | `patina-sema/items.rs` |
-| [P0498](p04.md#p0498-code-changes-a-broken-block) | error | Code changes a broken block | `patina-sema/check.rs` |
+| [P0498](p04.md#p0498-code-changes-a-broken-block) | error | Code changes a broken block | `patina-manifold/block_props.rs` |
 | [P0499](p04.md#p0499-a-block-is-read-as-a-type-with-no-definition-known) | error | A block is read as a type with no definition known | `patina-sema/check.rs` |
 | [P0501](p05.md#p0501-the-event-a-handler-names-doesnt-exist) | error | The event a handler names doesn't exist | `patina-sema/diag.rs`, `patina-sema/items.rs` |
 | [P0502](p05.md#p0502-a-handler-names-more-values-than-its-event-gives) | error | A handler names more values than its event gives | `patina-sema/diag.rs` |
@@ -310,7 +310,7 @@ under.
 | [P0847](p08.md#p0847-predicted-code-passes-on-the-entity-the-aim-hit) | error | Predicted code passes on the entity the aim hit | `patina-manifold/handlers.rs` |
 | [P0848](p08.md#p0848-predicted-code-asks-worldall) | error | Predicted code asks `world.all` | `patina-manifold/handlers.rs` |
 | [P0849](p08.md#p0849-a-call-through-a-trait-outside-server---in-a-predicted-handler) | error | A call through a trait outside `server { }` in a predicted handler | `patina-manifold/handlers.rs` |
-| [P0850](p08.md#p0850-client-code-changes-a-needed-components-var) | error | Client code changes a needed component's var | `patina-sema/check.rs` |
+| [P0850](p08.md#p0850-client-code-changes-a-needed-components-var) | error | Client code changes a needed component's var | `patina-manifold/block_props.rs` |
 | [P0851](p08.md#p0851-a-motions-values-are-too-large-for-the-engine) | error | A motion's values are too large for the engine | `patina-sema/items.rs` |
 | [P0852](p08.md#p0852-on-frame-in-a-server-component) | error | `on frame` in a server component | `patina-manifold/declarations.rs` |
 | [P0853](p08.md#p0853-client-code-hears-an-event-it-cant) | error | Client code hears an event it can't | `patina-sema/diag.rs`, `patina-sema/items.rs` |
@@ -340,8 +340,8 @@ under.
 | [P0880](p08.md#p0880-an-item-has-something-it-cant-have-yet) | error | An item has something it can't have yet | `patina-manifold/declarations.rs` |
 | [P0881](p08.md#p0881-an-item-has-pub-or-client) | error | An item has `pub` or `client` | `patina-manifold/declarations.rs` |
 | [P0882](p08.md#p0882-an-items-handler-waits) | error | An item's handler waits | `patina-manifold/body.rs` |
-| [P0883](p08.md#p0883-an-items-held-state-read-outside-client-code) | error | An item's held state read outside client code | `patina-sema/check.rs` |
-| [P0884](p08.md#p0884-client-code-reads-an-items-plain-var) | error | Client code reads an item's plain var | `patina-sema/check.rs` |
+| [P0883](p08.md#p0883-an-items-held-state-read-outside-client-code) | error | An item's held state read outside client code | `patina-manifold/held.rs` |
+| [P0884](p08.md#p0884-client-code-reads-an-items-plain-var) | error | Client code reads an item's plain var | `patina-manifold/held.rs` |
 | [P0885](p08.md#p0885-on-catch_up-waits) | error | `on catch_up` waits | `patina-manifold/body.rs` |
 | [P0886](p08.md#p0886-an-events-name-isnt-written-out) | error | an event's name isn't written out | `patina-manifold/analytics.rs` |
 | [P0887](p08.md#p0887-an-events-field-has-no-key-or-has-it-twice) | error | an event's field has no key, or has it twice | `patina-manifold/analytics.rs` |

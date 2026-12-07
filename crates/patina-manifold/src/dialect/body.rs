@@ -28,6 +28,9 @@ pub struct BodyState {
     /// Uses of members only players have on an unfiltered `Entity` parameter: the
     /// parameter, the member and whether it was called [F2].
     player_only: Vec<(LocalId, String, bool)>,
+    /// A block's `on broken`: its cell holds what replaced it, so the block's
+    /// properties are read as they were and can't be written [B3; blocks-1].
+    pub broken: bool,
 }
 
 /// A body's start: what Manifold keeps of it, and whether its code may wait.
@@ -39,6 +42,7 @@ pub fn enter(head: &BodyHead<'_>) -> BodyStart {
             let sig = &unit.handlers[i];
             s.predicted = sig.predicted.is_some();
             s.catch_up = sig.event == "catch_up";
+            s.broken = unit.is(KindClass::PerHandle) && sig.event == "broken";
         }
         BodyRef::Fn(i) if head.handler_fn => {
             s.catch_up = unit.fns[i]
@@ -126,7 +130,7 @@ pub fn effect(api: &mut BodyApi<'_>, atom: &EffectAtom<'_>, at: TextRange) -> Ve
 }
 
 /// Manifold's state for the body `api` checks.
-fn state<'s>(api: &'s mut BodyApi<'_>) -> &'s mut BodyState {
+pub fn state<'s>(api: &'s mut BodyApi<'_>) -> &'s mut BodyState {
     api.state::<BodyState>()
         .expect("Manifold's dialect began the body")
 }

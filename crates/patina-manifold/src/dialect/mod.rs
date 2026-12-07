@@ -23,6 +23,7 @@
 //!   platform permissions the code needs [FL C09] and a dependency's amount minted
 //!   without its owner's grant [E7].
 
+pub mod block_props;
 pub mod blocks;
 pub mod body;
 pub mod brain_getters;
@@ -33,6 +34,7 @@ pub mod codes;
 pub mod declarations;
 pub mod editor;
 pub mod forms;
+pub mod held;
 pub mod hooks;
 pub mod mint_grants;
 pub mod names;
@@ -47,7 +49,7 @@ pub mod timers;
 use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
     BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostProfile, ItemApi,
-    ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, Query, Summaries, Verdict,
+    ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries, Verdict,
 };
 use patina_sema::{BodyRef, Diagnostic, TypedBody};
 use patina_syntax::TextRange;
@@ -115,12 +117,58 @@ impl Dialect for ManifoldDialect {
         match q {
             Query::HostForm(call) => forms::check(cx, call),
             Query::Name(t, range) => names::name(cx, t, range),
-            Query::Member {
+            Query::Missing {
                 receiver,
                 name,
                 called,
             } => body::player_only(cx, receiver, name, called),
+            Query::Member {
+                receiver,
+                name,
+                call,
+                range,
+            } => held::member(cx, receiver, name, call.is_some(), range)
+                .or_else(|| block_props::member(cx, receiver, name, call, range)),
         }
+    }
+
+    /// Manifold's places: `block.stage = 1` [B2], and client code's refusal to
+    /// change game state [P6] ([`block_props::place`]).
+    #[inline(never)]
+    fn place(
+        &self,
+        cx: &mut BodyApi<'_>,
+        base: patina_syntax::ast::Expr<'_>,
+        field: &patina_syntax::SyntaxToken,
+        range: TextRange,
+    ) -> PlaceAnswer {
+        let broken = body::state(cx).broken;
+        block_props::place(cx, base, field, range, broken)
+    }
+
+    /// "the roll": the stacks `Loot.roll(table)` gives, which a loop hands on in
+    /// its turns [B7; blocks-1b].
+    fn list_named(
+        &self,
+        prelude: &patina_sema::prelude::HostPrelude,
+        e: &patina_sema::thir::Expr,
+    ) -> Option<&'static str> {
+        let rolled = matches!(&e.kind, patina_sema::thir::ExprKind::HostCall { binding, .. }
+            if prelude.binding(*binding).and_then(|m| m.target.as_deref()) == Some(forms::LOOT_ROLL));
+        rolled.then_some("the roll")
+    }
+
+    /// What an editor says of Manifold's nodes: a block's properties.
+    #[inline(never)]
+    fn describe(
+        &self,
+        node: &patina_sema::thir::HostExpr,
+        ty: patina_sema::ty::Ty,
+        unit: &patina_sema::items::UnitSig,
+        assets: &patina_sema::items::Assets,
+        names: &dyn patina_sema::ty::Names,
+    ) -> (Option<String>, Option<String>) {
+        block_props::describe(node, ty, unit, assets, names).unwrap_or((None, None))
     }
 
     /// What Manifold keeps of a body ([`body::BodyState`]), and whether its code

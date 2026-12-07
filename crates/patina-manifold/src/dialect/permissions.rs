@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 use patina_sema::diag::{Diagnostic, Edit};
 use patina_sema::items::UnitSig;
 use patina_sema::prelude::HostPrelude;
-use patina_sema::thir::{ExprKind, Node, Place, Stmt, TypedBody, walk};
+use patina_sema::thir::{ExprKind, Node, Stmt, TypedBody, walk};
 use patina_sema::ty::Ty;
 
 /// A body to check, with the file its code is in (as the mod names it), and whose
@@ -240,15 +240,15 @@ pub fn check(
                         }
                     }
                 }
-                Node::Stmt(Stmt::Assign {
-                    place: Place::BlockProp(_),
-                    range,
-                    ..
-                }) => found.push((
-                    asked.block_state.to_string(),
-                    *range,
-                    "changing a block's properties".to_string(),
-                )),
+                Node::Stmt(Stmt::Assign { place, range, .. })
+                    if super::block_props::is_place(place) =>
+                {
+                    found.push((
+                        asked.block_state.to_string(),
+                        *range,
+                        "changing a block's properties".to_string(),
+                    ))
+                }
                 _ => {}
             }
             true

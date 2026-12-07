@@ -2261,7 +2261,7 @@ impl<'a> Glue<'a> {
                     op,
                     args: _,
                     results,
-                } if op.name == host_ops::PROP_GET => {
+                } if op.name == crate::dialect::block_props::PROP_GET.name => {
                     let name = op.text(0).unwrap_or_default().to_string();
                     let boolean = results
                         .first()
@@ -2276,7 +2276,9 @@ impl<'a> Glue<'a> {
                 }
                 // A property of a block read as a type, through that type's slot
                 // [B6; blocks-1].
-                Inst::HostOp { op, args, results } if op.name == host_ops::PROP_OF => {
+                Inst::HostOp { op, args, results }
+                    if op.name == crate::dialect::block_props::PROP_OF.name =>
+                {
                     let key = op.text(0).unwrap_or_default().to_string();
                     let name = op.text(1).unwrap_or_default().to_string();
                     let boolean = results
@@ -2289,7 +2291,9 @@ impl<'a> Glue<'a> {
                         results,
                     ));
                 }
-                Inst::HostOp { op, args, results } if op.name == host_ops::PROP_SET => {
+                Inst::HostOp { op, args, results }
+                    if op.name == crate::dialect::block_props::PROP_SET.name =>
+                {
                     let name = op.text(0).unwrap_or_default().to_string();
                     let boolean = match args.first() {
                         Some(Operand::Local(x)) => locals.get(x.0 as usize) == Some(&ValTy::I32),

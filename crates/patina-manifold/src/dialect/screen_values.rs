@@ -328,7 +328,7 @@ impl<'a> Pass<'a> {
                 match place {
                     Place::Local(l) => self.made(*l, value, op.is_none()),
                     Place::Var(_) => self.kept(value, Kept::State),
-                    Place::BlockProp(_) => self.kept(value, Kept::Block),
+                    Place::Host(_) => self.kept(value, Kept::Block),
                 }
             }
             Stmt::MapSet { key, value, .. } => {

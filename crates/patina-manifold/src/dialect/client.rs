@@ -345,8 +345,8 @@ pub fn check(
                             .to_string(),
                     )),
                     ExprKind::Mint { .. }
-                    | ExprKind::AmountVar { .. }
-                    | ExprKind::AmountHeld { .. } => Some((
+                    | ExprKind::ConservedVar { .. }
+                    | ExprKind::ConservedHeld { .. } => Some((
                         e.range,
                         "Amounts are the server's to make and move.".to_string(),
                     )),
@@ -513,9 +513,9 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         ..
                     } => Some(changes_var(*i)),
                     Stmt::Assign {
-                        place: Place::BlockProp(_),
+                        place: Place::Host(p),
                         ..
-                    } => Some("changes its block".to_string()),
+                    } => Some(format!("changes its {}", p.write.reads.unwrap_or("host"))),
                     Stmt::MapSet { var: i, .. } => Some(changes_var(*i)),
                     Stmt::ForMap { var: i, .. } => Some(reads_var(*i)),
                     Stmt::Emit { name, .. } => Some(format!("emits `{name}`")),
@@ -564,9 +564,9 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         ..
                     } => Some(changes_var(*i)),
                     ExprKind::ListEdit {
-                        place: Place::BlockProp(_),
+                        place: Place::Host(p),
                         ..
-                    } => Some("changes its block".to_string()),
+                    } => Some(format!("changes its {}", p.write.reads.unwrap_or("host"))),
                     ExprKind::Setting(i) => Some(format!(
                         "reads `{}`, a component's setting",
                         comp.settings.get(*i).map_or("?", |s| s.name.as_str())
@@ -574,11 +574,17 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                     ExprKind::SelfEntity => {
                         Some("uses `entity`, the entity its component is on".to_string())
                     }
+                    ExprKind::Host(_) if super::held::is_held(e) => {
+                        Some("reads the item this machine's player holds".to_string())
+                    }
+                    ExprKind::Host(_) if super::block_props::is_read(e) => {
+                        Some("reads a block's property".to_string())
+                    }
                     ExprKind::Host(h) if *h.node == super::nodes::TEAM => {
                         Some("uses `team`, the team it is on".to_string())
                     }
                     // A node of Manifold's not said here to compute.
-                    ExprKind::Host(h) => Some(format!("uses `{}`", h.node.shown)),
+                    ExprKind::Host(h) => Some(format!("uses `{}`", h.node.shown.unwrap_or("…"))),
                     ExprKind::Need(_) | ExprKind::NeedVar { .. } | ExprKind::NeedSetting { .. } => {
                         Some("reads a component it needs".to_string())
                     }
@@ -678,15 +684,12 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                         Some(format!("starts `{qualified}` as a task"))
                     }
                     ExprKind::Wait(_) => Some("waits".to_string()),
-                    ExprKind::BlockProp(_) | ExprKind::BlockOf { .. } => {
-                        Some("reads a block's property".to_string())
-                    }
                     ExprKind::Random { .. } | ExprKind::RandomIn(_) | ExprKind::ListDraw { .. } => {
                         Some(random())
                     }
                     ExprKind::Mint { .. }
-                    | ExprKind::AmountVar { .. }
-                    | ExprKind::AmountHeld { .. }
+                    | ExprKind::ConservedVar { .. }
+                    | ExprKind::ConservedHeld { .. }
                     | ExprKind::Destroy(_) => Some(amount()),
                     ExprKind::Query { .. } => {
                         Some("asks `world.all`, which reads the world".to_string())
@@ -701,9 +704,6 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                     | ExprKind::ComponentOn(..) => Some("asks what an entity offers".to_string()),
                     ExprKind::Has { with, .. } => {
                         Some(format!("asks whether an entity has {}", with.join(", ")))
-                    }
-                    ExprKind::HeldItem(_) => {
-                        Some("reads the item this machine's player holds".to_string())
                     }
                     ExprKind::OldField(_) => Some("reads `old`, a saved copy".to_string()),
                     // Values, and what is worked out of them.

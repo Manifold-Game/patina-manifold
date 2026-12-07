@@ -491,12 +491,12 @@ impl Glue<'_> {
         b.finish()
     }
 
-    /// [`patina_ir::lower::held_item_name`]`(c)`: `me.<item>` in client code
+    /// [`crate::dialect::held::held_item_name`]`(c)`: `me.<item>` in client code
     /// [items-1, R12.3]. The local player's first active item carrying item `c`'s
     /// component (`held.active-with`), its synced parts read as their machine shows
     /// them (`held.state-of`) into a frame of the item over its declared starts, and
     /// its synced vars answered as the `T?` the checker typed
-    /// ([`patina_sema::check::held_view`]): 1 and the vars, or 0 and zeros when the
+    /// ([`crate::dialect::held::held_view`]): 1 and the vars, or 0 and zeros when the
     /// player holds none or the engine refuses the read.
     pub fn held_item_fn(
         &self,
@@ -509,9 +509,13 @@ impl Glue<'_> {
         use patina_ir::frame::{SLOT, Stored, stored};
         let fr = &frames[c];
         let comp = fr.component;
-        let view = patina_sema::check::held_view(comp);
+        let view = crate::dialect::held::held_view(comp);
         let results = patina_ir::lower::flat(patina_sema::Ty::opt(view));
-        let mut b = FnBuilder::new(patina_ir::lower::held_item_name(c), vec![], results.clone());
+        let mut b = FnBuilder::new(
+            crate::dialect::held::held_item_name(c),
+            vec![],
+            results.clone(),
+        );
         let none: Vec<Operand> = results
             .iter()
             .map(|t| match t {

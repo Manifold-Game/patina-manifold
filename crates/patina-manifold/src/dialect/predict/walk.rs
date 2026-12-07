@@ -128,7 +128,7 @@ impl Pass<'_> {
                         (w.found)(op, at, w.in_server, w.stmt);
                     }
                     // A block's code is never predicted: it has no player's machine.
-                    Place::BlockProp(_) => {}
+                    Place::Host(_) => {}
                     Place::Local(id) => {
                         if w.in_server && !w.server_locals.contains(id) {
                             (w.found)(Op::SetOuter(*id), *range, true, w.stmt);
@@ -534,9 +534,9 @@ impl Pass<'_> {
             ExprKind::TraitCall { name, .. } => {
                 (w.found)(Op::Trait(name.clone()), at, w.in_server, w.stmt)
             }
-            ExprKind::Mint { .. } | ExprKind::AmountVar { .. } | ExprKind::AmountHeld { .. } => {
-                (w.found)(Op::Amount, at, w.in_server, w.stmt)
-            }
+            ExprKind::Mint { .. }
+            | ExprKind::ConservedVar { .. }
+            | ExprKind::ConservedHeld { .. } => (w.found)(Op::Amount, at, w.in_server, w.stmt),
             ExprKind::Wait(_) => (w.found)(Op::Wait, at, w.in_server, w.stmt),
             // A draw in predicted code is the run's, seeded from the call's seed (the
             // world's prediction salt, the player, the input tick and the handler),

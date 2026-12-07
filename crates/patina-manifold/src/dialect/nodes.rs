@@ -10,7 +10,8 @@ use patina_sema::thir::{HostNode, NodeLowering};
 /// while a run lasts.
 pub static TEAM: HostNode = HostNode {
     name: "team",
-    shown: "team",
+    shown: Some("team"),
     steady: true,
     lowering: NodeLowering::CarrierId,
+    reads: None,
 };

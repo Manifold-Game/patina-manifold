@@ -321,8 +321,12 @@ impl Pass<'_> {
                 && let ExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b) = &e.kind
             {
                 let pair = match (&a.kind, const_int(b), const_int(a), &b.kind) {
-                    (ExprKind::BlockProp(i), Some(n), _, _) => Some((*i, n, b.range)),
-                    (_, _, Some(n), ExprKind::BlockProp(i)) => Some((*i, n, a.range)),
+                    (_, Some(n), _, _) if self.prop(a).is_some() => {
+                        self.prop(a).map(|i| (i, n, b.range))
+                    }
+                    (_, _, Some(n), _) if self.prop(b).is_some() => {
+                        self.prop(b).map(|i| (i, n, a.range))
+                    }
                     _ => None,
                 };
                 if let Some((i, n, at)) = pair
@@ -439,11 +443,34 @@ impl Pass<'_> {
         );
     }
 
+    /// The property of the run's block `e` reads, by its index in the definition.
+    fn prop(&self, e: &Expr) -> Option<u16> {
+        match &e.kind {
+            ExprKind::Host(h) if std::ptr::eq(h.node, &super::block_props::PROP_GET) => {
+                Some(self.def.prop(h.text(0)?)?.0 as u16)
+            }
+            _ => None,
+        }
+    }
+
+    /// The property of the run's block `place` is, by its index in the definition.
+    fn place_prop(&self, place: &Place) -> Option<u16> {
+        match place {
+            Place::Host(p) if super::block_props::is_place(place) => {
+                Some(self.def.prop(&p.key)?.0 as u16)
+            }
+            _ => None,
+        }
+    }
+
     /// The values `e` can take, when it is a whole number.
     fn eval(&self, e: &Expr, s: &State) -> Iv {
         match &e.kind {
             ExprKind::Int(n) => Iv::at(*n),
-            ExprKind::BlockProp(i) => s.props.get(*i as usize).copied().flatten().unwrap_or(ANY),
+            ExprKind::Host(_) if self.prop(e).is_some() => self
+                .prop(e)
+                .and_then(|i| s.props.get(i as usize).copied().flatten())
+                .unwrap_or(ANY),
             ExprKind::Local(id) => s.locals.get(id).copied().unwrap_or(ANY),
             ExprKind::Random { low, high } => Iv {
                 lo: self.eval(low, s).lo,
@@ -521,8 +548,9 @@ impl Pass<'_> {
                     let iv = iv?;
                     let mut out = s.clone();
                     match &thing.kind {
-                        ExprKind::BlockProp(i) => {
-                            if let Some(p) = out.props.get_mut(*i as usize)
+                        ExprKind::Host(_) if self.prop(thing).is_some() => {
+                            if let Some(p) =
+                                self.prop(thing).and_then(|i| out.props.get_mut(i as usize))
                                 && p.is_some()
                             {
                                 *p = Some(iv);
@@ -608,8 +636,8 @@ impl Pass<'_> {
                     Some(_) => ANY,
                 };
                 match place {
-                    Place::BlockProp(i) => {
-                        let i = *i as usize;
+                    Place::Host(_) if self.place_prop(place).is_some() => {
+                        let i = self.place_prop(place).unwrap_or_default() as usize;
                         if let Some(Some(whole)) = self.whole.get(i).copied() {
                             let now = s.props[i].unwrap_or(whole);
                             let new = apply(now);
@@ -623,7 +651,7 @@ impl Pass<'_> {
                         let now = s.locals.get(id).copied().unwrap_or(ANY);
                         s.locals.insert(*id, apply(now));
                     }
-                    Place::Var(_) => {}
+                    Place::Var(_) | Place::Host(_) => {}
                 }
                 Some(s)
             }

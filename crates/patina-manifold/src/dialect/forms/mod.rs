@@ -22,7 +22,7 @@ use patina_sema::thir::Expr;
 /// The target of `requests.send` in the prelude [A7, P6; items-screens-1].
 pub const REQUEST_SEND: &str = "guest:client.request";
 /// `Loot.roll(table)`'s target: a list of stacks, given the call's place [B7; blocks-1b].
-pub const LOOT_ROLL: &str = patina_sema::check::LOOT_ROLL;
+pub const LOOT_ROLL: &str = "guest:loot.roll";
 /// `analytics.emit("name", key: value, …)`'s target: its fields are the call's own
 /// labelled arguments [TIER-2 A4].
 pub const ANALYTICS_EMIT: &str = "guest:analytics.emit";

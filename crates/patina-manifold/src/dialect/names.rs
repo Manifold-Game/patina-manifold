@@ -20,10 +20,7 @@ pub fn name(api: &mut BodyApi<'_>, t: &SyntaxToken, range: TextRange) -> Option<
         "team" if unit.is_attached() && own_team_kind(api) => {
             let ty = api.prelude().host_ty("Team")?;
             Some(Expr {
-                kind: ExprKind::Host(Box::new(HostExpr {
-                    node: &super::nodes::TEAM,
-                    args: Vec::new(),
-                })),
+                kind: ExprKind::Host(Box::new(HostExpr::new(&super::nodes::TEAM, Vec::new()))),
                 ty,
                 range,
             })

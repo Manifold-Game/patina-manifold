@@ -28,8 +28,20 @@
         summary: "A block hears a request",
     },
     CodeInfo {
+        code: "P0463",
+        summary: "A script uses a property that names its values",
+    },
+    CodeInfo {
+        code: "P0464",
+        summary: "`block` has no such property",
+    },
+    CodeInfo {
         code: "P0465",
         summary: "Block or item code names `entity`",
+    },
+    CodeInfo {
+        code: "P0466",
+        summary: "Code changes `block.position`",
     },
     CodeInfo {
         code: "P0472",
@@ -82,6 +94,10 @@
     CodeInfo {
         code: "P0493",
         summary: "A way out of a task doesn't say how it went",
+    },
+    CodeInfo {
+        code: "P0498",
+        summary: "Code changes a broken block",
     },
     CodeInfo {
         code: "P0505",
@@ -212,6 +228,10 @@
         summary: "A call through a trait outside `server { }` in a predicted handler",
     },
     CodeInfo {
+        code: "P0850",
+        summary: "Client code changes a needed component's var",
+    },
+    CodeInfo {
         code: "P0852",
         summary: "`on frame` in a server component",
     },
@@ -306,6 +326,14 @@
     CodeInfo {
         code: "P0882",
         summary: "An item's handler waits",
+    },
+    CodeInfo {
+        code: "P0883",
+        summary: "An item's held state read outside client code",
+    },
+    CodeInfo {
+        code: "P0884",
+        summary: "Client code reads an item's plain var",
     },
     CodeInfo {
         code: "P0885",
