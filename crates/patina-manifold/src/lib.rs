@@ -4093,7 +4093,7 @@ impl Backend {
             // its key as the dependency's surface names it [X3; the owner's
             // decision, 2026-12-05].
             if patina_sema::items::is_glue_handle(c) {
-                let key = c.glue_for.as_ref().and_then(|g| g.block.as_ref());
+                let key = c.glue_for.as_ref().and_then(|g| g.handle_key.as_ref());
                 let key = key.ok_or_else(|| format!("`{}` names no block type's key", c.name))?;
                 return Ok(blocks::block_offer_id(key));
             }

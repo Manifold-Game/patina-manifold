@@ -2,9 +2,9 @@
 //! function [K3; base-lib-4].
 //!
 //! The profile declares the marks (`surface.json`'s `marks`); the core writes them
-//! after a `pub fn`'s line on the mod's published surface from what the dialect
-//! works out (`ModOutputs::marks`), reads them back into a dependency's
-//! `FnSig::marks`, and grades a release that loses one as breaking.
+//! before a `pub fn`'s signature on the mod's interface (`@predicted pub fn …`) from
+//! what the dialect works out (`ModOutputs::marks`), reads them back into a
+//! dependency's `FnSig::marks`, and grades a release that loses one as breaking.
 
 /// The mark of a function predicted code in another mod may call on the caller's
 /// own body.
@@ -12,7 +12,7 @@ pub const PREDICTED: &str = "predicted";
 
 /// The mark of one it may call so, given the caller's own body as its first
 /// parameter.
-pub const PREDICTED_ON_FIRST: &str = "predicted on its first";
+pub const PREDICTED_ON_FIRST: &str = "predicted_on_its_first";
 
 /// Whether predicted code may call a dependency's function, on the caller's own
 /// body [K3; base-lib-4].

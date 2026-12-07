@@ -1244,7 +1244,11 @@ impl Glue<'_> {
             args.push(*ty);
             params.extend(flat(*ty));
         }
-        let mut b = FnBuilder::new(patina_ir::item_trait_entry(&name), params.clone(), vec![]);
+        let mut b = FnBuilder::new(
+            patina_ir::own_handle_trait_entry(&name),
+            params.clone(),
+            vec![],
+        );
         let Some(method_id) = method_id else {
             b.ret(vec![]);
             return Ok(b.finish());

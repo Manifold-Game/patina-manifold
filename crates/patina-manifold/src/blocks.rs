@@ -739,7 +739,7 @@ impl Glue<'_> {
         prelude: &patina_sema::HostPrelude,
     ) -> Result<Function, String> {
         let tf = &prelude.traits[o.trait_id as usize].fns[o.method];
-        let key = o.comp.glue_for.as_ref().and_then(|g| g.block.as_ref());
+        let key = o.comp.glue_for.as_ref().and_then(|g| g.handle_key.as_ref());
         let key = key.ok_or_else(|| format!("`{}` names no block type's key", o.comp.name))?;
         let mut b = FnBuilder::new(
             block_entry_name(&o.func.qualified),

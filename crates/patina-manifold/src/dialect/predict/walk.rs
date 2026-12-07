@@ -8,6 +8,11 @@ use patina_sema::prelude::{HostPrelude, RollbackUse};
 use patina_sema::thir::{Expr, ExprKind, LocalId, Place, Stmt, children};
 
 use super::{BodyIn, CURRENT, Which, cooldown_key};
+
+/// `tags.add` and `tags.remove`'s targets: a tag changed through the press's
+/// reaction [P3; tags-and-cues].
+const TAGS_ADD: &str = "guest:tags.add";
+const TAGS_REMOVE: &str = "guest:tags.remove";
 use crate::dialect::marks::Predictable;
 
 /// The mod being checked: its units, the host, and the mod's id (effect keys are in
@@ -395,10 +400,7 @@ impl Pass<'_> {
                 if let Some(m) = self.prelude.binding(*binding) {
                     // A tag is changed through the press's reaction, on the presser's
                     // body: never another's, even in `server { }` [P3; tags-and-cues].
-                    if matches!(
-                        m.target.as_deref(),
-                        Some(patina_sema::check::TAGS_ADD | patina_sema::check::TAGS_REMOVE)
-                    ) {
+                    if matches!(m.target.as_deref(), Some(TAGS_ADD | TAGS_REMOVE)) {
                         let own = match whose(receiver, w.params) {
                             Whose::Own => true,
                             Whose::Param(i) => {

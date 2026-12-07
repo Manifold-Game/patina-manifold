@@ -120,7 +120,8 @@
     "units": {
       "t": "ticks"
     },
-    "crossing": ["ItemId"]
+    "crossing": ["ItemId"],
+    "lasting": { "ItemId": "session", "WorldSpace": "saved" }
   },
   "reserved": ["component", "sync"],
   "host_forms": [
@@ -143,7 +144,7 @@
   "scopes": ["realm"],
   "marks": {
     "predicted": { "on": "fn", "breaking": true },
-    "predicted on its first": { "on": "fn", "breaking": true }
+    "predicted_on_its_first": { "on": "fn", "breaking": true }
   },
   "lowering": {
     "members": {
@@ -171,7 +172,10 @@
       "guest:shape.bounds": { "inline": "area_bounds" },
       "guest:vec.block": { "inline": "floor_cell" },
       "guest:pos.centre": { "inline": "cell_centre" },
-      "guest:world": { "carrier": true },
+      "guest:world": { "carrier": true, "steady": true },
+      "guest:world.players": { "steady": true },
+      "guest:spawn": { "makes_carrier": true },
+      "guest:part": { "part": true },
       "guest:realm": { "carrier": true },
       "guest:client.input.enter": { "sited": true },
       "guest:camera.set_mode": { "sited": true },
@@ -180,7 +184,7 @@
       "guest:draw.rope": { "anchors": [0, 1] },
       "guest:draw.line": { "anchors": [0, 1] },
       "guest:draw.ring": { "anchors": [0] },
-      "guest:draw.text": { "anchors": [1] },
+      "guest:draw.text": { "anchors": [1], "label": true },
       "guest:socket": { "anchor": true },
       "guest:world.fill": {
         "job": "patina.world.fill",
