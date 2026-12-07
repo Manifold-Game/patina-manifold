@@ -169,6 +169,18 @@ impl Dialect for ManifoldDialect {
         block_props::place(cx, base, field, range, broken)
     }
 
+    /// `world.block_at(p, as: @kind)`: the cell read as that block type, typed by
+    /// its definition ([`block_props::call_member`]) [B6; blocks-1].
+    #[inline(never)]
+    fn call_member(
+        &self,
+        cx: &mut BodyApi<'_>,
+        member: Box<patina_sema::prelude::HostMember>,
+        args: &[patina_syntax::ast::Arg<'_>],
+    ) -> Option<Box<patina_sema::prelude::HostMember>> {
+        block_props::call_member(cx, member, args)
+    }
+
     /// Manifold's checks of a host call ([`calls::host_call`]): `block.near`'s
     /// reach, input actions, and editor code's calls [E4, E5].
     #[inline(never)]
