@@ -44,6 +44,7 @@ pub mod nodes;
 pub mod permissions;
 pub mod predict;
 pub mod ranges;
+pub mod realm;
 pub mod screen_values;
 pub mod scripts;
 pub mod timers;
@@ -113,8 +114,9 @@ impl Dialect for ManifoldDialect {
     }
 
     /// Manifold's host forms ([`forms`]): `requests.send`, `Loot.roll`,
-    /// `analytics.emit`, `world.spawn`, `open_screen` and the world edits; and its
-    /// names beyond its kinds' receivers ([`names`]): `team`, and what is no entity.
+    /// `analytics.emit`, `world.spawn`, `open_screen` and the world edits; its names
+    /// beyond its kinds' receivers ([`names`]): `team`, and what is no entity; and
+    /// its word `realm` ([`realm`]): `realm.report(player, …)`.
     #[inline(never)]
     fn resolve(&self, cx: &mut BodyApi<'_>, q: Query<'_>) -> Option<patina_sema::thir::Expr> {
         match q {
@@ -132,7 +134,14 @@ impl Dialect for ManifoldDialect {
                 range,
             } => held::member(cx, receiver, name, call.is_some(), range)
                 .or_else(|| block_props::member(cx, receiver, name, call, range)),
-
+            Query::WordCall {
+                word,
+                at,
+                name,
+                args,
+                range,
+                how,
+            } => realm::word_call(cx, word, at, name, args, range, how),
         }
     }
 

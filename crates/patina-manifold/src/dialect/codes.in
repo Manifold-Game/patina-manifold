@@ -1,5 +1,9 @@
 [
     CodeInfo {
+        code: "P0228",
+        summary: "`realm`'s function isn't given its player first",
+    },
+    CodeInfo {
         code: "P0332",
         summary: "`with:` gives a component's first values",
     },
