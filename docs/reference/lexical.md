@@ -1,7 +1,10 @@
 # Lexical structure
 
-How a script's text is read: files, comments, names, words of the language, literals and
-where a statement ends.
+The language itself (files, comments, names, numbers, quantities, text, lines and
+nesting) is in the core reference's [Lexical
+structure](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/lexical.md)
+page. This page covers what Manifold adds: where scripts live, the words its profile
+adds, ticks, the time of day and assets.
 
 ## Files
 
@@ -9,27 +12,6 @@ A script is a UTF-8 text file ending in `.pta`, under a mod's `scripts/` folder.
 byte-order mark at the start of a file is ignored. All of a mod's scripts make one
 namespace: a name declared in one file is used bare in every other
 ([Mods and dependencies](mods.md)).
-
-## Comments
-
-`//` starts a comment that runs to the end of the line. There are no block comments.
-
-```patina
-// A counter on a sign.
-component Counter {
-    sync var clicks = 0   // shown on the sign
-
-    on use(by: Player) {
-        clicks += 1 // one more
-    }
-}
-```
-
-The comment lines directly above a declaration are its **documentation**: the editor's
-hover shows them, and the first sentence of a trait function's documentation is the
-reason its rule gives when broken ([Components and data](components-and-data.md#traits)).
-A comment at the end of a setting's line is its **tooltip** in the inspector and in an
-editor tool's options.
 
 ## Names
 
@@ -67,13 +49,6 @@ taken as a type's name. `true`, `false` and `none` are values; `self`, `entity`,
 are names the language and the host give ([Expressions](expressions.md#names)).
 
 ## Literals
-
-### Numbers
-
-An `int` is digits, with `_` anywhere between them to group them: `3_600`. A `float`
-has a `.` with a digit on each side: `0.5`, never `.5` or `5.`. There are no hexadecimal
-literals, exponents or character literals. A minus sign is an operator, but a negative
-literal works wherever a value does, the smallest `int` included.
 
 ### Quantities
 
@@ -119,34 +94,6 @@ component Turret {
 Two digits, `:`, two digits is a point on the clock face of the world's day, of type
 `TimeOfDay`: `20:00`, `06:30` ([Types](types.md#time)).
 
-### Text
-
-A text literal is written in double quotes. Whether it is player-facing `text` or
-internal `string` is decided by where it is used ([Types](types.md#text-and-strings)).
-
-- `{expr}` inside it puts in a value: `"{winner.name} wins!"`. Text inside the braces is
-  a literal of its own, with the same rules.
-- The escapes are `\n`, `\t`, `\"`, `\\`, `\{`, `\}` and `\u{hex}`. Any other is an
-  error at the escape.
-- A literal ends on its line: a backslash never continues it, and one that never closes
-  on its line is an error. There are no multi-line literals.
-- A `}` with nothing to close is text.
-
-```patina
-component Greeter {
-    let name = "traveller"
-    var visits = 0
-
-    on use(by: Player) {
-        visits += 1
-        by.tell("Welcome, {name}!\nVisit {visits}. Press \{use\} to start.")
-    }
-}
-```
-
-A setting's text is fixed: `{…}` in a setting's value isn't filled in. Which values
-`{…}` takes is in [Types](types.md#text-and-strings).
-
 ### Assets
 
 `@namespace:path` names an asset: a sound, an item kind, a block, an input action, a
@@ -163,42 +110,3 @@ component Bell {
     }
 }
 ```
-
-### Other values
-
-`true` and `false` are the `bool`s. `none` is the missing value of any optional type. A
-list is written `[1, 2, 3]` and a map `[1: "a", 2: "b"]`, with `[]` and `[:]` empty
-([Types](types.md#lists)).
-
-## Lines and statements
-
-A newline ends a statement, and `;` separates statements written on one line
-(`{ spread(); return }`). A line carries on to the next when:
-
-- it ends inside an open `(` or `[`;
-- it ends with an operator, `,`, `=`, `=>` or `->`;
-- the next line starts with `&&`, `||` or `??`;
-- the next line starts with `.` or `?.` (a chain of calls), unless that line has a `=>`
-  outside brackets, which makes it a `match` arm (`.waiting => …`).
-
-```patina
-component Gate {
-    let opens_at = 2
-    var open = false
-    var guests = 0
-
-    on use(by: Player) {
-        guests += 1
-        let ready = guests >= opens_at
-            && !open
-        if ready { open = true; by.tell("The gate opens.") }
-    }
-}
-```
-
-## Nesting
-
-Code nests at most 256 levels deep. A level is an expression, a block or an `else`
-branch around a piece of code, so each operator of a long chain counts, and an
-interpolation counts on from the text it is in. Deeper code is one error, where it goes
-too deep.

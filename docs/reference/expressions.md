@@ -1,26 +1,10 @@
 # Expressions
 
-## Precedence
-
-From loosest to tightest. Operators of one level group left to right; comparisons don't
-chain (`a < b < c` is an error).
-
-| Level | Operators | |
-|---|---|---|
-| 1 | `x => …`, `(a, b) => …` | closures |
-| 2 | `??` | or else |
-| 3 | `\|\|` | or |
-| 4 | `&&` | and |
-| 5 | `==` `!=` `<` `<=` `>` `>=` `in` | compare, not chained |
-| 6 | `..` `until` `down_to` `step` | ranges |
-| 7 | `+` `-` | |
-| 8 | `*` `/` `div` `%` | |
-| 9 | `!` `-` (prefix), `try` | |
-| 10 | `f(…)`, `.name`, `?.name`, `.Component`, `[i]` | calls, members, indexing |
-
-A `??` after a `wait` or a `try` applies to what they give: `wait arrow.landed ?? return`
-waits, then handles `none`, and `try f() ?? 0` is `(try f()) ?? 0`. Write
-`wait (cooldown ?? 1s)` for the other meaning.
+The language itself (precedence, arithmetic, building values, `if` and `match` as values
+and closures) is in the core reference's
+[Expressions](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/expressions.md)
+page. This page covers what Manifold adds: the names its host gives, comparing entities,
+blocks and areas, `.Component?`, calls and randomness.
 
 ## Names
 
@@ -39,33 +23,6 @@ globals. The language gives these values:
 | `me` | in client code, the player at this machine |
 | `edit`, `draw`, `handle` | in editor and client code ([Editor code](editor.md)) |
 | `none`, `true`, `false` | |
-
-## Arithmetic
-
-- `+`, `-`, `*` add, take away and multiply; `/` always divides exactly, so `7 / 2` is
-  `3.5`.
-- `div` is whole-number division and `%` the remainder. Both round down, towards minus
-  infinity: `-1 div 16` is `-1` and `-1 % 16` is `15`, so grid maths works at negative
-  coordinates. (`//` is a comment.)
-- `int` arithmetic past the largest or smallest `int` (`+`, `-`, `*`, `-x`, `div`) fails
-  the run, as `div` by zero does, the same in every build and on every host.
-- Units carry through as [Types](types.md#quantities) says.
-
-```patina
-component Grid {
-    let cell = 16
-    var column = 0
-    var offset = 0
-
-    on use(by: Player) {
-        let x = -1
-        column = x div cell     // -1
-        offset = x % cell       // 15
-        let half = 7 / 2        // 3.5
-        if half > 3.0 { column += 1 }
-    }
-}
-```
 
 ## Comparison and logic
 
@@ -133,58 +90,6 @@ A function of the component is called bare (`flip()`); a `needs` name's, through
 entity that says it carries one; `v.Component?` is one it may not carry. `xs[i]` and `m[k]` give an item or `none`; `m[k, or: d]` gives `d` for a missing
 key.
 
-## Building values
-
-- **Lists and maps:** `[1, 2, 3]`, `["a": 1]`; `[]` and `[:]` where the type is known.
-- **Structs:** `Listing(seller: by, price: 5)`, every field labelled; a local named like
-  the field is written once: `Listing(seller, price)`.
-- **Enum cases:** `.case`, `.case(value, label: value)`, or `Enum.case(…)` where the
-  type isn't known.
-- **Ranges:** `1..20`, `0 until n`, `3 down_to 1`, `0..100 step 10`.
-
-## `if` and `match` as values
-
-An `if` with an `else`, or a `match`, is a value: each branch gives its last expression.
-
-```patina
-enum Size { small, large }
-
-component Crate {
-    let size = Size.small
-    var weight = 0
-
-    on use(by: Player) {
-        let base = if size == .large { 20 } else { 5 }
-        weight = match size {
-            .small => base
-            .large => base * 2
-        }
-    }
-}
-```
-
-## Closures
-
-`x => expression` (or `(a, b) => expression`) is a closure, a small function written in
-place, whose parameter types come from where it is used. A closure computes a value and
-nothing else: it can't wait or change anything outside itself, though it may call
-functions. It may be kept in a `let`; it can't be passed to a function of the mod,
-returned or kept in a `var`. The list functions take closures:
-
-```patina
-component Scores {
-    var best = 0
-
-    on use(by: Player) {
-        let points = [12, 40, 7, 25]
-        let big = points.filter(p => p > 10)
-        let top = points.max_by(p => p) ?? 0
-        let doubled = points.map(p => p * 2)
-        if big.any(p => p > 30) { best = top + doubled.count }
-    }
-}
-```
-
 ## Randomness
 
 `random(in: a..b)` gives a whole number (both ends in) or a quantity in a range, and
@@ -206,9 +111,3 @@ component Staff {
     }
 }
 ```
-
-## Expressions that can't be used as values
-
-A `wait` stands on a line of its own: as a statement, or as the value of a `let`, an
-assignment or a `return`; never inside another expression ([Waits and
-tasks](waits-and-tasks.md#where-a-wait-may-stand)).

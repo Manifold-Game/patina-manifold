@@ -1,5 +1,12 @@
 # Types
 
+The language itself (numbers, quantities, strings, optionals, lists, maps, ranges,
+structs, enums, traits, `Task` and conversions) is in the core reference's
+[Types](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md)
+page. This page covers what Manifold adds: its types, the clocks, the text catalogue,
+lists and maps of entities and stacks, things, entities, players and teams, places,
+assets and unique values.
+
 Every value has a type, known when the code is written. A local, a setting or a var
 takes its type from its starting value (`let reach = 20m` is a `distance`), or from a type
 written after its name (`var target: Entity? = none`). Once known, a type is enforced: no
@@ -38,27 +45,6 @@ is written, `engine.Body(…)` builds one, and `struct Fall: engine.Motion` offe
 engine's trait. The engine's struct and the mod's are two types, even with the same
 fields. Only the language's own words (`int`, `Entity`, `Player`…) can't be taken
 (P0404).
-
-## Numbers
-
-An `int` used where a `float` is wanted becomes that float. A float never quietly
-becomes an int: `round(x)`, `floor(x)` and `ceil(x)` make a whole number of a plain
-float (`round` takes halves away from zero), and a value past the largest int saturates.
-`int` arithmetic that overflows fails the run ([Expressions](expressions.md#arithmetic)).
-
-```patina
-component Splitter {
-    let share = 0.25
-    var pot = 10
-    var each = 0
-
-    on use(by: Player) {
-        let part = pot * share       // a float: 2.5
-        each = round(part)           // an int: 3
-        pot = pot div 4              // whole-number division: 2
-    }
-}
-```
 
 ## Quantities
 
@@ -225,41 +211,6 @@ component Nameplate {
 }
 ```
 
-## Optionals
-
-`T?` is a `T` or `none`, and every type has one: `int?`, `time?`, `Entity?`, `Coins?`.
-A value is accepted where its optional is wanted. An optional is read only through a
-way that says what happens when it is `none`:
-
-- `if let x = v { … } else { … }` runs the first block with the value;
-- `v ?? fallback` gives the value or the fallback, which may also be `return`,
-  `continue`, `break` or `fail …`;
-- `v?.member` and `v?.f()` reach through it, giving `none` when it is missing (a call
-  that gives nothing does nothing); what follows in the chain is read only when it is
-  there (`foes.first?.Health.current` is a `float?`), and a member that is optional
-  itself isn't wrapped again;
-- `match v { none => …, x => … }`.
-
-Using an optional as if it were there is an error that says why it might be missing
-("there may be no enemy in range").
-
-```patina
-component Intruder {}
-
-component Sentry {
-    var target: Entity? = none
-    var shots = 0
-
-    on every 1s {
-        let foe = entity.nearby(Intruder, within: 12m).first ?? return
-        target = foe
-        if let t = target {
-            shots += 1
-        }
-    }
-}
-```
-
 ## Lists
 
 `[T]` is a list of `T`s, written `[5, 8, 12]`. An empty list is the one place its type
@@ -372,33 +323,6 @@ component Tally {
                 who.tell("You have used this {count} times.")
             }
         }
-    }
-}
-```
-
-## Ranges
-
-`a..b` counts from `a` to `b` with both ends in; `a until b` leaves `b` out;
-`a down_to b` counts down; `step` skips. The editor's hover on a range says whether its
-end is included, and `0..xs.count`, which counts one past a list's last place, is a
-warning whose fix writes `0 until xs.count` (P0922). A range is used by `for`, by `in`
-(`if wave in 15..20`) and by `random(in:)`, and over a quantity (`random(in: 1s..3s)`).
-A setting's range type (`let density: 0.0..0.2 = 0.02`) gives the inspector a slider
-([Components and data](components-and-data.md#settings)).
-
-```patina
-component Waves {
-    var wave = 1
-    var spawned = 0
-
-    on use(by: Player) {
-        if wave in 15..20 {
-            by.tell("Boss waves!")
-        }
-        for n in 1..wave {
-            spawned += n
-        }
-        wave += 1
     }
 }
 ```
@@ -605,12 +529,6 @@ Some values can't be copied: an `ItemStack`, a conserved amount (`pub amount Coi
 a struct marked `unique` or holding one, and a list of stacks. A unique value is handed over (stored,
 given, mailed, destroyed) exactly once, and code that would copy it, drop it or use it
 after handing it over is an error. See [Components and data](components-and-data.md#things-that-cant-be-copied).
-
-## Task
-
-`start f()` runs a function that waits alongside the code that started it, and gives a
-`Task`: kept in a `var` (`var rounds: Task? = none`) and stopped with `cancel()`. See
-[Waits and tasks](waits-and-tasks.md).
 
 ## Conversions
 

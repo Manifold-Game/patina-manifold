@@ -1,5 +1,12 @@
 # Waits and tasks
 
+The language itself (`wait`, `wait first`, `start` and `Task` as any host has them) is
+in the core reference's [Waits and
+tasks](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/waits-and-tasks.md)
+page. This page covers them as Manifold runs them: play time, waiting for the engine's
+events, tasks that keep their player, and paused calls through saves, edits and `on
+load`.
+
 Code that has to wait says so where it stands: `wait 7s`. Only that code pauses; the rest
 of the world runs on, and nothing else runs between two of its lines, so there are no
 races. There is no `async`: a function that waits is an ordinary function, and the

@@ -1,24 +1,30 @@
-# The Patina language reference
+# The Patina reference for Manifold
 
-What Patina is today: every construct, type and rule as the compiler builds it, without
-the history of how it was decided. The design record, with the reasons and the options
+The language itself (its values and types, units, structs, enums, traits, generics,
+failures, lists and maps, events, waits and tasks, unique values and modules) is
+described for any host in the core's
+[language reference](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/README.md),
+with its [error codes](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/README.md).
+These pages are Manifold's: the words its host adds (components, blocks, items, brushes,
+`sync`, prediction, client code, screens, data files, mods) and how the language's
+constructs behave in the engine. The design record, with the reasons and the options
 turned down, is [decisions.md](../decisions.md); the syntax alone is
 [grammar.md](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/grammar.md); what a script meets at the compiler's and the engine's limits
 is [limits.md](../limits.md).
 
 | Page | Covers |
 |---|---|
-| [Lexical structure](lexical.md) | files, comments, names, the words of the language, literals, units, text, assets, lines |
-| [Types](types.md) | numbers, quantities, time, text and strings, optionals, lists, maps, ranges, structs, enums and traits as values, entities, assets, conversions |
-| [Items](items.md) | components and their members, functions, structs, enums, traits, amounts, data kinds, `extend` |
-| [Statements](statements.md) | locals, assignment, `if`, `match` and patterns, loops, `return`, `fail`, `emit`, `defer` |
-| [Expressions](expressions.md) | precedence, names, arithmetic, comparison, calls and labels, building values, closures, randomness |
-| [Waits and tasks](waits-and-tasks.md) | `wait`, `wait first`, where a wait may stand, `start` and `Task`, paused calls through edits, `on load` |
+| [Lexical structure](lexical.md) | where scripts live, Manifold's words, ticks, the time of day, assets |
+| [Types](types.md) | Manifold's types, the three clocks, the text catalogue, lists and maps of entities and stacks, things, entities, players and teams, places, assets |
+| [Items](items.md) | components and blocks and their members, functions over components, traits, amounts, data kinds, aliases |
+| [Statements](statements.md) | `if let … with`, `if mod`, `match` on entities, loops over entities, `fail` and `defer` in the world, `server` |
+| [Expressions](expressions.md) | the host's names, comparison of entities, blocks and areas, `.Component?`, calls, randomness |
+| [Waits and tasks](waits-and-tasks.md) | play time, waiting for the engine's events, `start` and `Task` with players, paused calls through saves and edits, `on load` |
 | [Events and handlers](events.md) | `event`, `emit`, `on`, the engine's events, timers, requests, input, predicted and client code |
 | [Components and data](components-and-data.md) | components and scopes, settings, sync, traits, blocks, unique values, data files, screens, saved state, creatures |
 | [Editor code](editor.md) | brushes, strokes, cell brushes, gizmos |
 | [Mods and dependencies](mods.md) | the namespace, dependencies, what crosses between mods, permissions, versions |
-| [Error codes](errors/README.md) | every diagnostic, `P0100` to `P0991`, with an example that gives it and the fix |
+| [Error codes](errors/README.md) | Manifold's diagnostics and the core's it raises in its own situations, each with an example and the fix; the index links the rest to the core's catalogue |
 | [Changes to the language](change.md) | what a newer compiler may change, and what it keeps (a draft) |
 
 ## How to read it
@@ -60,17 +66,16 @@ divergence's effect order), crossmod-1's mods working together (contract and glu
 mod`, `deprecated`, failing and waiting calls between mods, lists and maps across a call),
 blocks-e6's per-state looks, light and loot, and client-team's input reads, client code's
 presses, HUD values and team changes. Every example on these pages builds as its fence
-says: 799 examples, among them 339 mistakes that each give their code first and 7 that give
-their warning.
+says.
 
-Error codes with no example (a mistake no single build can show, or a compiler bug): P0100,
-P0490, P0606, P0801, P0802, P0803, P0823, P0905, P0974, P0975, P0990 and P0991; each entry
-says why.
+Error codes here with no example (a mistake no single build can show): P0490 and P0905;
+each entry says why. The core's codes are explained in its own catalogue, each with an
+example on its toy host or a reason it has none.
 
 To check the reference after a change:
 
 ```text
-cargo test -p patina-db --test reference
-PATINA_REFERENCE=errors/p03.md cargo test -p patina-db --test reference   # one page
-PATINA_REGEN_REFERENCE=1 cargo test -p patina-db --test reference         # rewrite the error index
+cargo test -p patina-manifold-db-tests --test reference
+PATINA_REFERENCE=errors/p03.md cargo test -p patina-manifold-db-tests --test reference   # one page
+PATINA_REGEN_REFERENCE=1 cargo test -p patina-manifold-db-tests --test reference         # rewrite the error index
 ```

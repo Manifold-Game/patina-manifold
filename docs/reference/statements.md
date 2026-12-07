@@ -1,41 +1,19 @@
 # Statements
 
+The language itself (locals, assignment, `if`, `match`, loops, `return`, `fail`, `emit`
+and `defer`) is in the core reference's
+[Statements](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/statements.md)
+page. This page covers what Manifold adds: `if let … with`, `if mod`, the entity loop's
+filter, `server`, and failures and `defer` in the engine's world.
+
 A body (a handler's, a function's) is a block of statements in `{ }`, one per line or
 separated by `;`. Things are worked out left to right as written, and nothing else runs
 between two lines of a run: no other code sees a run half done.
 
-## Locals
-
-`let name = value` declares a local that never changes; `var name = value` one that may.
-A type may be written (`var best: int? = none`). A local can't reuse the name of a
-member of its component, and neither can a parameter, a loop's name or an `if let`
-name, so a bare name always means one thing.
-
-```patina
-component Scorer {
-    var total = 0
-
-    on use(by: Player) {
-        let base = 10
-        var bonus = 0
-        if total > 100 { bonus = 5 }
-        total += base + bonus
-    }
-}
-```
-
-## Assignment
-
-`place = value` replaces what a place holds; `+=`, `-=`, `*=` and `/=` change it by a
-value. There is no `++` or `--`. In `x op= e`, `e` is worked out first, then `x` is read
-and changed. A place is a local declared with `var`, one of the component's own vars, a
-list's item (`xs[i]`), a map's entry (`m[k]`, `m[k, or: 0]`) or a block's property
-(`block.stage`). `x /= 2` on an `int` is an error: use `x = x div 2`.
-
 ## `if`
 
 `if condition { … } else if … { … } else { … }`. The condition is a `bool`; there is no
-truthiness. An `if` with an `else` can be a value ([Expressions](expressions.md#if-and-match-as-values)).
+truthiness. An `if` with an `else` can be a value ([Expressions](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/expressions.md#if-and-match-as-values)).
 
 `if let name = optional { … } else { … }` runs the first block when the value is there,
 with `name` holding it. `if let name: Type = value` runs it when the value is of that
@@ -157,12 +135,6 @@ A `for` over a list may `wait` inside it, and goes on over the list as it was wh
 began; over a list of entities or things, or over a map, it may not
 ([Waits and tasks](waits-and-tasks.md)).
 
-## `return`
-
-`return` leaves the function, with a value when it gives one (`return total`). A body in
-`{ }` gives its result only with `return`: ending it with a bare value is an error, with a
-quick fix. Early exit is `if … { return }`; there is no `guard`.
-
 ## `fail`
 
 A function declared `fails E` stops with a reason by `fail .reason`, and everything it
@@ -210,11 +182,6 @@ A failure that is handled undoes the failed call together with the work of its
 arguments. A run that fails without a handler (a value that had to be there and wasn't,
 an `int` that overflowed, an engine refusal) is undone whole and reported with its line.
 
-## `emit`
-
-`emit name` or `emit name(values)` raises one of the component's events. Handlers run
-after the emitting run, never inside it ([Events](events.md)).
-
 ## `defer`
 
 `defer { … }` runs its block when the block it is written in ends, however it ends: a
@@ -242,10 +209,3 @@ component Forge {
 ## `server`
 
 `server { … }` in predicted code runs only on the server ([Events](events.md#predicted-handlers)).
-
-## Other statements
-
-`wait …` and `start f()` are covered in [Waits and tasks](waits-and-tasks.md). Any
-expression may stand as a statement (a call). `print(…)`, `print.warn(…)` and
-`print.error(…)` write a line to the script log with the file and line; text printed
-shows its key and its arguments.

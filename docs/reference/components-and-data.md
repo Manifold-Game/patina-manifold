@@ -1,5 +1,9 @@
 # Components and data
 
+The language's units, settings, vars, traits and unique values are in the core
+reference ([Items](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/items.md), [Unique values](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/unique.md)). This
+page covers Manifold's kinds of unit and what they meet in the engine.
+
 A **component** is behaviour and state on an entity; a **block** is behaviour for a type of
 block; **data files** hold what the game's designers write by hand. This page covers what
 each holds and how they meet the engine. The members' syntax is in [Items](items.md).

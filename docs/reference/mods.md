@@ -1,5 +1,9 @@
 # Mods and dependencies
 
+How the language names things across modules is in the core reference's
+[Modules](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/modules.md) page. This page covers Manifold's mods: folders,
+dependencies, permissions and versions.
+
 A **mod** is a folder with a `mod.toml`, scripts under `scripts/`, data under `data/` and
 assets under `assets/`. Its id (`beltworks`) is the namespace of its keys
 (`@beltworks:conveyor`), unless its `mod.toml` names another `namespace`: every base

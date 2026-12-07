@@ -1,5 +1,11 @@
 # Items
 
+The language itself (functions, structs, enums, traits, generic functions, aliases and
+`extend`) is in the core reference's
+[Items](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/items.md)
+page. This page covers what Manifold adds: its kinds, components and blocks, `sync`,
+needs, amounts, data kinds, aliases with `Entity with` and functions over components.
+
 A script is a list of **items**: declarations at the top level of a file. Each type's
 name is Capitalized, and the mod's items make one namespace across its files. A file may
 also declare functions and constants at its top, named in lowercase
@@ -192,76 +198,6 @@ component Stall {
 A function that waits makes its caller wait ([Waits and tasks](waits-and-tasks.md)); a
 function that can fail can't wait.
 
-## Structs
-
-A struct is plain data: named fields, each with a type and, optionally, a default. A `,`
-or the end of the line parts them, as it parts an enum's cases, so a short struct fits on
-one line (`struct Pos { x: int, y: int }`). It is built by labelling every field (`Listing(seller: by, price: 5)`), and a
-local with a field's name is written once (`Listing(seller, price)`). A struct is a
-value, compared field by field with `==`.
-
-A struct may have functions. They compute from its fields, which they read by their bare
-names (`self` is the whole value), and change nothing. A struct offers traits after a
-`:`, with each function the trait promises.
-
-```patina
-struct Pos { x: int, y: int }
-
-struct Listing {
-    seller: Player
-    price: int
-    fee: float = 0.05
-
-    fn takings() -> float => price * (1.0 - fee)
-}
-
-component Board {
-    var sales = 0
-
-    on use(by: Player) {
-        let price = 40
-        let l = Listing(seller: by, price)
-        if l.takings() > 30.0 {
-            sales += 1
-        }
-    }
-}
-```
-
-## Enums
-
-An enum is one of a fixed set of lowercase cases, separated by commas or newlines. A case
-may carry named values, which may have defaults. `.case` is enough where the type is
-known; `Enum.case` elsewhere. A case's values are given like a call's arguments, the
-first bare and the rest labelled.
-
-```patina
-enum Phase { waiting, countdown, playing }
-
-enum Reward {
-    coins(count: int)
-    item(kind: Item, count: int = 1)
-    nothing
-}
-
-component Chest {
-    sync var phase = Phase.waiting
-    var given = 0
-
-    on use(by: Player) {
-        let r = Reward.item(@base:bread, count: 3)
-        match r {
-            .coins(n) => { given += n }
-            .item(_, count) => { given += count }
-            .nothing => {}
-        }
-        phase = .playing
-    }
-}
-```
-
-A `match` on an enum names every case, or has `else` ([Statements](statements.md#match)).
-
 ## Traits
 
 A trait lists functions (each a signature, or with a default body) and events, and no
@@ -361,30 +297,6 @@ component Trainer {
 An alias takes a name no other type of the mod has (P0404) and can't name itself,
 through other aliases or through a struct that holds it (P0201):
 `type Chain = Link` with `struct Link { next: Chain? }` names no type.
-
-## Extending a type
-
-`extend Type { … }` adds functions to a type of the host's or a struct. Inside, the value
-is `self` and the type's own functions are called bare; outside, they are called on a
-value like the type's own.
-
-```patina
-struct Score {
-    points: int
-}
-
-extend Score {
-    fn doubled() -> int => self.points * 2
-}
-
-component Board {
-    var best = 0
-
-    on use(by: Player) {
-        best = Score(points: 4).doubled()
-    }
-}
-```
 
 ## Functions and constants at the top of a file
 

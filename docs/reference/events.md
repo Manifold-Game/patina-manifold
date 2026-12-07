@@ -1,5 +1,9 @@
 # Events and handlers
 
+The language's events, `emit`, `on` and `on every` are in the core reference's
+[Events and handlers](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/events.md) page. This page covers them with Manifold's events,
+timers, requests, input, and predicted and client code.
+
 There is one event concept: `event` declares one, `emit` raises it, and `on` reacts to it.
 The engine's events (`use`, `touch`, `player_joined`) are ordinary events, and so are
 timers (`on every 2s`).
