@@ -123,6 +123,10 @@
     "guest:world.replace",
     "guest:edit.revert"
   ],
+  "written_as": {
+    "block_as": "block_at",
+    "open_block_screen": "open_screen"
+  },
   "marks": {
     "predicted": { "on": "fn", "breaking": true },
     "predicted on its first": { "on": "fn", "breaking": true }

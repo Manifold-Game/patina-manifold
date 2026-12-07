@@ -41,7 +41,7 @@
 
 use crate::kinds::ManifoldKinds;
 use patina_sema::diag::Diagnostic;
-use patina_sema::editor::{
+use super::editor_members::{
     DRAG, GIZMO_DRAWS, brush_may_call, editor_member, gizmo_may_call, names_asset,
 };
 use patina_sema::items::UnitSig;
