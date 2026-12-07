@@ -67,7 +67,7 @@ pub fn member(
     call: Option<&[ast::Arg<'_>]>,
     range: TextRange,
 ) -> Option<Expr> {
-    if let Ty::BlockState(key) = receiver.ty {
+    if let Ty::Keyed(key) = receiver.ty {
         return Some(block_of(api, receiver, (*key).clone(), n, call, range));
     }
     if call.is_none() && api.unit().is(KindClass::PerHandle) && is_own_block(api, receiver) {
@@ -340,4 +340,71 @@ pub fn describe(
         });
     }
     None
+}
+
+/// `world.block_at(p, as: @kind)`: the cell read as that type, typed by the kind's
+/// definition (the binding `World.block_as`, its answer a [`Ty::Keyed`])
+/// [B6; blocks-1]. Any other member as it is. `None`, reported, when the kind is
+/// not written out (P0450) or no definition of it is known (P0499).
+pub fn call_member(
+    cx: &mut BodyApi<'_>,
+    member: Box<patina_sema::prelude::HostMember>,
+    args: &[ast::Arg<'_>],
+) -> Option<Box<patina_sema::prelude::HostMember>> {
+    let world = cx.prelude().global("world").map(|w| w.result);
+    if world != Some(member.receiver) {
+        return Some(member);
+    }
+    let as_arg = args
+        .iter()
+        .find(|a| a.label().is_some_and(|t| t.text == "as"));
+    let name = member.name.clone();
+    let member = match (name.as_str(), as_arg.is_some()) {
+        ("block_at", true) => match cx.prelude().member(member.receiver, "block_as") {
+            Some(m) => Box::new(m.clone()),
+            None => return Some(member),
+        },
+        ("block_as", true) => member,
+        _ => return Some(member),
+    };
+    if member.name != "block_as" {
+        return Some(member);
+    }
+    let value = as_arg.and_then(|a| a.value())?;
+    let AK::Literal(t) = value.kind() else {
+        cx.report(Diagnostic::error(
+            "P0450",
+            value.range(),
+            "the type a block is read as is written out here, so its properties are known: `as: @base:farmland`",
+        ));
+        return None;
+    };
+    if t.kind != patina_syntax::SyntaxKind::Asset {
+        // Not a type of block at all: the argument's own check says so.
+        return Some(member);
+    }
+    let key = t.text.trim_start_matches('@').to_string();
+    if cx.assets().block_def(&key).is_none() {
+        if !cx.assets().has(&key, "block") {
+            // No such block: the argument's own check says so.
+            return Some(member);
+        }
+        cx.report(
+            Diagnostic::error(
+                "P0499",
+                t.range,
+                format!(
+                    "no definition of `{key}` is known, so its properties can't be read: it is neither this mod's nor a dependency's"
+                ),
+            )
+            .help(format!(
+                "a block's properties are read from its definition, listed in {}",
+                patina_sema::blocks::DECLARED
+            )),
+        );
+        return None;
+    }
+    let mut member = member;
+    member.result = Ty::opt(Ty::keyed(&key));
+    Some(member)
 }
