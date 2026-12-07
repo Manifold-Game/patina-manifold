@@ -86,7 +86,7 @@ struct Summary {
 pub fn var_field(mod_id: &str, c: &UnitSig, var: usize) -> (String, u32) {
     let audience = c.vars[var].audience;
     let base = snake(&c.name);
-    let key = match audience.part_suffix() {
+    let key = match crate::decls::part_suffix(audience) {
         Some(s) => format!("{mod_id}:{base}--{s}"),
         None => format!("{mod_id}:{base}"),
     };
