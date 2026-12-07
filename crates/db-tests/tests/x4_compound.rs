@@ -675,7 +675,7 @@ fn d_a_dependencys_extend_of_a_struct_is_called() {
     assert!(
         s.text.contains(
             "extend Span {
-    pub fn width(by: int) -> int"
+    @predicted pub fn width(by: int) -> int"
         ),
         "{}",
         s.text

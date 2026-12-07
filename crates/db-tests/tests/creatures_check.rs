@@ -1248,10 +1248,10 @@ fn a_surface_lists_its_pub_functions_and_which_compute_only() {
     assert!(
         surface.text.contains(
             "pub component Herd {
-    pub fn flee_score(drop: ItemDrop) -> float // computes only
+    @computes_only pub fn flee_score(drop: ItemDrop) -> float
     pub fn stir(drop: ItemDrop) -> float
-    pub fn graze(drop: Entity) -> Outcome // waits
-    pub fn calm() -> bool // computes only
+    @waits pub fn graze(drop: Entity) -> Outcome
+    @computes_only pub fn calm() -> bool
 }"
         ),
         "{}",
@@ -1398,7 +1398,7 @@ fn scoring_with_gauges(backend: &Arc<Backend>, line: &str) -> Vec<Diagnostic> {
     assert!(!built.has_errors(), "{:#?}", built.diagnostics);
     let surface = dep.interface("gauges");
     assert!(
-        surface.text.contains("read() -> int // computes only"),
+        surface.text.contains("@computes_only pub fn read() -> int"),
         "{}",
         surface.text
     );

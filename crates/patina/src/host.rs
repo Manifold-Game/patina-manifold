@@ -8,11 +8,14 @@
 //! patina publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]
 //! patina fmt [--check] [paths]
 //! patina lsp [--engine <engine checkout>] [--with <mod folder>]...
+//! patina interface check <file> [--engine <engine checkout>] [--mod <id>]
 //! patina --version
 //! ```
 //!
 //! `fmt` formats scripts and needs no engine (`patina_cli::fmt`); `--version` lists
-//! what this patina carries ([`crate::install::describe`]).
+//! what this patina carries ([`crate::install::describe`]); `interface check` reads an
+//! interface file another toolchain wrote as a dependent would
+//! ([`crate::interface_cmd`]).
 //!
 //! The assets a script names (`@test:brass_key`) are the mod's own and those of the
 //! mods named with `--with`: the entries of their `data/` folders and their
@@ -54,7 +57,7 @@ use crate::publish::CargoMod;
 
 fn usage() -> ! {
     eprintln!(
-        "usage: patina build|check|watch|publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\n       patina fmt [--check] [paths]\n       patina lsp [--engine <engine checkout>] [--with <mod folder>]...\n       patina --version"
+        "usage: patina build|check|watch|publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\n       patina fmt [--check] [paths]\n       patina lsp [--engine <engine checkout>] [--with <mod folder>]...\n       patina interface check <file> [--engine <engine checkout>] [--mod <id>]\n       patina --version"
     );
     std::process::exit(2)
 }
@@ -83,6 +86,9 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
     // The language server, on stdin and stdout (`crate::lsp`).
     if cmd == "lsp" {
         return crate::lsp::run(args);
+    }
+    if cmd == "interface" {
+        return crate::interface_cmd::run(args);
     }
     let mut dir = None;
     let mut engine = std::env::var_os("PATINA_MANIFOLD_ENGINE").map(PathBuf::from);
@@ -208,10 +214,11 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
 }
 
 /// What the usage line lists of Manifold's commands.
-const USAGE: &str = "build|check|watch|publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\nlsp [--engine <engine checkout>] [--with <mod folder>]...";
+const USAGE: &str = "build|check|watch|publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\nlsp [--engine <engine checkout>] [--with <mod folder>]...\ninterface check <file> [--engine <engine checkout>] [--mod <id>]";
 
 /// Manifold, as a host of the `patina` command: it claims a mod folder (one with
-/// `mod.toml`) and runs `build`, `check`, `watch`, `publish` and `lsp` on it.
+/// `mod.toml`) and runs `build`, `check`, `watch`, `publish` and `lsp` on it, and
+/// `interface check` on an interface file.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ManifoldHost;
 

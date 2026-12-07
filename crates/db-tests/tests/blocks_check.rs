@@ -330,7 +330,7 @@ block Bloom {
     let text = db.interface("m").text;
     // With its type's key, which a dependent asks a found block by.
     assert!(
-        text.contains("pub block Belt: Freezable {\n    // key m:belt\n}"),
+        text.contains("@key(m:belt) pub block Belt: Freezable {\n}"),
         "{text}"
     );
     assert!(!text.contains("Bloom"), "{text}");

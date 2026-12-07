@@ -81,7 +81,7 @@ fn d0_the_surface_marks_what_waits_and_says_what_a_component_offers() {
     let s = belts(&backend, BELTS);
     // A function that waits is marked, so a dependent knows (it was not, and the
     // call failed only at run time).
-    assert!(s.text.contains("pub fn slow_down() // waits"), "{}", s.text);
+    assert!(s.text.contains("@waits pub fn slow_down()"), "{}", s.text);
     assert!(s.text.contains("pub fn nudge(n: int)\n"), "{}", s.text);
     // The `pub` traits a component offers are on it; a private one isn't.
     assert!(
@@ -123,9 +123,7 @@ fn w_a_dependencys_function_that_waits_is_offered_and_waited_on() {
     );
     let surface = db.interface("kiln");
     assert!(
-        surface
-            .text
-            .contains("pub fn fire(to: int) -> int // waits"),
+        surface.text.contains("@waits pub fn fire(to: int) -> int"),
         "{}",
         surface.text
     );
@@ -857,8 +855,8 @@ fn i_what_a_dependency_deprecates_is_on_its_surface_and_warned_where_used() {
     for line in [
         "deprecated(\"use `Lack`\") pub enum Short",
         "deprecated(\"use `Stock`\") pub component Ledger {",
-        "    deprecated(\"use `count`\") pub fn tally() -> int",
-        "    pub fn count() -> int",
+        "deprecated(\"use `count`\") pub fn tally() -> int",
+        "    @computes_only pub fn count() -> int",
         "deprecated() pub event emptied()",
     ] {
         assert!(s.text.contains(line), "{line:?} in:\n{}", s.text);
@@ -1509,13 +1507,14 @@ fn beltworks_surface() -> patina_sema::Interface {
 /// The surface of `module`: the trait `Freezable` and `pub block Conveyor`, keyed
 /// `key` (none: a surface written before blocks' keys were).
 fn keyed_surface(module: &str, key: Option<&str>) -> patina_sema::Interface {
-    let key = key.map_or(String::new(), |k| format!("    // key {k}\n"));
+    let key = key.map_or(String::new(), |k| format!("@key({k}) "));
     patina_sema::Interface {
         module: module.into(),
         text: format!(
-            "pub trait Freezable {{\n    fn freeze(duration: time) acts\n}}\n\npub block Conveyor: Freezable {{\n{key}}}\n"
+            "pub trait Freezable {{\n    fn freeze(duration: time) acts\n}}\n\n{key}pub block Conveyor: Freezable {{\n}}\n"
         ),
         namespace: Some("belts".into()),
+        ..patina_sema::Interface::default()
     }
 }
 

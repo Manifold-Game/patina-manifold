@@ -52,29 +52,26 @@ fn published() -> Option<String> {
 #[test]
 fn each_pub_fn_is_said_to_read_and_change_what_its_body_and_its_calls_do() {
     let Some(text) = published() else { return };
-    let said = patina_sema::effects::said(&text);
+    let said = patina_sema::effects::said(&text, &["component"]);
     let of = |f: &str| {
         said.get(&("Gauge".to_string(), f.to_string()))
             .cloned()
             .unwrap_or_else(|| panic!("no line for {f} in\n{text}"))
     };
-    assert_eq!(of("level_now"), "// reads level; changes nothing");
+    assert_eq!(of("level_now"), "@reads(level) @changes()");
     // What `bump` does, `fill` does: it calls it.
     assert_eq!(
         of("fill"),
-        "// reads level, peak; changes event filled, level, peak"
+        "@reads(level, peak) @changes(event filled, level, peak)"
     );
-    assert_eq!(of("roll"), "// reads most, random; changes nothing");
-    assert_eq!(
-        of("where_it_is"),
-        "// reads Entity.position; changes nothing"
-    );
-    assert_eq!(of("idle"), "// reads nothing; changes nothing");
+    assert_eq!(of("roll"), "@reads(most, random) @changes()");
+    assert_eq!(of("where_it_is"), "@reads(Entity.position) @changes()");
+    assert_eq!(of("idle"), "@reads() @changes()");
     // A private function has no line: it is not on the surface.
     assert!(!said.contains_key(&("Gauge".to_string(), "bump".to_string())));
-    // The line sits just above its function.
+    // The marks sit on the line above its function.
     assert!(
-        text.contains("    // reads level; changes nothing\n    pub fn level_now() -> int"),
+        text.contains("    @reads(level) @changes()\n    @computes_only pub fn level_now() -> int"),
         "{text}"
     );
 }
@@ -86,13 +83,9 @@ fn a_dependent_builds_against_the_surface_without_the_lines() {
     dep.set_assets(assets());
     dep.set_file("scripts/gauge.pta", GAUGE.to_string());
     let plain = dep.interface("gauges");
-    assert!(
-        !plain.text.contains(patina_sema::effects::READS),
-        "{}",
-        plain.text
-    );
+    assert!(!plain.text.contains("@reads("), "{}", plain.text);
     let published = dep.published_interface("gauges");
-    assert!(published.text.contains(patina_sema::effects::READS));
+    assert!(published.text.contains("@reads("));
     // The published text is still a surface a dependent can build against.
     let mut db = Db::new(backend);
     db.set_assets(assets());

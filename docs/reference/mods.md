@@ -119,7 +119,7 @@ built while it was `pub` can't call it either. Its mod's surface names it in a c
   `pub fn` also carries lists and maps of those, each side building its own, of entities
   and players too, in an optional or an enum's case too, and things and trait values. A
   trait's call and an event carry the same: lists, maps, things and trait values.
-- **Waiting.** A dependency's function that waits (its surface marks it `// waits`) is
+- **Waiting.** A dependency's function that waits (its surface marks it `@waits`) is
   called where the caller may wait, and the caller waits with it as one task: the
   callee's body runs in a task of its own mod, from the next tick, and the caller resumes
   with what it gave back. `start`ing one, or racing one in `wait first`, isn't built.
@@ -290,14 +290,14 @@ compatible (an addition) a new patch, so `0.4.1` with a function added goes out 
 `0.4.2`, and with one removed as `0.5.0`. The same version packed again is the same
 release only if its interface is.
 
-The recorded interface says what each `pub fn` reads and changes, on a comment line
+The recorded interface says what each `pub fn` reads and changes, in marks on the line
 just above it, worked out from its body and everything of its own mod it calls:
 
 ```text
 pub component Gauge {
-    // reads level; changes nothing
-    pub fn level_now() -> int // computes only
-    // reads level, peak; changes event filled, level, peak
+    @reads(level) @changes()
+    @computes_only pub fn level_now() -> int
+    @reads(level, peak) @changes(event filled, level, peak)
     pub fn fill(n: int)
 }
 ```
@@ -308,10 +308,12 @@ another of the mod's components with it (`Meter.peak`); a host member by its typ
 otherwise; `event filled` for an event it emits, `adds Frozen` for a component it adds,
 `Coins.mint` for an amount it makes, `random`, `block` for a block's properties; another
 mod's function by that mod (`belts.Belt.push`), reading when its surface says it
-computes only. Each side is sorted, `nothing` when empty. The line is for the people
-who read the release: a dependent builds without it, and grading ignores it, so a
-function that comes to read or change something else is internal, unless that costs it
-its `// computes only`, which is breaking.
+computes only. Each side is sorted, and empty when it is nothing. The marks are for the
+people who read the release: a dependent builds without them, and grading ignores them,
+so a function that comes to read or change something else is internal, unless that
+costs it its `@computes_only`, which is breaking. The interface's format, marks
+included, is the core's [interfaces](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/interfaces.md);
+`patina interface check <file>` reads one another toolchain wrote as a dependent would.
 
 `patina build` and `patina watch` don't write `.patina/interface.pta`: it is the
 record of the last release, what the next publish is graded against, and a build is no

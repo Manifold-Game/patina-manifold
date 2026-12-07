@@ -4,7 +4,7 @@
 
 use std::sync::LazyLock;
 
-use patina_sema::grade::{Grade, Graded, data_keys_block, understated};
+use patina_sema::grade::{Grade, Graded, data_keys_lines, understated};
 use patina_sema::surface::{SurfaceProfile, Words};
 
 /// Manifold's surface profile: the words these sources are written in.
@@ -303,7 +303,7 @@ fn what_a_function_reads_and_changes_grades_internal() {
 fn a_public_data_key_gone_breaks_and_one_kept_as_an_alias_does_not() {
     let none: &[String] = &[];
     let with =
-        |keys: &[(&str, &str, &[String])]| format!("{V1}{}", data_keys_block(keys.iter().copied()));
+        |keys: &[(&str, &str, &[String])]| format!("{V1}{}", data_keys_lines(keys.iter().copied()));
     let v1 = with(&[("item", "pumps:pump", none), ("block", "pumps:pipe", none)]);
     // Written sorted, one line a key, and read back as the same release.
     assert!(

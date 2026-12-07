@@ -1240,7 +1240,7 @@ fn a_dependencys_extend_function_runs_as_its_mod() {
     let surface = db.interface("motions");
     assert!(
         surface.text.contains(
-            "extend Motions {\n    pub fn pull(toward: Vec3, speed: speed, until: Until) // predicted on its first\n}"
+            "extend Motions {\n    @predicted_on_its_first pub fn pull(toward: Vec3, speed: speed, until: Until)\n}"
         ),
         "{}",
         surface.text

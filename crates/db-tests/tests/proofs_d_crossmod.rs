@@ -260,7 +260,7 @@ fn a_dependencys_extend_function_that_waits_is_refused() {
 }
 
 /// Predicted code calls a dependency's function only where the dependency's surface
-/// marks it predictable (`// predicted`); anything else is P0836, whether through
+/// marks it predictable (`@predicted`); anything else is P0836, whether through
 /// `needs` or an `extend` [K3].
 #[test]
 fn a_dependencys_function_its_surface_doesnt_mark_predictable_is_p0836() {
@@ -278,6 +278,7 @@ fn a_dependencys_function_its_surface_doesnt_mark_predictable_is_p0836() {
         module: "motions".into(),
         text: "extend Motions {\n    pub fn noisy()\n}\n".into(),
         namespace: None,
+        ..patina_sema::Interface::default()
     };
     let hook = |surface: patina_sema::Interface, call: &str| {
         dependent(
@@ -302,8 +303,9 @@ fn a_dependencys_function_its_surface_doesnt_mark_predictable_is_p0836() {
     // Marked predictable, it is called where it stands.
     let marked = patina_sema::Interface {
         module: "motions".into(),
-        text: "extend Motions {\n    pub fn noisy() // predicted\n}\n".into(),
+        text: "extend Motions {\n    @predicted pub fn noisy()\n}\n".into(),
         namespace: None,
+        ..patina_sema::Interface::default()
     };
     let b = hook(marked, "        entity.motion.noisy()");
     assert_eq!(errors(&b), []);

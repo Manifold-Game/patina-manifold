@@ -437,8 +437,8 @@ fn q40_q44_a_release_says_what_each_fn_reads_and_changes_and_an_addition_is_a_pa
     let kept = String::from_utf8(disk.get(INTERFACE).unwrap()).unwrap();
     assert!(
         kept.contains(
-            "    // reads n; changes nothing
-    pub fn count() -> int"
+            "    @reads(n) @changes()
+    @computes_only pub fn count() -> int"
         ),
         "{kept}"
     );
@@ -473,7 +473,7 @@ fn q40_q44_a_release_says_what_each_fn_reads_and_changes_and_an_addition_is_a_pa
     let kept = String::from_utf8(disk.get(INTERFACE).unwrap()).unwrap();
     assert!(
         kept.contains(
-            "    // reads n; changes n
+            "    @reads(n) @changes(n)
     pub fn bump()"
         ),
         "{kept}"
@@ -510,13 +510,13 @@ fn q40_q44_a_release_says_what_each_fn_reads_and_changes_and_an_addition_is_a_pa
     let kept = String::from_utf8(disk.get(INTERFACE).unwrap()).unwrap();
     assert!(
         kept.contains(
-            "    // reads n; changes m, n
+            "    @reads(n) @changes(m, n)
     pub fn bump()"
         ),
         "{kept}"
     );
 
-    // `count` coming to change something loses `// computes only`, which a dependent
+    // `count` coming to change something loses `@computes_only`, which a dependent
     // may rely on: that breaks, below 1.0 a minor bump.
     edit(
         &disk,

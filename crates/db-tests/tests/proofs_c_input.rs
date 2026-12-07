@@ -251,7 +251,7 @@ fn another_mods_unmarked_function_is_refused_in_predicted_code() {
         surface
             .text
             .lines()
-            .any(|l| l.contains("pub fn show() -> int") && l.contains("// predicted")),
+            .any(|l| l.contains("pub fn show() -> int") && l.contains("@predicted ")),
         "{}",
         surface.text
     );
@@ -259,7 +259,7 @@ fn another_mods_unmarked_function_is_refused_in_predicted_code() {
         !surface
             .text
             .lines()
-            .any(|l| l.contains("pub fn nudge()") && l.contains("// predicted")),
+            .any(|l| l.contains("pub fn nudge()") && l.contains("@predicted")),
         "{}",
         surface.text
     );
@@ -317,7 +317,7 @@ fn a_per_everyone_cooldown_is_started_from_predicted_code() {
             .lines()
             .find(|l| l.contains(f))
             .unwrap_or_else(|| panic!("{f} in {}", surface.text));
-        assert!(line.contains("// predicted on its first"), "{line}");
+        assert!(line.contains("@predicted_on_its_first "), "{line}");
     }
     let src = "component Wand {
     needs recharge: Cooldown

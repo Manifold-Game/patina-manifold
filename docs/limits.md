@@ -705,7 +705,7 @@ Limits are for each mod, each tick:
   handles (`p.CoinPurse.withdraw(2) ?? return`, `match`, `try`). Its error must cross;
   the signature the two mods agree on names it, so a caller built against another error
   is refused at load (crossmod-1, K2h).
-- A dependency's function that waits (its surface marks it `// waits`) is called where the
+- A dependency's function that waits (its surface marks it `@waits`) is called where the
   caller may wait, and the caller waits with it as one task: the callee's body runs in a
   task of its own mod, starting at the next tick, and the caller resumes with what it gave
   back (crossmod-1 W). `start`ed, it is a task of the caller's own (its `Task` the
@@ -807,9 +807,9 @@ Limits are for each mod, each tick:
   runs on no entity (`span.width(by: 3)`, X4 batch). A player's `extend`, and one of a
   unique value or of what doesn't cross, can't be called from another mod yet (P0215).
 - Predicted code may call a dependency's function on the presser's own body when the
-  dependency's build marks it so on its surface (`// predicted`): its code, closed over
+  dependency's build marks it so on its surface (`@predicted`): its code, closed over
   what it calls, does only what both machines answer and asks the press's reaction for
-  nothing, or only of its first parameter (`// predicted on its first`: the call must
+  nothing, or only of its first parameter (`@predicted_on_its_first`: the call must
   give the presser's own body there too). Anything else goes in `server { }` (P0836).
   Whether the engine runs such a call on the presser's machine is engine ask E8
   (base-lib-4, K3).
@@ -1918,7 +1918,7 @@ listing a larger area fails the run. Any code makes a `BlockPos` from its number
 
 - **A score, a condition or a target may call another entity's function that only
   works things out**: the mod's own (`p.Bird.count()`, as its body shows) or another
-  mod's that its surface says computes only (`// computes only`). The engine runs the
+  mod's that its surface says computes only (`@computes_only`). The engine runs the
   callee in its `read` mode, so a change it tried would fail the hook. One that changes
   something is a change (P0491), as is any call on another entity against an engine that
   doesn't run calls in `read` mode (`call_on` admitted in `read`, creatures-1's E3).

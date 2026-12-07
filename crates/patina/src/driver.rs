@@ -177,18 +177,24 @@ pub fn namespace_of_mod_toml(text: &str) -> Option<String> {
 }
 
 /// The `pub` surface the component in `dir` carries, when it carries one
-/// ([`patina_sema::interface::SECTION`]) [X6; crossmod-1 P].
+/// ([`patina_sema::interface::SECTION`]) [X6; crossmod-1 P]. A component that carries
+/// none, or one that can't be read, is a dependency with no interface: each use of it
+/// is refused at the use (P0233). `None` when `dir` has neither an `interface.pta`
+/// nor a component.
 fn carried_surface(
     reads: &Reads<'_>,
     dir: &Path,
     toml: &str,
     id: &str,
 ) -> Option<patina_sema::Interface> {
+    let read = |data: &[u8], what: &str| {
+        patina_sema::Interface::read_section(id, data).unwrap_or_else(|why| {
+            patina_sema::Interface::missing(id, &format!("its {what} can't be read: {why}"))
+        })
+    };
     // A contract mod's package: its surface as a file [crossmod-1 K].
-    if let Ok(Some(data)) = reads.bytes(&dir.join(CONTRACT_SURFACE))
-        && let Some(surface) = patina_sema::Interface::from_section(id, &data)
-    {
-        return Some(surface);
+    if let Ok(Some(data)) = reads.bytes(&dir.join(CONTRACT_SURFACE)) {
+        return Some(read(&data, "`interface.pta`"));
     }
     let wasm = package_of_mod_toml(toml)
         .1
@@ -200,8 +206,15 @@ fn carried_surface(
             .bytes(&dir.join(crate::archive::PACKAGE_COMPONENT))
             .ok()??,
     };
-    let data = patina_wasm::sections::custom_section(&bytes, patina_sema::interface::SECTION)?;
-    patina_sema::Interface::from_section(id, &data)
+    Some(
+        match patina_wasm::sections::custom_section(&bytes, patina_sema::interface::SECTION) {
+            Some(data) => read(&data, "interface"),
+            None => patina_sema::Interface::missing(
+                id,
+                "its component carries no interface: rebuild it with a current `cargo mod`, or with Patina",
+            ),
+        },
+    )
 }
 
 /// Where a contract mod's package holds its `pub` surface, beside its `mod.toml`
@@ -1637,7 +1650,7 @@ impl Session {
     fn graded_interface(&self, surface: &str) -> String {
         format!(
             "{surface}{}",
-            patina_sema::grade::data_keys_block(
+            patina_sema::grade::data_keys_lines(
                 self.public_keys.iter().map(|((kind, key), was)| (
                     kind.as_str(),
                     key.as_str(),

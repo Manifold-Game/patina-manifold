@@ -70,7 +70,7 @@ fn its_own_mod_calls_it_and_the_surface_names_it_only() {
     let s = db.interface("quests");
     assert!(s.text.contains("    // internal fn tell\n"), "{}", s.text);
     assert!(!s.text.contains("fn tell("), "{}", s.text);
-    assert!(s.text.contains("    pub fn count() -> int"), "{}", s.text);
+    assert!(s.text.contains("pub fn count() -> int"), "{}", s.text);
 }
 
 #[test]

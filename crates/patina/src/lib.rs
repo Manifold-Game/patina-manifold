@@ -9,6 +9,7 @@ pub mod disk;
 pub mod driver;
 pub mod host;
 pub mod install;
+pub mod interface_cmd;
 pub mod lsp;
 pub mod lsp_blocks;
 pub mod publish;

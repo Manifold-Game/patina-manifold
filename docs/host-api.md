@@ -130,7 +130,7 @@ language rules are in [decisions](decisions.md); these are the compiler's side o
   provide them to other mods; the engine calls them as itself. A brain file's
   `mod:name` is checked against that mod's `pub` surface, which lists each `pub`
   component's `pub` functions as signatures and marks those that compute only
-  (`// computes only`, from the mod's own check): a score, a condition or a target must
+  (`@computes_only`, from the mod's own check): a score, a condition or a target must
   be one of those [H3, X4].
 - **Calls between mods** (engine spec `2026-11-09-mod-calls-design.md`: owner-run calls)
   run as the callee's mod: every host call inside acts as the callee, and held amounts

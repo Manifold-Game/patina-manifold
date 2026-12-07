@@ -158,10 +158,13 @@ pub fn base_interfaces(names: &[String]) -> Vec<patina_sema::Interface> {
                     .and_then(|r| r.trim().strip_prefix('='))
                     .map(|v| v.trim().trim_matches('"').to_string())
             });
+            // A pack's checked-in interface may be written in version 1's comment
+            // marks; read them as version 2's, as reading its section would.
             Some(patina_sema::Interface {
                 module: name.clone(),
-                text,
+                text: patina_sema::interface::marks::upgrade_v1(&text),
                 namespace,
+                ..patina_sema::Interface::default()
             })
         })
         .collect()
