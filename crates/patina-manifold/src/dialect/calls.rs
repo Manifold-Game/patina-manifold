@@ -120,7 +120,10 @@ fn near_within(api: &mut BodyApi<'_>, args: &[ast::Arg<'_>]) {
     let said = match patina_sema::blocks::number(v, api.unit()) {
         Some(x) if x.fract() != 0.0 || (1.0..=16.0).contains(&x) => return,
         Some(x) => format!("`near` looks from 1 to 16 blocks away, and this is {x}"),
-        None => "`near` looks a fixed distance: a number from 1 to 16, or one of the block's settings".to_string(),
+        None => {
+            "`near` looks a fixed distance: a number from 1 to 16, or one of the block's settings"
+                .to_string()
+        }
     };
     let at = v.range();
     api.report(diag(|| {
@@ -337,7 +340,11 @@ fn brush_edit_fix(
 /// a brush's `cell` or `mask`.
 pub fn edit_in_cell(api: &mut BodyApi<'_>, t: &SyntaxToken, range: TextRange) -> Option<Expr> {
     if !state(api).cell
-        || api.prelude().global(&t.text).and_then(|g| g.target.as_deref()) != Some(EDIT)
+        || api
+            .prelude()
+            .global(&t.text)
+            .and_then(|g| g.target.as_deref())
+            != Some(EDIT)
     {
         return None;
     }

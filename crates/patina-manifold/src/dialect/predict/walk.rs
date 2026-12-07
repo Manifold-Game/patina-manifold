@@ -8,6 +8,7 @@ use patina_sema::prelude::{HostPrelude, Predicted};
 use patina_sema::thir::{Expr, ExprKind, LocalId, Place, Stmt, children};
 
 use super::{BodyIn, CURRENT, Which, cooldown_key};
+use crate::dialect::marks::Predictable;
 
 /// The mod being checked: its units, the host, and the mod's id (effect keys are in
 /// its namespace).
@@ -484,12 +485,10 @@ impl Pass<'_> {
                 };
                 let on = whose(entity, w.params);
                 let ok = c.foreign.is_some()
-                    && match f.predictable {
-                        patina_sema::items::Predictable::No => false,
-                        patina_sema::items::Predictable::Yes => on == Whose::Own,
-                        patina_sema::items::Predictable::OnFirst => {
-                            on == Whose::Own && first == Whose::Own
-                        }
+                    && match Predictable::of_marks(&f.marks) {
+                        Predictable::No => false,
+                        Predictable::Yes => on == Whose::Own,
+                        Predictable::OnFirst => on == Whose::Own && first == Whose::Own,
                     };
                 if ok {
                     return;

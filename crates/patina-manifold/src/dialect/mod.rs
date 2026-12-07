@@ -39,6 +39,7 @@ pub mod forms;
 pub mod held;
 pub mod hooks;
 pub mod jobs;
+pub mod marks;
 pub mod mint_grants;
 pub mod names;
 pub mod nodes;
@@ -52,8 +53,8 @@ pub mod timers;
 
 use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
-    BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostProfile, ItemApi,
-    HostCallStep, ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries,
+    BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostCallStep, HostProfile,
+    ItemApi, ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, PlaceAnswer, Query, Summaries,
     Verdict, WaitFor,
 };
 use patina_sema::{BodyRef, Diagnostic, TypedBody};
@@ -175,11 +176,7 @@ impl Dialect for ManifoldDialect {
     /// A world edit waited for: `wait world.fill(area, with: @kind)` [B6;
     /// world-fill] ([`jobs::wait_for`]).
     #[inline(never)]
-    fn wait_for(
-        &self,
-        cx: &mut BodyApi<'_>,
-        wait: WaitFor<'_>,
-    ) -> Option<patina_sema::thir::Expr> {
+    fn wait_for(&self, cx: &mut BodyApi<'_>, wait: WaitFor<'_>) -> Option<patina_sema::thir::Expr> {
         jobs::wait_for(cx, wait)
     }
 
@@ -269,7 +266,10 @@ impl Dialect for ManifoldDialect {
         let (diags, effects, predictable) = predicted(m);
         out.diagnostics.extend(diags);
         out.effects = effects;
-        out.predictable = predictable;
+        out.marks = predictable
+            .into_iter()
+            .map(|(k, p)| (k, p.marks()))
+            .collect();
         out.diagnostics.extend(client_code(m));
         out.diagnostics.extend(editor_code(m));
         out.diagnostics.extend(screen_values(m));

@@ -154,7 +154,9 @@ fn realm_call(
             Diagnostic::error(
                 "P0228",
                 player.range,
-                format!("`realm.{name}` is given the player whose realm it is first, but this is {what}"),
+                format!(
+                    "`realm.{name}` is given the player whose realm it is first, but this is {what}"
+                ),
             )
         }));
         api.args_alone(args);

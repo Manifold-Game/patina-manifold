@@ -3904,9 +3904,9 @@ impl Backend {
         for c in input.components {
             if c.is_attached()
                 && c.public
-                && c.fns
-                    .iter()
-                    .any(|f| f.public && input.predictable.contains(&f.qualified))
+                && c.fns.iter().any(|f| {
+                    f.public && crate::dialect::marks::predicted(input.marks, &f.qualified)
+                })
             {
                 let s = decls::snake(&c.name);
                 if !replicated.contains(&s) {
@@ -4395,7 +4395,7 @@ impl Backend {
                         &creach,
                         f,
                         access,
-                        input.predictable.contains(&f.qualified),
+                        crate::dialect::marks::predicted(input.marks, &f.qualified),
                     )?;
                     if f.fails.is_some() {
                         failing_entries.insert(e.name.clone());
@@ -4427,7 +4427,7 @@ impl Backend {
                         signature: xcalls::signature(input.prelude, f, &key),
                         reads,
                         writes,
-                        predicted: input.predictable.contains(&f.qualified),
+                        predicted: crate::dialect::marks::predicted(input.marks, &f.qualified),
                         callers: internal.then(Vec::new),
                         domains: decls::FnDomains::System,
                     });
@@ -4463,7 +4463,7 @@ impl Backend {
                         signature: xcalls::signature(input.prelude, f, &key),
                         reads: all_parts.clone(),
                         writes: all_writes.clone(),
-                        predicted: input.predictable.contains(&f.qualified),
+                        predicted: crate::dialect::marks::predicted(input.marks, &f.qualified),
                         // A dependency's free function: any mod that lists it [K2c].
                         callers: None,
                         domains: decls::FnDomains::System,

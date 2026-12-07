@@ -237,7 +237,7 @@ pub(super) fn of_functions(
 pub(super) fn predictable(
     summaries: &BTreeMap<(usize, usize), Summary>,
     components: &[UnitSig],
-) -> BTreeMap<(usize, usize), patina_sema::items::Predictable> {
+) -> BTreeMap<(usize, usize), crate::dialect::marks::Predictable> {
     // Which of the mod's functions predicted code in another mod may call: those
     // whose code, closed over what it calls, does only what both machines answer,
     // and asks the press's reaction for nothing, or only of its first parameter
@@ -253,8 +253,8 @@ pub(super) fn predictable(
                 && !components[c].fns[f].waits
         })
         .filter_map(|(k, s)| match s.on_params.as_slice() {
-            [] => Some((*k, patina_sema::items::Predictable::Yes)),
-            [0] => Some((*k, patina_sema::items::Predictable::OnFirst)),
+            [] => Some((*k, crate::dialect::marks::Predictable::Yes)),
+            [0] => Some((*k, crate::dialect::marks::Predictable::OnFirst)),
             _ => None,
         })
         .collect()

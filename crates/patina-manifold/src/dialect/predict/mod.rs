@@ -130,7 +130,7 @@ thread_local! {
 pub type Checked = (
     Vec<Diagnostic>,
     Vec<HandlerEffects>,
-    BTreeMap<(usize, usize), patina_sema::items::Predictable>,
+    BTreeMap<(usize, usize), crate::dialect::marks::Predictable>,
 );
 
 /// One body to check.

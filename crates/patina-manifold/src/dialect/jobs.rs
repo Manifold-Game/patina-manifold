@@ -13,8 +13,8 @@ use patina_sema::Diagnostic;
 use patina_sema::dialect::{BodyApi, HostFormCall, WaitFor};
 use patina_sema::thir::{Expr, ExprKind, Wait, WaitKind};
 use patina_sema::ty::Ty;
-use patina_syntax::ast::{self, ExprKind as AK};
 use patina_syntax::TextRange;
+use patina_syntax::ast::{self, ExprKind as AK};
 
 use super::body::state;
 
