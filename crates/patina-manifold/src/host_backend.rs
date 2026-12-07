@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use patina_backend::{
     DataFiles, HostBackend, HostMemory, LinkInput, Linked, NamesIn, PartKinds, PreludeSource,
-    SavedPart, ScreensIn, ShapeLedger, Written,
+    SavedPart, ShapeLedger, ViewsIn, Written,
 };
 use patina_host::HostBundle;
 use patina_ir::lower::Names;
@@ -208,11 +208,11 @@ impl HostBackend for Backend {
         &crate::dialect::ManifoldDialect
     }
 
-    fn check_screens(&self, cx: &ScreensIn<'_>, memory: &mut HostMemory) -> Vec<Diagnostic> {
+    fn check_views(&self, cx: &ViewsIn<'_>, memory: &mut HostMemory) -> Vec<Diagnostic> {
         let mut out = Vec::new();
         let scripts = |file: &str| cx.scripts.get(file).map(String::as_str);
         // Screens bind only real, synced state.
-        for (path, text) in cx.screens {
+        for (path, text) in cx.views {
             out.extend(screens::check(
                 path,
                 text,
@@ -230,13 +230,13 @@ impl HostBackend for Backend {
         let Some(was) = memory.downcast_mut::<Vec<screens::Shown>>() else {
             return out;
         };
-        let screen_text = |file: &str| cx.screens.get(file).map(String::as_str);
+        let screen_text = |file: &str| cx.views.get(file).map(String::as_str);
         let (said, standing) = screens::gone(was, cx.key_ns, cx.components, &screen_text, &scripts);
         out.extend(said);
         // What the next build holds to: what this one's screens show, and the vars
         // still in error, until they are back or no screen binds them.
         *was = cx
-            .screens
+            .views
             .iter()
             .flat_map(|(path, text)| screens::shown(path, text, cx.key_ns, cx.components))
             .chain(standing)
@@ -285,11 +285,15 @@ impl HostBackend for Backend {
 pub struct ManifoldDataFiles;
 
 impl DataFiles for ManifoldDataFiles {
-    fn screen_bindings(&self, text: &str) -> Vec<(String, TextRange)> {
+    fn is_view(&self, rel: &str) -> bool {
+        rel.ends_with(".ui.ron")
+    }
+
+    fn view_bindings(&self, text: &str) -> Vec<(String, TextRange)> {
         screens::bound_paths(text)
     }
 
-    fn screen_subject(&self, text: &str) -> Option<(String, TextRange)> {
+    fn view_subject(&self, text: &str) -> Option<(String, TextRange)> {
         screens::block_subject(text)
     }
 

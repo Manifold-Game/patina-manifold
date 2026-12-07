@@ -1614,7 +1614,7 @@ impl Backend {
         glue.world_screens.replace(
             input
                 .prelude
-                .screens
+                .views
                 .iter()
                 .filter(|(_, about)| about == "world")
                 .map(|(k, _)| k.clone())
@@ -3200,7 +3200,7 @@ impl Backend {
         if !closes.is_empty()
             && input
                 .prelude
-                .screens
+                .views
                 .iter()
                 .any(|(_, about)| about == "realm")
             && self.bundle.description.features.get("realm_screen_closed") != Some(&true)

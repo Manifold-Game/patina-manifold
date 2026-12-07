@@ -65,7 +65,7 @@ fn built(src: &str, screen: Option<&str>) -> patina_db::Build {
     db.set_assets(a);
     db.set_file("scripts/jar.pta", src.to_string());
     if let Some(s) = screen {
-        db.set_screen("ui/screens/jar.ui.ron", s.to_string());
+        db.set_view("ui/screens/jar.ui.ron", s.to_string());
     }
     db.build(MOD, &Default::default())
 }

@@ -1185,7 +1185,7 @@ impl Session {
             if r.ends_with(".pta") {
                 self.db.set_file(&r, text);
             } else {
-                self.db.set_screen(&r, text);
+                self.db.set_view(&r, text);
             }
             now.insert(r);
         }
@@ -1201,12 +1201,12 @@ impl Session {
         let text = self
             .db
             .file(&d.file)
-            .or_else(|| self.db.screen(&d.file))
+            .or_else(|| self.db.view(&d.file))
             .unwrap_or("");
         d.render_with(&LineIndex::new(text), &|f| {
             self.db
                 .file(f)
-                .or_else(|| self.db.screen(f))
+                .or_else(|| self.db.view(f))
                 .map(str::to_string)
         })
     }

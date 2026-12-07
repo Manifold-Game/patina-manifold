@@ -35,7 +35,7 @@ fn hud() -> String {
 fn db(backend: Arc<Backend>, src: &str) -> Db {
     let mut db = Db::new(backend);
     db.set_file("scripts/counter.pta", src.to_string());
-    db.set_screen("assets/ui/hud/counter.ui.ron", hud());
+    db.set_view("assets/ui/hud/counter.ui.ron", hud());
     db
 }
 

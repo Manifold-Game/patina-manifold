@@ -185,7 +185,7 @@ fn build(backend: &Arc<Backend>, ex: &Example, deps: Vec<Interface>) -> Db {
             {
                 host_assets::add_screen_file(&mut known, &ex.id, stem, text);
             }
-            db.set_screen(path, text.clone());
+            db.set_view(path, text.clone());
         } else if path.ends_with(".block.ron") {
             let def = block_defs::read(path, text)
                 .unwrap_or_else(|| panic!("`{path}` is not a block's definition"));
