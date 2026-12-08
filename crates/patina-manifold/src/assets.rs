@@ -39,6 +39,9 @@ pub fn kind_of_folder(folder: &str) -> Option<&'static str> {
         // A spawn category a pack declares (`SpawnCategory(id: "game:horde", …)`):
         // what `world.spawn(…, category:)` joins [stage 27: mod reach].
         "spawn_categories" => "spawn_category",
+        // A player mode a pack declares (`base-player`'s `survival`, `creative`): what
+        // `player.set_mode` names [stage 28: mod reach, batch 2].
+        "player_modes" => "player_mode",
         _ => return None,
     })
 }

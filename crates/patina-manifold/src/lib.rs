@@ -52,6 +52,7 @@ pub mod protect;
 pub mod reach;
 pub mod reach_nav;
 pub mod reach_ops;
+pub mod reach_players;
 pub mod requests;
 pub mod ron;
 pub mod screens;
@@ -1016,6 +1017,9 @@ impl Backend {
                     }
                     None if self.resolved.target_changed_event.map(|g| g.0) == Some(h.event_id) => {
                         DispatchEvent::TargetChanged
+                    }
+                    None if self.resolved.mode_changed_event.map(|g| g.0) == Some(h.event_id) => {
+                        DispatchEvent::ModeChanged
                     }
                     // The entity came back: its component's catch-up [B5;
                     // catchup-countdown].
@@ -3384,6 +3388,10 @@ impl Backend {
                         None => 0,
                     },
                     DispatchEvent::TargetChanged => match self.resolved.target_changed_event {
+                        Some(g) => 1 << g.1,
+                        None => 0,
+                    },
+                    DispatchEvent::ModeChanged => match self.resolved.mode_changed_event {
                         Some(g) => 1 << g.1,
                         None => 0,
                     },

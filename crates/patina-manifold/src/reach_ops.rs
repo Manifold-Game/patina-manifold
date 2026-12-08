@@ -4,7 +4,8 @@
 //! presentation fields (`entity.set_presentation`, `bump_presentation`); and [stage 27:
 //! mod reach, batch 1] a creature's home (`entity.set_home`), a walk to a goal
 //! (`entity.walk_to`), and a placed spawner's control (`entity.run_spawner`,
-//! `configure_spawner`).
+//! `configure_spawner`); and [stage 28: mod reach, batch 2] a creature put down at a
+//! place (`entity.place`).
 //!
 //! Each is one op of the engine's `EntityOp`, on the entity by its handle, checked at
 //! the call and submitted as the mod (`[u32 length][postcard op]`), as a despawn is.
@@ -41,6 +42,8 @@ pub const WALK_TO: &str = "patina.host.entity.walk_to";
 pub const RUN_SPAWNER: &str = "patina.host.entity.run_spawner";
 /// `(entity, max_alive: int?, every: time?, leash: int?)`.
 pub const CONFIGURE_SPAWNER: &str = "patina.host.entity.configure_spawner";
+/// `(entity, at: Vec3, facing: angle?)`.
+pub const PLACE: &str = "patina.host.entity.place";
 
 /// Which op.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -55,6 +58,7 @@ pub enum OpCall {
     WalkTo,
     RunSpawner,
     ConfigureSpawner,
+    Place,
 }
 
 impl OpCall {
@@ -71,6 +75,7 @@ impl OpCall {
             "Entity.walk_to" => Self::WalkTo,
             "Entity.control_spawner" => Self::RunSpawner,
             "guest:entity.configure_spawner" => Self::ConfigureSpawner,
+            "Entity.place" => Self::Place,
             _ => return None,
         })
     }
@@ -87,6 +92,7 @@ impl OpCall {
             Self::SetHome => ("set_home", "SetHome"),
             Self::WalkTo => ("walk_to", "WalkTo"),
             Self::RunSpawner | Self::ConfigureSpawner => ("control_spawner", "ControlSpawner"),
+            Self::Place => ("place", "Place"),
         }
     }
 
@@ -102,6 +108,7 @@ impl OpCall {
             Self::SetHome => &["target", "home"],
             Self::WalkTo => &["target", "goal", "speed_percent"],
             Self::RunSpawner | Self::ConfigureSpawner => &["target", "control"],
+            Self::Place => &["target", "at", "yaw"],
         }
     }
 
@@ -118,6 +125,7 @@ impl OpCall {
             Self::WalkTo => WALK_TO,
             Self::RunSpawner => RUN_SPAWNER,
             Self::ConfigureSpawner => CONFIGURE_SPAWNER,
+            Self::Place => PLACE,
         }
     }
 
@@ -147,6 +155,7 @@ impl OpCall {
             Self::SetHome => vec![ValTy::I32, ValTy::F64, ValTy::F64, ValTy::F64, ValTy::I64],
             Self::WalkTo => vec![ValTy::I32, ValTy::F64, ValTy::F64, ValTy::F64, ValTy::F64],
             Self::RunSpawner => vec![ValTy::I32],
+            Self::Place => vec![ValTy::F64, ValTy::F64, ValTy::F64, ValTy::I32, ValTy::F64],
             Self::ConfigureSpawner => vec![
                 ValTy::I32,
                 ValTy::I64,
@@ -276,7 +285,11 @@ impl Glue<'_> {
         let call = op.call;
         if matches!(
             call,
-            OpCall::SetHome | OpCall::WalkTo | OpCall::RunSpawner | OpCall::ConfigureSpawner
+            OpCall::SetHome
+                | OpCall::WalkTo
+                | OpCall::RunSpawner
+                | OpCall::ConfigureSpawner
+                | OpCall::Place
         ) {
             return self.nav_op_fn(m, op);
         }
@@ -382,8 +395,8 @@ impl Glue<'_> {
         Ok(b.finish())
     }
 
-    /// [`SET_HOME`], [`WALK_TO`], [`RUN_SPAWNER`] or [`CONFIGURE_SPAWNER`]: the op,
-    /// submitted as the mod.
+    /// [`SET_HOME`], [`WALK_TO`], [`RUN_SPAWNER`], [`CONFIGURE_SPAWNER`] or
+    /// [`PLACE`]: the op, submitted as the mod.
     fn nav_op_fn(&self, m: &mut Module, op: &ReachOp) -> Result<Function, String> {
         let call = op.call;
         // A spawner's cadence is ticks at the world's rate.
@@ -470,6 +483,19 @@ impl Glue<'_> {
                         b.assign(p, Expr::Op(l(next)));
                     });
                 }
+            }
+            // `at`, the feet; then the facing, a yaw in radians, when one is given.
+            OpCall::Place => {
+                for (k, &v) in a[1..4].iter().enumerate() {
+                    b.store(MemTy::F64, l(p), 8 * k as u32, l(v));
+                }
+                b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(24)));
+                tag(&mut b, a[4]);
+                b.if_(l(a[4]), |b| {
+                    let bits = b.un(UnOp::F64ToF32Bits, ValTy::F64, l(a[5]));
+                    b.store(MemTy::I32, l(p), 0, l(bits));
+                    b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(4)));
+                });
             }
             _ => unreachable!("written by reach_op_fn"),
         }

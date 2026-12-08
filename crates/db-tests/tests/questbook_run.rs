@@ -2999,6 +2999,60 @@ fn a_bodys_zone_kinds_are_entity_kinds_35_and_36() {
     assert_eq!(kinds >> shift, 0b11 << 35, "entered and left: {kinds:#x}");
 }
 
+const MODES: &str = "component Modes {
+    event first(to: PlayerMode)
+    event again(to: PlayerMode)
+
+    on mode_changed(from: PlayerMode?, to: PlayerMode) {
+        if from == none { emit first(to) } else { emit again(to) }
+    }
+}
+";
+
+/// The engine's `ModeChanged` record: Anne's body, the mode it left (if it had one)
+/// and the one it took [stage 28: mod reach, batch 2].
+fn mode_batch(backend: &patina_manifold::Backend, from: Option<&str>, to: &str) -> Vec<u8> {
+    entity_batch(backend, "ModeChanged", |b| {
+        let b = b.uint(ANNE.body).uint(ANNE.body_id);
+        let b = match from {
+            Some(k) => b.byte(1).text(k),
+            None => b.byte(0),
+        };
+        b.text(to)
+    })
+}
+
+#[test]
+fn a_body_hears_its_mode_change_with_both_modes() {
+    let Some(backend) = backend() else { return };
+    let linked = linked(build(&backend, &[("modes.pta", MODES)]));
+    for (from, event) in [
+        (None, "modes.first"),
+        (Some("base:survival"), "modes.again"),
+    ] {
+        let raised = entity_system_of(
+            &backend,
+            &linked,
+            &[(ANNE.body, "modes")],
+            mode_batch(&backend, from, "base:creative"),
+        );
+        assert_eq!(
+            raised.borrow().as_slice(),
+            [(
+                ANNE.body_id,
+                event.to_string(),
+                Bytes::default().text("base:creative").done()
+            )],
+            "{from:?}"
+        );
+    }
+    let mode = backend
+        .resolved
+        .mode_changed_event
+        .expect("the engine's event");
+    assert_eq!(mode.1, 37, "entity kind 37");
+}
+
 // ---- base-quests' own questbook: rewards at a claim, auto_claim, reopen (Q5, Q7) ------
 
 /// base-quests' questbook as the pack ships it, in one mod with the base scripts it

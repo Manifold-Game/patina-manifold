@@ -457,6 +457,9 @@ pub enum Lowering {
     /// Where a creature can stand and go, its home, who draws or sees a place, and
     /// game rules [stage 27: mod reach, batch 1].
     Nav(crate::reach_nav::NavCall),
+    /// Players' names, modes and flight; bodies' movement settings, stance,
+    /// velocity and pushes [stage 28: mod reach, batch 2].
+    Body(crate::reach_players::BodyCall),
     /// `input.held(@a)` (`value` false) and `input.value(@a)`: in server and
     /// predicted code the body's played input, `entity.input-held`/`input-value`
     /// (`func`); in client code this machine's action states
@@ -691,6 +694,9 @@ pub struct Resolved {
     /// `EntityEvent` variant.
     pub activity_changed_event: Option<(BindingId, u32, u32)>,
     pub target_changed_event: Option<(BindingId, u32, u32)>,
+    /// `on mode_changed`, heard on a player's body: its binding, its entity-channel
+    /// bit and its `EntityEvent::ModeChanged` variant [stage 28: mod reach].
+    pub mode_changed_event: Option<(BindingId, u32, u32)>,
     /// A `sync` event a player's machine heard (`HostEvent::SyncedEvent`, client
     /// side): its host-channel bit and its variant [C9].
     pub synced_event: Option<(u32, u32)>,
@@ -957,6 +963,11 @@ fn guest_reads(target: &str, read_mode: &dyn Fn(&str) -> bool) -> bool {
         t if crate::reach_nav::NavCall::of_target(t).is_some() => {
             crate::reach_nav::NavCall::of_target(t)
                 .expect("one of the navigation calls")
+                .reads(read_mode)
+        }
+        t if crate::reach_players::BodyCall::of_target(t).is_some() => {
+            crate::reach_players::BodyCall::of_target(t)
+                .expect("one of the players' and bodies' calls")
                 .reads(read_mode)
         }
         "guest:player.realm" => {
@@ -1497,6 +1508,10 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
             Some(t) if crate::reach_nav::NavCall::of_target(t).is_some() => Lowering::Nav(
                 crate::reach_nav::NavCall::of_target(t).expect("one of the navigation calls"),
             ),
+            Some(t) if crate::reach_players::BodyCall::of_target(t).is_some() => Lowering::Body(
+                crate::reach_players::BodyCall::of_target(t)
+                    .expect("one of the players' and bodies' calls"),
+            ),
             Some(t) if crate::reach_ops::OpCall::of_target(t).is_some() => {
                 let call = crate::reach_ops::OpCall::of_target(t).expect("one of the reach's ops");
                 Lowering::ReachOp(crate::reach_ops::ReachOp::resolve(bundle, prelude, call)?)
@@ -1928,6 +1943,8 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
         )))
     };
     let activity_changed_event = brain_event("Brain.activity_changed")?;
+    // A player's body changed mode [stage 28: mod reach].
+    let mode_changed_event = entity_event("mode_changed")?;
     let target_changed_event = brain_event("Brain.target_changed")?;
     // A `sync` event heard on a player's machine [C9].
     let synced_event = match d.event("Entity", "synced") {
@@ -2096,6 +2113,7 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
         settings_changed_event,
         activity_changed_event,
         target_changed_event,
+        mode_changed_event,
         synced_event,
         script_event,
         script_event_summed,

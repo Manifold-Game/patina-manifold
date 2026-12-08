@@ -1870,3 +1870,88 @@ host fn World.set_rule_float(key: string, to: float) = "guest:world.set_rule_flo
 host fn World.set_rule_text(key: string, to: string) = "guest:world.set_rule_text"
 // Put one of the mod's own rules back to its declared default, when the run succeeds.
 host fn World.reset_rule(key: string) = "World.reset_rule"
+
+// ---- Players' names, modes and flight; bodies' movement, stance, velocity and pushes
+// [stage 28: mod reach, batch 2] ----
+// (Last, so every binding above keeps its place.)
+// A player mode, by key: `@base:survival`. Its rules are data (`data/player_modes/`).
+host type PlayerMode: asset(player_mode)
+
+// The name the player shows (over their body, in the player list, in chat): their
+// account's, unless a mod renamed them. None once they have left. Server code's.
+host let Player.name: string? = "Player.display_name"
+// Show the player by another name, from when the run succeeds until they leave: it is
+// cleaned as a joining player's name is (one line, trimmed, at most 32 letters), and
+// the name they will show is given back. Nothing visible left, a name another player
+// online shows, or a player who has left fails the run. It isn't saved. A name decides
+// who a player looks like to everyone, so an operator allows a mod that renames
+// players when they install it.
+host fn Player.rename(to: string) -> string = "Player.set_display_name"
+// The player mode the player plays in (`@base:survival`, `@base:creative`). None once
+// they have left, or before their body's first tick.
+host let Player.mode: PlayerMode? = "Player.mode"
+// Switch the player's mode, as `/gamemode` does, when the run succeeds. Saved with
+// their body. A mode the game has none of, or a player who has left, fails the run.
+host fn Player.set_mode(to: PlayerMode) needs "gameplay.player-mode.set" = "Player.set_mode"
+// What lets the player fly: each source's key (`"game:jetpack"`), sorted. Empty for a
+// player who can't, or who has left.
+host let Player.flight_sources: [string] = "Player.flight_sources"
+// Let the player fly for a source of this mod's own (`"game:jetpack"`), until it is
+// taken back, when the run succeeds. Saved with their body. A key not in the mod's
+// namespace, a player past 32 sources, or one who has left fails the run.
+host fn Player.grant_flight(source: string) needs "gameplay.flight.grant" = "Player.grant_flight"
+// Take one of this mod's flight sources back. A source the player doesn't hold
+// changes nothing.
+host fn Player.revoke_flight(source: string) needs "gameplay.flight.grant" = "Player.revoke_flight"
+// A player's body changed mode: the mode it left (none when it had none yet) and the
+// one it is in. Heard on the body once, at the end of the tick it changed in, whatever
+// changed it (a command, a mod, the world's default). Server code's.
+host event mode_changed(from: PlayerMode?, to: PlayerMode) = "Entity.mode_changed"
+
+// The body's movement settings beside `gravity` (`entity.movement`): each none for a
+// body no player controls. Server code's.
+// Flight speed, as a multiple of ordinary flight: 0 hovers.
+host let Movement.fly_speed: float? = "guest:movement.fly_speed"
+// Whether flight passes through solid blocks.
+host let Movement.no_clip: bool? = "guest:movement.no_clip"
+// Whether flight follows the view: forward climbs while looking up.
+host let Movement.fly_follows_view: bool? = "guest:movement.fly_follows_view"
+// How long flight takes to reach a new speed: 0 answers at once.
+host let Movement.fly_momentum: time? = "guest:movement.fly_momentum"
+// Walking speed as the player's speed stat makes it (a slow, a haste): read only.
+host let Movement.walk_scale: float? = "guest:movement.walk_scale"
+// Jump height as the player's jump stat makes it: read only.
+host let Movement.jump_scale: float? = "guest:movement.jump_scale"
+// A multiple of walking speed on top of the stat's: a zone that slows whoever is in it.
+host let Movement.walk_multiplier: float? = "guest:movement.walk_multiplier"
+// Set one, when the run succeeds, from the player's next press on both machines, as
+// `gravity` is; not saved. Each leaves ordinary only with its node in the mod's
+// `[permissions] uses`; a value out of range, or a body no player controls, fails the
+// run.
+host set Movement.fly_speed: float needs "build.fly-speed" = "guest:movement.set_fly_speed"
+host set Movement.no_clip: bool needs "build.no-clip" = "guest:movement.set_no_clip"
+host set Movement.fly_follows_view: bool needs "build.fly-speed" = "guest:movement.set_fly_follows_view"
+host set Movement.fly_momentum: time needs "build.fly-speed" = "guest:movement.set_fly_momentum"
+host set Movement.walk_multiplier: float needs "entity.movement" = "guest:movement.set_walk_multiplier"
+
+// Whether the body's last step ended on the ground: false for anything that isn't a
+// player's or a creature's body.
+host let Entity.on_ground: bool = "guest:entity.on_ground"
+// Whether the body flies: false for anything that isn't a player's or a creature's body.
+host let Entity.flying: bool = "guest:entity.flying"
+// Where the body sees from: its feet raised by its eye height. None for anything that
+// isn't a player's or a creature's body.
+host let Entity.eye: Vec3? = "guest:entity.eye"
+// How fast the entity moves, metres a second, as it last moved: zero for one that moves
+// without a velocity, or one that is gone.
+host let Entity.velocity: Vec3 = "guest:entity.velocity"
+// Push the body: a change of velocity (metres a second, at most 40 long) at its next
+// movement step, as a knock does, a player's or a walking creature's. A launch is an
+// upward push. Pushes in one tick add up. Made when the run succeeds; anything that
+// isn't such a body fails the run. Server code's.
+host fn Entity.push(by: Vec3) needs "entity.movement" = "Entity.push"
+// Put a creature down at a place in its world at once, facing `facing` (as `entity.yaw`
+// reads it) or as it faced: its walk stops, and its navigation plans from there. A
+// player's body moves by `player.teleport`, and a thing that doesn't walk isn't placed.
+// Another mod's creature needs `entity.others`. Server code's.
+host fn Entity.place(at: Vec3, facing: angle? = none) = "Entity.place"

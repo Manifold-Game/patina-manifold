@@ -244,7 +244,7 @@ impl Glue<'_> {
     /// The first parameter's entity's row, read for `field` alone: where the row is,
     /// and whether it has the field (none for a gone entity). `nothing` is what the
     /// function gives when a timer's tick limits stop it.
-    fn field_row(
+    pub(crate) fn field_row(
         &self,
         b: &mut FnBuilder,
         m: &mut Module,

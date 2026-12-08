@@ -262,6 +262,9 @@ pub enum DispatchEvent {
     /// What the running activity is about changed (`on brain.target_changed`)
     /// [creatures-1].
     TargetChanged,
+    /// A player's body changed mode (`on mode_changed`), heard on the body [stage
+    /// 28: mod reach, batch 2].
+    ModeChanged,
     /// The damage pipeline's event of the entity itself (`on vitals.died`,
     /// `damaged`, `healed`) [base-lib-2].
     Vital(Vital),
@@ -1040,6 +1043,11 @@ impl<'a> Glue<'a> {
                     used.fail = true;
                     self.nav_fn(m, *call)?
                 }
+                // Players and bodies [stage 28].
+                Lowering::Body(call) => {
+                    used.fail = true;
+                    self.body_fn(m, *call)?
+                }
                 Lowering::ReachOp(op) => {
                     used.fail = true;
                     used.submit = true;
@@ -1766,6 +1774,10 @@ impl<'a> Glue<'a> {
                             out.push(call(c.glue(), c.args(args), results));
                         }
                         Lowering::Nav(c) => {
+                            needed.insert(binding);
+                            out.push(call(&c.glue(), c.args(args), results));
+                        }
+                        Lowering::Body(c) => {
                             needed.insert(binding);
                             out.push(call(&c.glue(), c.args(args), results));
                         }
@@ -2945,6 +2957,12 @@ impl<'a> Glue<'a> {
                 self.resolved.target_changed_event,
                 "TargetChanged",
             ),
+            // A player's body's mode: the body, then `from` and `to` [stage 28].
+            (
+                DispatchEvent::ModeChanged,
+                self.resolved.mode_changed_event,
+                "ModeChanged",
+            ),
         ];
         let mut brain_fields = Vec::new();
         for (event, resolved, variant) in brain_changes {
@@ -3804,11 +3822,12 @@ impl<'a> Glue<'a> {
     }
 
     /// An `EntityEvent::ActivityChanged` or `TargetChanged` record at `p` [H6;
-    /// creatures-1]: the agent (whose components hear it), then `from` and `to`:
-    /// each an `option<string>` key (an `Activity?`: its tag, where its text is
-    /// and how long) or an `option<EntityRef>` (an `Entity?`: its tag, handle and
-    /// lasting id); the rest skipped. Each component's dispatch of `event` run on
-    /// the agent.
+    /// creatures-1], or a `ModeChanged` one [stage 28: mod reach]: the agent or the
+    /// body (whose components hear it), then `from` and `to`: each an
+    /// `option<string>` key (an `Activity?`: its tag, where its text is and how
+    /// long), a `string` key (a mode's `to`, read as one that is there) or an
+    /// `option<EntityRef>` (an `Entity?`: its tag, handle and lasting id); the rest
+    /// skipped. Each component's dispatch of `event` run on the agent or body.
     #[allow(clippy::too_many_arguments)]
     fn brain_changed_event(
         &self,
@@ -3840,7 +3859,13 @@ impl<'a> Glue<'a> {
         let mut values: Vec<Operand> = Vec::new();
         for f in fields {
             match (f.name.as_str(), &f.ty) {
-                ("agent", STy::Ref(r)) => agent = Some(read_ref(b, r, skips)?),
+                ("agent" | "entity", STy::Ref(r)) => agent = Some(read_ref(b, r, skips)?),
+                ("to", STy::Prim(Prim::String)) => {
+                    let len = read_varint32(b, p);
+                    let at = b.set(ValTy::I32, Expr::Op(l(p)));
+                    b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), l(len)));
+                    values.extend([i32c(1), l(at), l(len)]);
+                }
                 ("from" | "to", STy::Option(inner)) => {
                     let tag = b.load(MemTy::U8, l(p), 0);
                     b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
@@ -4901,8 +4926,12 @@ impl<'a> Glue<'a> {
             let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64, ValTy::I64, ValTy::I64];
             params.extend([ValTy::I64, ValTy::F64]);
             FnBuilder::new(name, params, vec![])
-        } else if d.event == DispatchEvent::ActivityChanged {
-            // No other entity; `from` and `to`, each an `Activity?`.
+        } else if matches!(
+            d.event,
+            DispatchEvent::ActivityChanged | DispatchEvent::ModeChanged
+        ) {
+            // No other entity; `from` and `to`, each an `Activity?` (a mode's `to`
+            // with its tag set).
             let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64, ValTy::I64, ValTy::I64];
             params.extend([ValTy::I32; 6]);
             FnBuilder::new(name, params, vec![])
@@ -5125,6 +5154,13 @@ impl<'a> Glue<'a> {
                 // `from` and `to`, as many as the handler names [H6].
                 DispatchEvent::ActivityChanged | DispatchEvent::TargetChanged => (5..11)
                     .take(3 * h.params.len().min(2))
+                    .map(|i| l(b.param(i)))
+                    .collect(),
+                // `from`, a `PlayerMode?`, and `to`, a `PlayerMode` (its tag left
+                // out), as many as the handler names [stage 28].
+                DispatchEvent::ModeChanged => [5, 6, 7, 9, 10]
+                    .into_iter()
+                    .take([0, 3, 5][h.params.len().min(2)])
                     .map(|i| l(b.param(i)))
                     .collect(),
                 // A script event's values: read from their bytes (`user` is where
@@ -5517,6 +5553,7 @@ pub fn dispatch_name(frame: &Frame<'_>, event: &DispatchEvent) -> String {
         DispatchEvent::SettingsChanged => format!("patina.dispatch.{c}.settings_changed"),
         DispatchEvent::ActivityChanged => format!("patina.dispatch.{c}.activity_changed"),
         DispatchEvent::TargetChanged => format!("patina.dispatch.{c}.target_changed"),
+        DispatchEvent::ModeChanged => format!("patina.dispatch.{c}.mode_changed"),
         DispatchEvent::Vital(v) => format!("patina.dispatch.{c}.{}", v.word()),
         DispatchEvent::Trait(k) => format!("patina.dispatch.{c}.trait.{k}"),
         DispatchEvent::CatchUp => format!("patina.dispatch.{c}.catch_up"),
