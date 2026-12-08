@@ -453,12 +453,16 @@ fn a_new_engine_member_fails_by_name() {
 fn a_listed_name_the_engine_dropped_fails() {
     let Some(engine) = engine() else { return };
     let mut d = description(&engine);
-    d.types.get_mut("World").unwrap().members.remove("seed");
+    d.types
+        .get_mut("World")
+        .unwrap()
+        .members
+        .remove("surface_at");
     let (wrong, _) = audit(&d, &doc(), &backend_source());
     assert!(
         wrong
             .iter()
-            .any(|w| w.contains("`World.seed` is no member of host.json")),
+            .any(|w| w.contains("`World.surface_at` is no member of host.json")),
         "{wrong:#?}"
     );
 }

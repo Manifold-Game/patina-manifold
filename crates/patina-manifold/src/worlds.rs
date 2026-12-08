@@ -119,7 +119,7 @@ pub fn handle_of_low(b: &mut FnBuilder, low: Local) -> Local {
 }
 
 /// A world value's id, `(high, low)`.
-fn id_of(b: &mut FnBuilder, world: Local) -> (Local, Local) {
+pub(crate) fn id_of(b: &mut FnBuilder, world: Local) -> (Local, Local) {
     let low = b.set(
         ValTy::I64,
         Expr::Bin(BinOp::Sub, ValTy::I64, l(world), i64c(1)),

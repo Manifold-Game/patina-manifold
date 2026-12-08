@@ -99,10 +99,10 @@ fn scoring(extra: &str, line: &str) -> String {
 
 // ---- What a script can't do --------------------------------------------------------
 
-/// `Brain.hold_look` is left out: a script's look is `entity.look_at`
-/// ([host-api.md]).
+/// `Brain.hold_look` is bound since mod reach (stage 26): a look held past the
+/// brain's tasks, beside `entity.look_at`, which turns the head for a task.
 #[test]
-fn brain_hold_look_is_left_out() {
+fn brain_hold_look_is_bound() {
     let backend = engine();
     let src = "component Bird {
     needs brain: Brain
@@ -118,10 +118,8 @@ fn brain_hold_look_is_left_out() {
 ";
     let b = bird_with(&backend, src);
     let errors: Vec<_> = b.diagnostics.iter().filter(|d| d.is_error()).collect();
-    assert_eq!(errors.len(), 1, "{errors:#?}");
-    assert_eq!(errors[0].code, "P0206");
-    assert_eq!(errors[0].message, "a Brain has no function `hold_look`");
-    // The look is the entity's.
+    assert!(errors.is_empty(), "{errors:#?}");
+    // A task's look is the entity's.
     bird(
         &backend,
         "component Bird {

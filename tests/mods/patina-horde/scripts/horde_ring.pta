@@ -4,8 +4,9 @@
 // round one never stops spawning round another.
 //
 // Once a second it counts what is left of its walkers and spawns up to
-// `per_evaluation` more, each on standing ground at a random place in the ring and
-// at least `inner` from every player. A walker that dies tells its ring
+// `per_evaluation` more, each on standing ground at a random place in the ring, at
+// least `inner` from every player and out of every player's view, facing the ring's
+// player. A walker that dies tells its ring
 // (horde_walker.pta), and the next evaluation fills its place: a ring's spawns wait
 // for no respawn delay, as the engine's player rings don't.
 //
@@ -20,6 +21,8 @@ component HordeRing {
     let inner = 10m                   // the rule's distance
     let outer = 28m
     let climb = 4                     // how far up or down a spot looks for ground
+    let view = 110deg                 // the crew's view cone (crew.update.ron)
+    let eye = 1.6m                    // the crew's eye over its feet
 
     // The ring's own walkers. Each is in one ring: the one that spawned it.
     var walkers: [Entity] = []
@@ -36,7 +39,12 @@ component HordeRing {
                 break
             }
             if let spot = ring_spot() {
-                let w = world.spawn(walker, at: spot, with: HordeWalker(ring: entity))
+                let w = world.spawn(
+                    walker,
+                    at: spot,
+                    facing: toward(entity.position, from: spot),
+                    with: HordeWalker(ring: entity),
+                )
                 walkers.add(w)
                 started += 1
             }
@@ -52,7 +60,7 @@ component HordeRing {
     }
 
     // A random place in the ring with ground to stand on, far enough from every
-    // player; none when the draw found none.
+    // player and seen by none; none when the draw found none.
     fn ring_spot() -> Vec3? {
         let feet = entity.position
         let turn = random(in: 0deg..360deg)
@@ -61,7 +69,7 @@ component HordeRing {
         let ground = ground_near(drawn.block) ?? return none
         let spot = ground.centre
         for p in world.players {
-            if flat(p.position, to: spot) < inner {
+            if flat(p.position, to: spot) < inner || sees(p, at: spot) {
                 return none
             }
         }
@@ -82,6 +90,19 @@ component HordeRing {
             cell = cell.below
         }
         return none
+    }
+
+    // Whether `p` sees `at`: inside its view cone, from its eye the way it looks.
+    fn sees(p: Player, at: Vec3) -> bool {
+        let d = at - (p.position + eye * .up)
+        return d.normal.dot(p.look) >= cos(view / 2)
+    }
+
+    // The facing that looks from `from` to `to` across the ground: the engine's yaw,
+    // 0deg along -z and turning left as it grows.
+    fn toward(to: Vec3, from: Vec3) -> angle {
+        let d = to - from
+        return atan2(-d.x, -d.z)
     }
 
     // How far apart two places are across the ground, heights left out.

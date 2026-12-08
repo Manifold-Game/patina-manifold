@@ -223,6 +223,9 @@ Limits are for each mod, each tick:
   The engine takes at most 64 parts a spawn, one or more a component: a list past that
   fails the build. The thing still exists from the next tick, as above. An engine
   without `EntityOp::SpawnWith` builds no `with:`, and says so.
+- `world.spawn(kind, at: place, facing: 90deg, variant: "big")` turns the new thing and
+  picks its archetype's variant (mod reach; see "Looks, kinds, stats and the world's
+  clock").
 - `world.spawn(kind, at: place, owner: player)` makes the new entity that player's
   own; without `owner:` it is the mod's. Spawning for a player needs `entity.others`
   under `[permissions] uses` in the mod's `mod.toml`; without it the run fails at the
@@ -1520,9 +1523,9 @@ A `string` is for keys and ids; `text` is for players, and has none of these.
   world is always open.
 - **Events**: `on opened` and `on closing` are heard by a world's own components, on its
   carrier; `on world_closed(world:)` and `on player_changed_world(player:, from:, to:)` by
-  the experience's components, on its carrier. Not built: sending an entity that isn't a
-  player, a closing grace of the code's own, a world's kind or player count, and
-  `send_to(at:)`.
+  the experience's components, on its carrier. Not built: a closing grace of the code's
+  own, a world's kind or player count, and `player.send_to(at:)` (a thing that isn't a
+  player goes with `entity.send_to(world, at:)`, mod reach).
 
 ## Time of day
 
@@ -1606,6 +1609,56 @@ A `string` is for keys and ids; `text` is for players, and has none of these.
   read them).
 - A server `on release(@a, held: time)` is given how long the key was held, as a
   predicted one is (its relay raises it). A press is given nothing (P0502).
+
+## Looks, kinds, stats and the world's clock (mod reach, stage 26)
+
+What the engine's contract offered and the prelude didn't, bound on 2026-12-08
+(`docs/proposals/2026-12-08-mod-reach.md` lists every gap and what became of it).
+
+- **`entity.yaw`, `pitch` and `look`** read the entity's row (`read-entities`), as
+  `position` does, and fail the run on a gone entity. Yaw 0deg looks north (-z) and a
+  positive yaw turns left, as `player.teleport` takes it; a player's body faces where its
+  player looks, its pitch the view pitch the server played this tick; a creature's pitch
+  is 0deg. `look` is one long, from the two. Server code only. What a player's eye sees
+  (its cone, what stands between) is not read: a script measures from the body's feet and
+  an eye height of its own.
+- **`entity.alive`** is false from the moment the entity dies and for one that is gone
+  (it doesn't fail); **`entity.kind`** is the archetype it was made from, `none` for an
+  entity of none or one that is gone. Each read is one of the tick's 16,384.
+- **`world.spawn(kind, at:, facing:, variant:)`**: the new thing faces `facing` (the
+  engine's yaw, as above) and is made as its archetype's `variant` (by the name the
+  archetype's data gives it, passed to the engine as written). A spawn that gives
+  neither compiles to the spawn it always was.
+- **`world.tick`, `tick_rate`, `seed` and `downtime`** are the world's clock: play ticks
+  (stopped while the server is off or paused), ticks a second, the seed, and how long the
+  server was off before this session (whole milliseconds). `world.clock.daylight` is the
+  sky's light where the code runs, 0 to 1, and 1 in a world with no day. Server code only.
+- **`player.allied(with:)`** asks the team kinds' data; **`entity.send_to(world, at:)`**
+  sends a thing that isn't a player (a player goes with `player.send_to`), needs
+  `world.manage`, and a refusal at the call fails the run; **`brain.hold_look(at:)`** holds
+  a creature's look past its tasks until `none` lets it go.
+- **`inventory.slots`** is how many slots `take(slot)` numbers, every section counted
+  (a balance section has none). A block's container fails the run: the engine gives no
+  block's layout to read.
+- **`world.play_particles(@fx, at:, scale:, follow:)`** plays a particle effect on every
+  machine near it, when the run succeeds; **`world.start_particles`** starts a looping one
+  and gives an `EffectLoop`, which `stop()` ends and a var keeps across a save. A loop's
+  handle is the mod's own: its namespace's hash, the tick and a count of the loops started
+  that tick, so a mod that starts more than 4,096 in one tick reuses one.
+- **`entity.set_stat_base`, `add_stat_modifier` and `remove_stat_modifiers`** (needs
+  `gameplay.stat.set`), **`entity.revive`** (`gameplay.revive`) and
+  **`entity.set_presentation`** and **`bump_presentation`** (`gameplay.presentation`) are
+  entity ops, made when the run succeeds; without the permission under `[permissions]
+  uses` the build says so (P0445). A stat the game has no stat of fails the run. A
+  modifier's `key` is its string's 32-bit hash, so two keys of one mod that hash alike are
+  one key; modifiers aren't saved. `revive`'s `facing` is used only with `at:`: one revived
+  where it lies keeps its facing. Nothing reads a stat's base or its modifiers back
+  (`entity.stat` is the final value).
+- **Not bound yet** (each has its reason in the proposal and in the engine's
+  `ATTRIBUTES.toml`): game rules, a player's name, mode and flight grants, making a thing
+  usable or touchable from code, one slot read without taking it, items' components and
+  patches, picking up a drop, commands, chunk residency and holding chunks, block tables,
+  fluids, and physics.
 
 ## What a player may do (`player.may`, `is_admin`, `limit`, TIER-2 A2)
 

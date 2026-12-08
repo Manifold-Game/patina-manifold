@@ -2020,9 +2020,10 @@ How creatures-1 built these [built 2026-11-20; each call below decided by the ow
   `emit` of it raises the brain's signal on the emitting entity. The event's values don't
   reach the brain. A brain hears its own mod's events only: another mod's or a world
   component's is P0484. <!-- proof: test crates/db-tests/tests/creatures_check.rs::an_event_is_heard; test crates/db-tests/tests/creatures_check.rs::a_world_task_and_a_world_setting_are_not_built; test e2e/manifold/tests/magpie.rs::a_gift_is_remembered_as_its_kinds_say; error P0484; test crates/db-tests/tests/proofs_c_creatures.rs::another_mods_event_is_refused_with_p0484; test crates/db-tests/tests/proofs_c_creatures.rs::an_events_values_dont_reach_the_brain -->
-- **`Brain.hold_look` is left out** ([host-api.md](host-api.md)): a script's look is
-  `entity.look_at`. `Brain.pause_path`, first left out too, is reached since: a follower's
-  `pause()` (reach). <!-- proof: test crates/db-tests/tests/reach_path.rs::a_follower_is_given_a_speed_and_paused_and_goes_on; test crates/db-tests/tests/proofs_c_creatures.rs::brain_hold_look_is_left_out; error P0206 -->
+- **`brain.hold_look(at:)` holds a creature's look past its tasks** (`none` lets it go),
+  and a task's look is `entity.look_at`; first left out, it is bound since mod reach
+  (stage 26). `Brain.pause_path`, first left out too, is reached since: a follower's
+  `pause()` (reach). <!-- proof: test crates/db-tests/tests/reach_path.rs::a_follower_is_given_a_speed_and_paused_and_goes_on; test crates/db-tests/tests/proofs_c_creatures.rs::brain_hold_look_is_bound; test crates/db-tests/tests/reach_contract.rs::allied_send_and_hold_look_are_the_engines -->
 
 How creatures-1b built the rest [built 2026-11-20 on the engine's creatures-1 asks
 E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
@@ -3765,6 +3766,33 @@ except where marked]:
   start either (K3, E8) [ladder-on-base, built 2026-11-21, the orchestrator's call; before,
   `per: everyone` kept a map of times on the server and was started in `server { }`]. <!-- proof: test e2e/manifold/tests/base_logic.rs::a_game_uses_base_logics_hinge_button_and_cooldown; test e2e/manifold/tests/base_logic.rs::a_cooldown_per_everyone_is_one_time_for_all_its_users; test e2e/manifold/tests/base_cooldown_item.rs::a_cooldown_per_player_is_shared_by_a_players_items; test e2e/manifold/tests/base_cooldown_item.rs::a_cooldown_per_player_is_shared_by_a_players_items -->
 - Respawning belongs to spawners, not to the things they spawn [C10]. <!-- proof: no-code a design pattern for games: respawning is the spawner's job -->
+
+## Reaching the engine
+
+Mod reach, stage 26: what the engine's contract offered and the prelude didn't, bound
+[approved by the owner, 2026-12-08; every gap and call in
+`docs/proposals/2026-12-08-mod-reach.md`].
+
+- Server code reads an entity's look and life: `entity.yaw` and `entity.pitch` (the
+  engine's radians, yaw 0 along -z and turning left), `entity.look` (one long, from the
+  two), `entity.alive` (false once dead or gone) and `entity.kind` (its archetype, or
+  `none`), each from its `read-entities` row [mod reach, D1]. <!-- proof: test crates/db-tests/tests/reach_contract.rs::yaw_pitch_and_look_are_the_rows_pose; test crates/db-tests/tests/reach_contract.rs::alive_is_the_state_without_the_dead_flag; test crates/db-tests/tests/reach_contract.rs::kind_is_the_rows_archetype_key; test e2e/manifold/tests/horde_port.rs::port_hides_every_spawn -->
+- `world.spawn` takes a `facing` (an angle, the engine's yaw) and a `variant` (a
+  `string?`); a spawn that gives neither compiles as it did before [mod reach, D1]. <!-- proof: test crates/db-tests/tests/reach_contract.rs::a_spawn_names_its_facing_and_variant -->
+- The world's clock and seed are read as `world.tick`, `tick_rate`, `seed` and
+  `downtime`, and the sky's light as `world.clock.daylight` (1 with no day) [mod reach,
+  D1]. <!-- proof: test crates/db-tests/tests/reach_contract.rs::the_worlds_clock_is_world_times -->
+- `player.allied(with:)`, `entity.send_to(world, at:)` (needs `world.manage`) and
+  `brain.hold_look(at:)` are the engine's calls of those names, and `inventory.slots`
+  counts the layout's slots, failing on a block's container [mod reach, D1]. <!-- proof: test crates/db-tests/tests/reach_contract.rs::allied_send_and_hold_look_are_the_engines; test crates/db-tests/tests/reach_contract.rs::slots_add_up_the_layouts_sections -->
+- Server code plays particle effects with `world.play_particles` and starts a looping one
+  with `world.start_particles`, an `EffectLoop` a var keeps and `stop()` ends; a loop's
+  handle is the mod's namespace's hash, the tick and a count [mod reach, D1]. <!-- proof: test crates/db-tests/tests/reach_contract.rs::server_particles_are_effect_cues -->
+- Stats are written with `entity.set_stat_base`, `add_stat_modifier` (a `StatChange`, an
+  amount and a string key, hashed) and `remove_stat_modifiers`, needing
+  `gameplay.stat.set`; `entity.revive(health, at:, facing:)` needs `gameplay.revive`, and
+  `set_presentation` and `bump_presentation` need `gameplay.presentation` [mod reach, D2;
+  the engine's new members]. <!-- proof: test crates/db-tests/tests/reach_contract.rs::stat_revive_and_presentation_ops_reach_the_engine -->
 
 ## Debugging
 

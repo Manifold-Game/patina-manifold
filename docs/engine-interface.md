@@ -48,7 +48,7 @@ as left out on purpose.
 | `manifold:ecs/plugin-item-calls` | `call-on-item` | A trait an item offers. |
 | `manifold:interop/calls` | `call`, `offers`, `call-waiting`, `wait-in`, `finish-waiting`, `call-struct`, `call-script`, `carry-player`, `run-player` | Calls between mods, the ones that wait, a dependent's struct, and a `Script` a dependent's data names; the player whose run a call is part of, carried to the callee and taken there (B6, Q34). |
 | `manifold:interop/plugin-extensions` | `describe`, `invoke` | A `brush`, compiled as an extender of the editor's point. |
-| `manifold:entity/entity` | `archetype-id`, `players`, `submit`, `take-results`, `take-events` | Entity ops as a run's batch, their results, and the engine's events. |
+| `manifold:entity/entity` | `archetype-id`, `archetype-key`, `players`, `submit`, `take-results`, `take-events` | Entity ops as a run's batch, their results, and the engine's events; `entity.kind`, an archetype's key from its id (mod-reach). |
 | `manifold:entity/teams` | `create` | `world.create_team`. |
 | `manifold:entity/brain` | `has-brain` | `Entity with Brain`: whether an entity has a brain (F12, F13). |
 | `manifold:item/containers` | `submit`, `take-results` | Item ops as a run's batch. |
@@ -108,7 +108,7 @@ as left out on purpose.
 |---|---|---|
 | `manifold:core/tasks` | `declare`, `signal`, `take-lost-on-blocks`, `take-dropped`, `take-dropped-on-blocks` | Declaring wait sites by call; waking every task waiting on a key; the block tasks lost to a code change; the tasks dropped after a failed clean-up. |
 | `manifold:ecs/resource-bundle` | `write-resource`, `remove-entity-component`, `write-entity-components` | Writing a resource; taking a component off an entity; writing several at once. |
-| `manifold:entity/entity` | `archetype-key`, `supports-op`, `subscribe`, `subscribe-ext`, `subscribe-mask`, `unsubscribe` | An archetype's key from its id; whether the host applies an op; subscribing to entity events by call. |
+| `manifold:entity/entity` | `supports-op`, `subscribe`, `subscribe-ext`, `subscribe-mask`, `unsubscribe` | Whether the host applies an op; subscribing to entity events by call. |
 | `manifold:core/diagnostics` | `log-target` | A log line with its target. |
 | `manifold:interop/calls` | `declare`, `call-on-waiting` | Declaring offered functions by call; a call on an entity's trait that may wait. |
 | `manifold:item/containers` | `list-containers`, `read-slot`, `supports-op` | An entity's containers, with why when they can't be read; what one slot holds; whether the host applies an op. |

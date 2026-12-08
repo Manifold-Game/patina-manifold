@@ -15,7 +15,8 @@
 //!   and stays there; every walker appeared between 10 and 28 blocks from the player
 //!   and is the player's.
 //! - `*_hides_every_spawn`: no walker appears inside the player's 110-degree view.
-//!   The port can't hold it: a script can't read where a player looks (finding F1).
+//!   The port holds it since mod reach (stage 26) gave a script `entity.look`: its
+//!   ring draws again where a player sees (finding F1, closed).
 //! - `*_refills_a_death_and_stops_when_its_player_leaves`: a walker killed by the
 //!   player frees its place, which the next evaluations fill (31 spawned, 30 alive);
 //!   once the player leaves, nothing more spawns and the walkers, watched by nobody,
@@ -587,7 +588,6 @@ fn original_hides_every_spawn() {
 }
 
 #[test]
-#[ignore = "finding F1: a script can't read where a player looks, so the port places in view"]
 fn port_hides_every_spawn() {
     hides_every_spawn(Horde::Port);
 }

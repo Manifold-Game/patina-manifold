@@ -431,7 +431,11 @@ host let Marker.position: Vec3 = "guest:placed.position"
 // each var named as given, the others as `Bug` declares them (the prefab's own `Bug`
 // values too), its settings the prefab's data. The thing still can't be asked
 // anything until the next tick [TIER-2 D6; reach].
-host fn World.spawn(prefab: Prefab, at: Vec3, owner: Player? = none) -> Entity needs "entity.spawn" needs "entity.others" when owner = "guest:spawn"
+//
+// `facing:` turns it about the up axis as it appears (as `entity.yaw` reads it: 0deg
+// looks north, a positive yaw turns left), and `variant:` picks one of its prefab's
+// named variants (none: the prefab's own rule picks) [stage 26: mod reach, D1].
+host fn World.spawn(prefab: Prefab, at: Vec3, owner: Player? = none, facing: angle = 0deg, variant: string? = none) -> Entity needs "entity.spawn" needs "entity.others" when owner = "guest:spawn"
 
 // Whether the entity was spawned in this run and is not in the world yet. A call
 // that gives nothing, made on it from a local or a var, is made when it exists;
@@ -1688,3 +1692,98 @@ host set Movement.gravity: float needs "entity.movement" = "Entity.set_movement_
 // by the way the entity faces, and moved to its feet. `entity.world_place(of:
 // spawn_at)` is where the `spawn_at` setting points. Server code's.
 host fn Entity.world_place(of: Vec3) -> Vec3 = "guest:entity.world_place"
+
+// ---- An entity's look, life and kind [stage 26: mod reach, D1] ----
+// (Last, so every binding above keeps its place.)
+// Which way the entity faces about the up axis, as the engine keeps it: 0deg looks
+// north (along -z) and a positive yaw turns left, so 90deg looks west, -90deg east
+// and 180deg south (as `player.teleport` takes it). A player's body faces where its
+// player looks. Server code's. A gone entity fails the run, as `position` does.
+host let Entity.yaw: angle = "guest:entity.yaw"
+// How far the entity looks up (positive) or down: a player's view pitch, as the
+// server played it this tick; 0deg for a body with none (a creature looks level).
+host let Entity.pitch: angle = "guest:entity.pitch"
+// The way the entity looks, one long, from its yaw and pitch: `entity.position +
+// 2m * entity.look` is two metres ahead of its feet the way it looks.
+host let Entity.look: Vec3 = "guest:entity.look"
+// Whether the entity is alive: false from the moment it dies (while its body lies
+// there) and for an entity that is gone; true for one that can't die. Server code's.
+host let Entity.alive: bool = "guest:entity.alive"
+// The entity's kind: the archetype it was made from (what `world.spawn` took, what a
+// `killed` names), none for an entity of none or one that is gone. Server code's.
+host let Entity.kind: Archetype? = "guest:entity.kind"
+
+// ---- The world's clock, its seed, and the sun [stage 26: mod reach, D1] ----
+// (Last, so every binding above keeps its place.)
+// The world's play time, in ticks: it counts while the server runs and stops while
+// it is off or paused, the same on every replay. Server code's.
+host let World.tick: int = "World.tick"
+// How many ticks the world runs a second.
+host let World.tick_rate: int = "World.tick_rate"
+// The world's seed: the number its terrain and every seeded draw grow from. Server
+// code's; code that needs a draw uses `random`.
+host let World.seed: int = "World.seed"
+// How long the server was off before this session started.
+host let World.downtime: time = "World.downtime"
+// How bright the sky's light is where the code runs, from 0 (night) to 1 (noon); 1 in
+// a world with no day.
+host let Clock.daylight: float = "guest:clock.daylight"
+
+// ---- Players, worlds, creatures and bags [stage 26: mod reach, D1] ----
+// (Last, so every binding above keeps its place.)
+// Whether the two players share an allied team (a team kind's data says which are).
+host fn Player.allied(with: Player) -> bool = "Player.allied"
+// Send the entity to an open world: at `at`, or where its kind says things arrive.
+// It moves when the run succeeds. A player's body goes with its player
+// (`player.send_to`). Needs `world.manage`, as sending a player does.
+host fn Entity.send_to(world: WorldSpace, at: Vec3? = none) needs "world.manage" = "World.send_entity"
+// Hold the creature's look on a place, past its tasks: its brain doesn't turn its
+// head away until it is let go with `none`. Server code's.
+host fn Brain.hold_look(at: Vec3?) = "Brain.hold_look"
+// How many slots the inventory numbers for `take(slot)`, every section counted in
+// order (a balance section, which holds amounts by kind, has none).
+host let Inventory.slots: int = "Inventory.layout"
+
+// ---- Particles from server code [stage 26: mod reach, D1] ----
+// (Last, so every binding above keeps its place.)
+// Play a particle effect at a place, on every machine near it: `@game:sparks`, at
+// `scale` times its size. With `follow:` it rides on that entity, `at` then being
+// where from its feet. Sent when the run succeeds; a failed run plays nothing.
+host fn World.play_particles(effect: Particles, at: Vec3, scale: float = 1.0, follow: Entity? = none) = "Entity.play_effect"
+// A looping effect this code started, which `stop` ends: kept in a var, it is the
+// same effect after a save.
+host type EffectLoop: handle
+// Start a looping particle effect, as `play_particles` plays one: it runs until it is
+// stopped.
+host fn World.start_particles(effect: Particles, at: Vec3, scale: float = 1.0, follow: Entity? = none) -> EffectLoop = "guest:world.start_particles"
+// End it, when the run succeeds. One already stopped stops nothing.
+host fn EffectLoop.stop() = "Entity.stop_effect"
+
+// ---- Stats, revival and presentation fields [stage 26: mod reach, D2] ----
+// (Last, so every binding above keeps its place.)
+// How a stat modifier combines, in the order the engine applies them: `flat` adds to
+// the base; the `increased` ones add up and multiply once (`x (1 + sum)`); each `more`
+// multiplies (`x (1 + v)`); `final` adds after the multipliers; and `override`
+// replaces the value, the last applied winning.
+enum StatChange { flat, increased, more, final, override }
+// Set the entity's own value of a stat, before its modifiers and effects:
+// `golem.set_stat_base(@base:stat/max_health, to: 80.0)`. Made when the run
+// succeeds; a key the game has no stat of fails the run. Server code's.
+host fn Entity.set_stat_base(stat: Stat, to: float) needs "gameplay.stat.set" = "Entity.set_stat_base"
+// Add a modifier to one of the entity's stats under this mod's `key` (one buff's, one
+// item's): `foe.add_stat_modifier(@base:stat/speed, change: .more, by: -0.5,
+// key: "frost")`. One added again with the same key, stat and change replaces it.
+// Modifiers aren't saved: a mod adds its own again after a restart. Server code's.
+host fn Entity.add_stat_modifier(stat: Stat, change: StatChange, by: float, key: string) needs "gameplay.stat.set" = "Entity.add_stat_modifier"
+// Remove every modifier this mod added to the entity under `key`.
+host fn Entity.remove_stat_modifiers(key: string) needs "gameplay.stat.set" = "Entity.remove_stat_modifiers"
+// Bring a dead entity back with `health` (more than 0) of its health: where it lies, or
+// at `at`, facing `facing` (as `entity.yaw` reads it). Made when the run succeeds.
+// Server code's.
+host fn Entity.revive(health: float, at: Vec3? = none, facing: angle = 0deg) needs "gameplay.revive" = "Entity.revive"
+// Set one of the entity's presentation fields (the key its model's bindings name,
+// `@game:door_open`'s `game:door_open`): a flag is on for any value but 0.
+host fn Entity.set_presentation(field: string, to: float) needs "gameplay.presentation" = "Entity.set_presentation"
+// Advance a counter presentation field by one, so what its binding plays plays once, on
+// the server and on every player's machine.
+host fn Entity.bump_presentation(field: string) needs "gameplay.presentation" = "Entity.bump_presentation"

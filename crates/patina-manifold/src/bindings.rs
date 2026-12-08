@@ -447,6 +447,13 @@ pub enum Lowering {
     TeamCreate,
     /// Worlds, realms and the experience: `world-spaces` [O8; experience-worlds].
     Worlds(crate::worlds::WorldsCall),
+    /// What the contract offered that scripts could not reach: an entity's look,
+    /// life and kind, the world's clock, alliances, particles from server code
+    /// [stage 26: mod reach, D1].
+    Reach(crate::reach::ReachCall),
+    /// The entity ops the contract offered that scripts could not reach: a stat's
+    /// base and modifiers, a revival, presentation fields [stage 26: mod reach, D2].
+    ReachOp(crate::reach_ops::ReachOp),
     /// `input.held(@a)` (`value` false) and `input.value(@a)`: in server and
     /// predicted code the body's played input, `entity.input-held`/`input-value`
     /// (`func`); in client code this machine's action states
@@ -939,6 +946,11 @@ fn guest_reads(target: &str, read_mode: &dyn Fn(&str) -> bool) -> bool {
                 .expect("one of the worlds' calls")
                 .reads(read_mode)
         }
+        t if crate::reach::ReachCall::of_target(t).is_some() => {
+            crate::reach::ReachCall::of_target(t)
+                .expect("one of the reach's calls")
+                .reads(read_mode)
+        }
         "guest:player.realm" => {
             read_mode("manifold:world/world-spaces#realm-of-player")
                 && read_mode("manifold:world/world-spaces#scope-carrier")
@@ -1226,7 +1238,7 @@ fn split_function(function: &str, version: &str) -> Result<(String, String), Str
 }
 
 /// `in_out` to `InOut`.
-fn camel(case: &str) -> String {
+pub(crate) fn camel(case: &str) -> String {
     case.split('_')
         .map(|w| {
             let mut c = w.chars();
@@ -1471,6 +1483,13 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
             Some(t) if crate::worlds::WorldsCall::of_target(t).is_some() => Lowering::Worlds(
                 crate::worlds::WorldsCall::of_target(t).expect("one of the worlds' calls"),
             ),
+            Some(t) if crate::reach::ReachCall::of_target(t).is_some() => Lowering::Reach(
+                crate::reach::ReachCall::of_target(t).expect("one of the reach's calls"),
+            ),
+            Some(t) if crate::reach_ops::OpCall::of_target(t).is_some() => {
+                let call = crate::reach_ops::OpCall::of_target(t).expect("one of the reach's ops");
+                Lowering::ReachOp(crate::reach_ops::ReachOp::resolve(bundle, prelude, call)?)
+            }
             Some("guest:world.players") => Lowering::WorldPlayers,
             Some(t @ ("guest:world.tell" | "guest:team.tell" | "Player.tell")) => {
                 let (iface, func) = member_fn("Player", "tell")?;

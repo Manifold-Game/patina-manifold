@@ -49,6 +49,8 @@ pub mod package;
 pub mod perms;
 pub mod predicted;
 pub mod protect;
+pub mod reach;
+pub mod reach_ops;
 pub mod requests;
 pub mod ron;
 pub mod screens;
@@ -1656,7 +1658,7 @@ impl Backend {
             });
         }
         for n in &spawns_with {
-            let Some(groups) = world::spawn_with_of(n) else {
+            let Some((posed, groups)) = world::spawn_with_of(n) else {
                 continue;
             };
             let mut with = Vec::with_capacity(groups.len());
@@ -1666,7 +1668,7 @@ impl Backend {
                     .ok_or("`with:` names a component with no frame (a compiler bug)")?;
                 with.push((fr, ci, mask));
             }
-            let f = glue.spawn_with_fn(&mut m, &with)?;
+            let f = glue.spawn_with_fn(&mut m, posed, &with)?;
             m.functions.push(f);
         }
         // The screen calls the mod makes [C5, P6; items-screens-1].

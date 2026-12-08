@@ -48,7 +48,12 @@ impl Glue<'_> {
 
     /// The core values of the root container of the entity `(handle, id)`:
     /// `container-ref { host: entity, bag: none, partition: none }`.
-    fn root_container(&self, func: &str, handle: Local, id: Local) -> Result<Vec<Operand>, String> {
+    pub(crate) fn root_container(
+        &self,
+        func: &str,
+        handle: Local,
+        id: Local,
+    ) -> Result<Vec<Operand>, String> {
         let iface = self.containers_if();
         let cref = self.types.param_of(&iface, func, "container")?;
         let (_, host) = self.types.field(&cref, "host")?;

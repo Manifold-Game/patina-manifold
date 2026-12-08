@@ -106,6 +106,11 @@ a modder meets.
 | F8 | `attempts_per_eval: 8`: a bounded retry loop | `while started < room && tries < 8` warns that the loop never waits; rewritten as `for _ in 1..8 { if started == room { break } … }` | `P0890` (warning) |
 | F9 | the spawn category's despawn bands (`manifold-ai` `coord/spawn/despawn.rs`): an ambient creature no client subscribes to is despawned at once | A script can't ask whether any client draws a place. The port's walker despawns when no player is within 96 blocks, a stand-in for the engine's interest regions | none |
 
+Mod reach (stage 26, `2026-12-08-mod-reach.md`) closed F1 and F7: the ring now skips a
+place any player's look takes in (`p.look`, the crew's 110 degrees from an eye 1.6 m up)
+and spawns each walker facing its player (`world.spawn(…, facing:)`). F3 is the first of
+that stage's planned bindings; F5, F6 and F9 are class A, new engine reach.
+
 F9 was found by the tests, not by reading: the first run of the leave scenario had the
 original's walkers gone and the port's still standing. The port then learned the rule.
 
@@ -151,13 +156,14 @@ corpse.
 | Scenario | Original | Port |
 |---|---|---|
 | Nothing spawns before a player; one player's ring grows by at most 8 an evaluation to exactly 30 and stays; every walker appeared 10 to 28 blocks out and is that player's | passes: 8, 16, 24, 30, 30… | passes: 8, 16, 24, 30, 30… |
-| No walker appears in the player's view | passes: 0 of 30 in view | ignored (finding F1); run, it fails: 7 to 12 of 30 in view |
+| No walker appears in the player's view | passes: 0 of 30 in view | passes since mod reach (`p.look`, stage 26); before, ignored (finding F1), failing with 7 to 12 of 30 in view |
 | A walker the player kills frees its place, filled at the next evaluations (31 spawned, 30 alive); once the player leaves, nothing more spawns and the walkers, unwatched, go | passes | passes (after F9) |
 | Two players 160 blocks apart get 30 each, and every walker is exactly one ring's, the one it appeared beside | passes | passes |
 | After a save and a restart the walkers (a session's) are gone and the returning player's ring fills to 30 again, not more; the port's ring kept its count of spawns with the player | passes | passes |
 
 Run: `cargo test --profile test-fast --test horde_port` in `e2e/manifold` (README):
-9 passed, 1 ignored, in about 10 s of tests once built. No game window opens.
+9 passed, 1 ignored, in about 10 s of tests once built; since mod reach (stage 26) the
+port's view scenario runs too. No game window opens.
 
 ## Calls made overnight
 

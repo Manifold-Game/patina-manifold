@@ -1030,6 +1030,16 @@ impl<'a> Glue<'a> {
                     used.fail = true;
                     self.worlds_fn(m, *call)?
                 }
+                // What the contract offered that scripts could not reach [stage 26].
+                Lowering::Reach(call) => {
+                    used.fail = true;
+                    self.reach_fn(m, *call)?
+                }
+                Lowering::ReachOp(op) => {
+                    used.fail = true;
+                    used.submit = true;
+                    self.reach_op_fn(m, op)?
+                }
                 // One for a spawn that names its owner, one for a spawn that
                 // names none: a mod has the ones it calls.
                 Lowering::Spawn => {
@@ -1040,11 +1050,23 @@ impl<'a> Glue<'a> {
                             .any(|f| patina_link::scan::calls(&f.body, name))
                     };
                     let owned = called(m, crate::world::SPAWN_OWNED);
-                    if owned && called(m, crate::world::SPAWN) {
-                        let plain = self.spawn_fn(m, false)?;
-                        add(m, plain);
+                    let plain = called(m, crate::world::SPAWN);
+                    // And one for a spawn that names a facing or a variant [stage 26:
+                    // mod reach].
+                    let posed = called(m, crate::world::SPAWN_POSED);
+                    if posed && !owned && !plain {
+                        self.spawn_posed_fn(m)?
+                    } else {
+                        if posed {
+                            let posed = self.spawn_posed_fn(m)?;
+                            add(m, posed);
+                        }
+                        if owned && plain {
+                            let plain = self.spawn_fn(m, false)?;
+                            add(m, plain);
+                        }
+                        self.spawn_fn(m, owned)?
                     }
-                    self.spawn_fn(m, owned)?
                 }
                 Lowering::Owner => {
                     used.fail = true;
@@ -1646,15 +1668,20 @@ impl<'a> Glue<'a> {
                         // With `with:`, after the owner: how many components, each
                         // one's index and the mask of its vars given, then their
                         // values [TIER-2 D6; reach; the owner's decision 7].
-                        Lowering::Spawn if matches!(args.get(11), Some(Operand::I64(_))) => {
+                        // A spawn's values: the prefab, the place, the owner, the
+                        // facing and the variant [stage 26: mod reach], then any
+                        // `with:`. One whose facing is a written 0deg and whose
+                        // variant a written `none` is not posed: it has the code it
+                        // had before a spawn could name either.
+                        Lowering::Spawn if matches!(args.get(15), Some(Operand::I64(_))) => {
                             needed.insert(binding);
-                            let Some(Operand::I64(n)) = args.get(11) else {
+                            let Some(Operand::I64(n)) = args.get(15) else {
                                 unreachable!("matched above")
                             };
                             let n = usize::try_from(*n).unwrap_or(0);
                             let groups: Vec<(i64, i64)> = (0..n)
                                 .filter_map(|k| {
-                                    match (args.get(12 + 2 * k), args.get(13 + 2 * k)) {
+                                    match (args.get(16 + 2 * k), args.get(17 + 2 * k)) {
                                         (Some(Operand::I64(ci)), Some(Operand::I64(mask))) => {
                                             Some((*ci, *mask))
                                         }
@@ -1662,15 +1689,25 @@ impl<'a> Glue<'a> {
                                     }
                                 })
                                 .collect();
-                            let name = crate::world::spawn_with_name(&groups);
-                            let mut with = args[..11].to_vec();
-                            with.extend_from_slice(&args[(12 + 2 * n).min(args.len())..]);
+                            let posed = spawn_posed(&args);
+                            let name = crate::world::spawn_with_name(&groups, posed);
+                            let mut with = args[..if posed { 15 } else { 11 }].to_vec();
+                            with.extend_from_slice(&args[(16 + 2 * n).min(args.len())..]);
                             out.push(call(&name, with, results));
+                        }
+                        Lowering::Spawn if spawn_posed(&args) => {
+                            needed.insert(binding);
+                            out.push(call(
+                                crate::world::SPAWN_POSED,
+                                args[..15.min(args.len())].to_vec(),
+                                results,
+                            ));
                         }
                         Lowering::Spawn => {
                             needed.insert(binding);
                             let owner =
                                 matches!(args.get(5), Some(flag) if *flag != Operand::I32(0));
+                            let args = args[..11.min(args.len())].to_vec();
                             out.push(if owner {
                                 call(crate::world::SPAWN_OWNED, args, results)
                             } else {
@@ -1718,6 +1755,17 @@ impl<'a> Glue<'a> {
                         Lowering::Worlds(c) => {
                             needed.insert(binding);
                             out.push(call(c.glue(), args, results));
+                        }
+                        Lowering::Reach(c) => {
+                            needed.insert(binding);
+                            out.push(call(c.glue(), c.args(args), results));
+                        }
+                        // The entity's handle, then the call's values.
+                        Lowering::ReachOp(op) => {
+                            needed.insert(binding);
+                            let mut a = vec![args[0].clone()];
+                            a.extend(args.iter().skip(2).cloned());
+                            out.push(call(op.call.glue(), a, results));
                         }
                         // A player is their peer, id and body: the id's halves.
                         Lowering::PlayerId => {
@@ -5493,4 +5541,13 @@ impl Glue<'_> {
     pub(crate) fn text_form(&self) -> Option<patina_ir::text::TextForm> {
         crate::text_form_of(self.bundle, &self.resolved.plain_key, self.mod_id, None)
     }
+}
+
+/// Whether a `world.spawn` call's values name a facing or a variant: its facing
+/// (value 11) is not a written 0deg, or its variant's flag (value 12) not a written
+/// `none` [stage 26: mod reach].
+fn spawn_posed(args: &[Operand]) -> bool {
+    let facing_zero = matches!(args.get(11), None | Some(Operand::F64(0)));
+    let no_variant = matches!(args.get(12), None | Some(Operand::I32(0)));
+    !(facing_zero && no_variant)
 }

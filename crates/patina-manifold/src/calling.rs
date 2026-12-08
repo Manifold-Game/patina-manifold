@@ -91,7 +91,7 @@ impl Glue<'_> {
         }
     }
 
-    fn entity_if(&self) -> String {
+    pub(crate) fn entity_if(&self) -> String {
         format!("manifold:entity/entity@{}", self.resolved.version)
     }
 
@@ -101,7 +101,7 @@ impl Glue<'_> {
 
     /// Where the rows start in the engine's packed rows at `rows`, and how many
     /// there are: a count, a count of spaces and the spaces come first.
-    fn rows_of(b: &mut FnBuilder, rows: Local) -> (Local, Local) {
+    pub(crate) fn rows_of(b: &mut FnBuilder, rows: Local) -> (Local, Local) {
         let count = b.load(MemTy::I32, l(rows), 0);
         let spaces = b.load(MemTy::I32, l(rows), 4);
         let table = b.bin32(BinOp::Mul, l(spaces), i32c(16));
@@ -163,7 +163,7 @@ impl Glue<'_> {
 
     /// The first parameter's entity's row, read for its pose: where the row is. A
     /// gone entity fails the run.
-    fn pose_row(&self, b: &mut FnBuilder, m: &mut Module) -> Result<Local, String> {
+    pub(crate) fn pose_row(&self, b: &mut FnBuilder, m: &mut Module) -> Result<Local, String> {
         let iface = self.entity_if();
         let (read, sig) = self.import(m, &iface, "read-entities")?;
         let ret = self.types.result_of(&iface, "read-entities")?;

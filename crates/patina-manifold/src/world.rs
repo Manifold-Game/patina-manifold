@@ -79,28 +79,42 @@ pub const SPAWN_OWNED: &str = "patina.host.spawn.owned";
 /// a further `.<component>.<mask>` for each further component [TIER-2 D6; reach;
 /// the owner's decision 7, 2026-12-04].
 pub const SPAWN_WITH: &str = "patina.host.spawn_with.";
+/// [`SPAWN_OWNED`] that also names the way the entity faces and its prefab's variant:
+/// `(key, len, x, y, z, owner: Player?, facing, variant: string?) -> (handle, lasting
+/// id)`. A spawn that names neither has the code it always had [stage 26: mod reach].
+pub const SPAWN_POSED: &str = "patina.host.spawn.posed";
+/// [`SPAWN_WITH`] with a facing and a variant, after the owner, as [`SPAWN_POSED`]
+/// takes them.
+pub const SPAWN_POSED_WITH: &str = "patina.host.spawn_posed_with.";
 
 /// The spawn-with function for components `groups`, each its index and the mask
-/// of its vars given, in the list's order.
-pub fn spawn_with_name(groups: &[(i64, i64)]) -> String {
+/// of its vars given, in the list's order; `posed`, one that also takes a facing and
+/// a variant ([`SPAWN_POSED_WITH`]).
+pub fn spawn_with_name(groups: &[(i64, i64)], posed: bool) -> String {
     let parts: Vec<String> = groups
         .iter()
         .map(|(ci, mask)| format!("{ci}.{mask}"))
         .collect();
-    format!("{SPAWN_WITH}{}", parts.join("."))
+    let prefix = if posed { SPAWN_POSED_WITH } else { SPAWN_WITH };
+    format!("{prefix}{}", parts.join("."))
 }
 
-/// The components and masks a spawn-with function's name says, in order.
-pub fn spawn_with_of(name: &str) -> Option<Vec<(usize, u64)>> {
-    let rest = name.strip_prefix(SPAWN_WITH)?;
+/// Whether a spawn-with function's name says it is posed, and the components and
+/// masks it says, in order.
+pub fn spawn_with_of(name: &str) -> Option<(bool, Vec<(usize, u64)>)> {
+    let (posed, rest) = match name.strip_prefix(SPAWN_POSED_WITH) {
+        Some(rest) => (true, rest),
+        None => (false, name.strip_prefix(SPAWN_WITH)?),
+    };
     let words: Vec<&str> = rest.split('.').collect();
     if words.is_empty() || !words.len().is_multiple_of(2) {
         return None;
     }
-    words
+    let groups = words
         .chunks(2)
         .map(|pair| Some((pair[0].parse().ok()?, pair[1].parse::<i64>().ok()? as u64)))
-        .collect()
+        .collect::<Option<Vec<_>>>()?;
+    Some((posed, groups))
 }
 
 /// What is said of anything asked of an entity that a run has just spawned, other
@@ -2162,7 +2176,14 @@ impl Glue<'_> {
     /// engine's own owner of an entity, set at its spawn). The plain one names no
     /// owner, and the engine makes the entity the mod's.
     pub(crate) fn spawn_fn(&self, m: &mut Module, owned: bool) -> Result<Function, String> {
-        self.spawn_body(m, owned, None)
+        self.spawn_body(m, owned, false, None)
+    }
+
+    /// [`SPAWN_POSED`]: [`SPAWN_OWNED`] that also turns the entity to `facing` (the
+    /// engine's yaw, as `entity.yaw` reads it) and picks its prefab's `variant`
+    /// [stage 26: mod reach, D1].
+    pub(crate) fn spawn_posed_fn(&self, m: &mut Module) -> Result<Function, String> {
+        self.spawn_body(m, true, true, None)
     }
 
     /// The spawn of `world.spawn(…, with: [C(…), …])` for `with`'s components, each
@@ -2172,15 +2193,54 @@ impl Glue<'_> {
     pub(crate) fn spawn_with_fn(
         &self,
         m: &mut Module,
+        posed: bool,
         with: &[(&crate::glue::Frame<'_>, usize, u64)],
     ) -> Result<Function, String> {
-        self.spawn_body(m, true, Some(with))
+        self.spawn_body(m, true, posed, Some(with))
     }
 
+    /// A spawn's variant and its owner's absence, at `p` (moved past them): a posed
+    /// spawn's variant when one is named (`Some`, then its key after its length,
+    /// parameters 12 to 14), else none; then no owner, which the caller writes over
+    /// when one is named. (The plain spawn's two absences are the code it had before
+    /// a spawn could name an owner.)
+    fn spawn_variant_and_no_owner(b: &mut FnBuilder, p: Local, posed: bool) {
+        if !posed {
+            b.store(MemTy::U8, l(p), 0, i32c(0));
+            b.store(MemTy::U8, l(p), 1, i32c(0));
+            b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(2)));
+            return;
+        }
+        let (named, key, len) = (b.param(12), b.param(13), b.param(14));
+        b.store(MemTy::U8, l(p), 0, l(named));
+        b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
+        b.if_(l(named), |b| {
+            let wide = b.un(UnOp::ExtendU, ValTy::I32, l(len));
+            let next = b.call_fn(
+                patina_link::codec::VARINT_WRITE,
+                vec![l(p), l(wide)],
+                &[ValTy::I32],
+            )[0];
+            b.assign(p, Expr::Op(l(next)));
+            b.emit(Inst::Copy {
+                dst: l(p),
+                src: l(key),
+                len: l(len),
+            });
+            b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), l(len)));
+        });
+        b.store(MemTy::U8, l(p), 0, i32c(0));
+        b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
+    }
+
+    /// A spawn's function: `owned` takes a `Player?` after the place, `posed` (only
+    /// with `owned`) a facing and a `string?` variant after it, and `with` the given
+    /// vars after those.
     fn spawn_body(
         &self,
         m: &mut Module,
         owned: bool,
+        posed: bool,
         with: Option<&[(&crate::glue::Frame<'_>, usize, u64)]>,
     ) -> Result<Function, String> {
         let entity = self.entity_iface();
@@ -2214,6 +2274,11 @@ impl Glue<'_> {
             }
             false => None,
         };
+        // The facing (an angle, radians) and the variant (whether one is named, then
+        // its key).
+        if posed {
+            params.extend([ValTy::F64, ValTy::I32, ValTy::I32, ValTy::I32]);
+        }
         // The given vars' values, each var's flat values in turn, component by
         // component.
         let components: &[(&crate::glue::Frame<'_>, usize, u64)] = with.unwrap_or(&[]);
@@ -2236,7 +2301,9 @@ impl Glue<'_> {
                     .iter()
                     .map(|(_, ci, mask)| (*ci as i64, *mask as i64))
                     .collect::<Vec<_>>(),
+                posed,
             ),
+            None if posed => SPAWN_POSED.to_string(),
             None if owned => SPAWN_OWNED.to_string(),
             None => SPAWN.to_string(),
         };
@@ -2283,7 +2350,7 @@ impl Glue<'_> {
         // writes it back. Its settings are the prefab's data.
         let mut starts: Vec<PartStart> = Vec::new();
         let extra = b.set(ValTy::I32, Expr::Op(i32c(0)));
-        let mut k = 11;
+        let mut k = if posed { 15 } else { 11 };
         for ((fr, _, _), given) in components.iter().zip(&given) {
             let frame = b.call_fn(
                 patina_link::frames::NEW,
@@ -2369,11 +2436,16 @@ impl Glue<'_> {
         // two absences; or, for the second, an owner: `Some(Owner::Player(id))`,
         // the id's sixteen bytes as the engine has them (its two halves, the high
         // one first, each most significant byte first).
-        let buf = match with {
-            None => Self::alloc(&mut b, 120, 4),
-            // The starting values' keys and bytes after it, and their count.
-            Some(_) => {
+        let buf = match (with, posed) {
+            (None, false) => Self::alloc(&mut b, 120, 4),
+            // The starting values' keys and bytes after it, and their count; and
+            // the variant's key, after its length.
+            _ => {
                 let size = b.bin32(BinOp::Add, l(extra), i32c(120 + 5));
+                if posed {
+                    let named = b.bin32(BinOp::Add, l(b.param(14)), i32c(5));
+                    b.assign(size, Expr::Bin(BinOp::Add, ValTy::I32, l(size), l(named)));
+                }
                 b.call_fn(
                     patina_ir::runtime::ALLOC,
                     vec![l(size), i32c(4)],
@@ -2395,7 +2467,12 @@ impl Glue<'_> {
         for (k, c) in [b.param(2), b.param(3), b.param(4)].into_iter().enumerate() {
             b.store(MemTy::F64, l(p), 16 + 8 * k as u32, l(c));
         }
-        b.store(MemTy::I32, l(p), 40, i32c(0));
+        // The yaw, an `f32`: the facing given, or none.
+        let yaw = match posed {
+            true => l(b.un(UnOp::F64ToF32Bits, ValTy::F64, l(b.param(11)))),
+            false => i32c(0),
+        };
+        b.store(MemTy::I32, l(p), 40, yaw);
         b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(44)));
         let wide = b.un(UnOp::ExtendU, ValTy::I32, l(dense));
         let next = b.call_fn(
@@ -2404,12 +2481,8 @@ impl Glue<'_> {
             &[ValTy::I32],
         )[0];
         b.assign(p, Expr::Op(l(next)));
-        // No variant, and no owner: two absences. (The plain spawn's code is
-        // what it was before a spawn could name an owner.)
-        b.store(MemTy::U8, l(p), 0, i32c(0));
-        b.store(MemTy::U8, l(p), 1, i32c(0));
-        b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(2)));
-        // Or the owner, when one is named: written over the second absence.
+        Self::spawn_variant_and_no_owner(&mut b, p, posed);
+        // Or the owner, when one is named: written over the last absence.
         if let Some(player) = by_player {
             let (there, high, low) = (b.param(5), b.param(7), b.param(8));
             b.if_(l(there), |b| {
