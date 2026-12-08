@@ -206,6 +206,57 @@ fn d0_a_dependencys_trait_event_is_heard_through_needs() {
     assert!(b.linked.is_some(), "it links");
 }
 
+/// A Rust mod's interface as `cargo mod build` writes it (the engine's
+/// `call-provider`): a function that waits, the host's value types, and an event
+/// (the core's stage 23: another toolchain's `@waits` reads as Patina's).
+const RUST_PURSE: &str = "patina-interface 2 producer=cargo-mod/0.2.0 edition=2026 ns=call-provider
+pub component Purse {
+    @reads(Purse) @changes(Purse)
+    @waits pub fn slow_add(n: int, owner: int) -> int
+    @reads(Purse) @changes()
+    pub fn aim() -> Vec3
+    /// A `slow_add` of `n` began to wait.
+    pub event slowed(n: int)
+}
+";
+
+#[test]
+fn w_a_rust_mods_function_that_waits_and_its_event_are_read_as_patinas() {
+    let Some(backend) = backend() else { return };
+    let surface = patina_sema::Interface::read_section("call-provider", RUST_PURSE.as_bytes())
+        .expect("the header reads");
+    let d = dependent(
+        &backend,
+        "component Teller {
+    needs purse: Purse
+    var got = 0
+    var heard = 0
+
+    on use(by: Player) {
+        got = purse.slow_add(5, owner: 0)
+        let at = purse.aim()
+        if at.x > 1m {
+            got += 1
+        }
+    }
+
+    on purse.slowed(n) {
+        heard = n
+    }
+}
+",
+        vec![surface],
+    );
+    assert!(errors(&d).is_empty(), "{:#?}", errors(&d));
+    let linked = d.linked.expect("it links");
+    let uses = items(at(&declared(&backend, &linked), "calls.uses")).to_vec();
+    assert!(
+        uses.iter()
+            .any(|u| text(at(u, "name")) == "call-provider::Purse.slow_add"),
+        "{uses:?}"
+    );
+}
+
 #[test]
 fn d0_extend_names_no_traits_for_a_type_that_cannot_offer_them_here() {
     let Some(backend) = backend() else { return };
