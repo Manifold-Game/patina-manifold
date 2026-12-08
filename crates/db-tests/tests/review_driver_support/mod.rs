@@ -17,6 +17,7 @@ use patina_manifold::Backend;
 use patina_sema::{Assets, Diagnostic};
 use patina_syntax::LineIndex;
 
+pub mod base_surfaces;
 pub mod sources;
 
 mod engine;
@@ -143,31 +144,20 @@ pub fn base_closure(names: &[String]) -> Vec<String> {
     out
 }
 
-/// The `pub` surfaces of the base packs `names` that have code: each its committed
-/// `.patina/interface.pta`, keyed in the namespace its `mod.toml` names.
+/// The `pub` surfaces of the base packs `names` that have code, in their order (each
+/// pack after what it depends on, as [`base_closure`] gives them): each built from its
+/// scripts on the packs' data, as the driver builds a dependency it has the source of.
 pub fn base_interfaces(names: &[String]) -> Vec<patina_sema::Interface> {
-    names
-        .iter()
-        .filter_map(|name| {
-            let dir = base().join(name);
-            let text = std::fs::read_to_string(dir.join(".patina/interface.pta")).ok()?;
-            let toml = std::fs::read_to_string(dir.join("mod.toml")).unwrap();
-            let namespace = toml.lines().find_map(|l| {
-                l.trim()
-                    .strip_prefix("namespace")
-                    .and_then(|r| r.trim().strip_prefix('='))
-                    .map(|v| v.trim().trim_matches('"').to_string())
-            });
-            // A pack's checked-in interface may be written in version 1's comment
-            // marks; read them as version 2's, as reading its section would.
-            Some(patina_sema::Interface {
-                module: name.clone(),
-                text: patina_sema::interface::marks::upgrade_v1(&text),
-                namespace,
-                ..patina_sema::Interface::default()
-            })
-        })
-        .collect()
+    let backend = backend().expect("the engine's host bundle");
+    let all: Vec<&str> = names.iter().map(String::as_str).collect();
+    let assets = assets(&all);
+    let mut out = Vec::new();
+    for name in names {
+        if let Some(s) = base_surfaces::built(&backend, &assets, &base().join(name), name, &out) {
+            out.push(s);
+        }
+    }
+    out
 }
 
 /// A session over the test mod `name` as its `mod.toml` has it: test-patina's data and

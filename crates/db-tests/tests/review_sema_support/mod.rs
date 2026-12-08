@@ -7,6 +7,8 @@ use patina_db::{Build, Db};
 use patina_sema::{Assets, Diagnostic};
 use patina_syntax::LineIndex;
 
+#[path = "../review_driver_support/base_surfaces.rs"]
+mod base_surfaces;
 #[path = "../review_driver_support/engine.rs"]
 mod engine;
 #[allow(unused_imports)]
@@ -176,7 +178,7 @@ pub fn base_checkout() -> std::path::PathBuf {
 
 /// [`build`], on the base packs `packs` as the ladder builds a folder on base
 /// [ladder-on-base]: their data among the assets, as a build reads a dependency's, and
-/// the `pub` surface of each with code (its committed `.patina/interface.pta`).
+/// the `pub` surface of each with code (built from its scripts).
 pub fn build_on(files: &[(&str, &str)], packs: &[&str]) -> Option<Out> {
     let backend = backend()?;
     let (a, surfaces) = on_base(packs);
@@ -193,7 +195,7 @@ pub fn build_on(files: &[(&str, &str)], packs: &[&str]) -> Option<Out> {
 
 /// What a mod on the base packs `packs` is built with: the corpus's catalog with their
 /// data (as a build reads a dependency's) and the engine's content, and the `pub`
-/// surface of each with code (its committed `.patina/interface.pta`) [ladder-on-base].
+/// surface of each with code, built from its scripts [ladder-on-base].
 pub fn on_base(packs: &[&str]) -> (Assets, Vec<patina_sema::Interface>) {
     fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
         let Ok(read) = std::fs::read_dir(dir) else {
@@ -233,26 +235,30 @@ pub fn on_base(packs: &[&str]) -> (Assets, Vec<patina_sema::Interface>) {
         if let Ok(text) = std::fs::read_to_string(dir.join("assets.txt")) {
             patina_manifold::assets::add_listed(&mut a, &text);
         }
-        if let Ok(text) = std::fs::read_to_string(dir.join(".patina/interface.pta")) {
-            let toml = std::fs::read_to_string(dir.join("mod.toml")).unwrap();
-            let namespace = toml.lines().find_map(|l| {
-                l.trim()
-                    .strip_prefix("namespace")
-                    .and_then(|r| r.trim().strip_prefix('='))
-                    .map(|v| v.trim().trim_matches('"').to_string())
-            });
-            // A pack's checked-in interface may be written in version 1's comment
-            // marks; read them as version 2's, as reading its section would.
-            surfaces.push(patina_sema::Interface {
-                module: pack.to_string(),
-                text: patina_sema::interface::marks::upgrade_v1(&text),
-                namespace,
-                ..patina_sema::Interface::default()
-            });
-        }
     }
     patina_manifold::assets::add_engine(&mut a, &engine::engine_content());
     patina_manifold::assets::finish(&mut a);
+    // Each pack's surface, built from its scripts after the packs it requires.
+    let backend = backend().expect("the engine's host bundle");
+    let needs = |pack: &str, other: &str| {
+        let toml = std::fs::read_to_string(base.join(pack).join("mod.toml")).unwrap();
+        toml.lines().any(|l| {
+            l.trim_start()
+                .strip_prefix(other)
+                .is_some_and(|r| r.trim_start().starts_with('='))
+        })
+    };
+    let mut left: Vec<&str> = packs.to_vec();
+    while !left.is_empty() {
+        let ready = left
+            .iter()
+            .position(|p| left.iter().all(|o| o == p || !needs(p, o)))
+            .unwrap_or(0);
+        let pack = left.remove(ready);
+        if let Some(s) = base_surfaces::built(&backend, &a, &base.join(pack), pack, &surfaces) {
+            surfaces.push(s);
+        }
+    }
     (a, surfaces)
 }
 
