@@ -63,8 +63,8 @@ impl Host for Flipped {
             .flat_map(|k| k.members.values_mut())
             .filter(|m| m.function == READ)
         {
-            assert_eq!(m.predicted, "server", "the engine's class for {READ}");
-            m.predicted = "route".into();
+            assert_eq!(m.rollback, "server", "the engine's class for {READ}");
+            m.rollback = "route".into();
             flipped += 1;
         }
         assert!(flipped > 0, "the engine describes {READ}");

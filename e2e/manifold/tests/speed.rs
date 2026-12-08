@@ -126,7 +126,7 @@ fn rig() -> Rig {
         .expect("the Patina bench mod checks")
         .analysis
         .expect("a front-end check keeps its analysis")
-        .components
+        .units
         .clone();
     let rust = rust_guest();
     let pack = tmp.path().join(PACK);

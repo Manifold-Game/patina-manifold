@@ -518,7 +518,7 @@ impl Session {
             .driver
             .db
             .file(&d.file)
-            .or_else(|| self.driver.db.screen(&d.file))
+            .or_else(|| self.driver.db.view(&d.file))
             .unwrap_or("");
         let at = LineIndex::new(text).line_col(d.range.start);
         format!("{}:{}:{} {} {}", d.file, at.line, at.col, d.code, d.message)

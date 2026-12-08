@@ -212,7 +212,7 @@ fn the_click_counter_end_to_end() {
     assert!(
         shape
             .to_text()
-            .contains("component counter Counter scripts/counter.pta"),
+            .contains("unit counter Counter scripts/counter.pta"),
         "{}",
         shape.to_text()
     );
