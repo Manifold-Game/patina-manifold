@@ -49,7 +49,7 @@ fn a_client_components_var_keeps_a_map_by_item_ids() {
     );
     let (code, msg) = first_error(&b);
     assert_eq!(code, "P0407", "{msg}");
-    assert!(msg.contains("a map by item ids"), "{msg}");
+    assert!(msg.contains("a map keyed by `ItemId`"), "{msg}");
 }
 
 /// `Item.name` is `text` (C11): the engine's `plain` with the item's kind as an `Item`

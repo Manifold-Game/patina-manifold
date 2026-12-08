@@ -102,7 +102,8 @@ pub fn target_getters(
             made.push(qualified.clone());
             out.push((ci, body(qualified, Vec::new(), Vec::new(), ty, kind)));
         }
-        for (_, sci, fi) in patina_sema::data::script_targets(&prelude.scripts_offered, components)
+        for (_, sci, fi) in
+            patina_sema::data::script_targets(prelude, &prelude.scripts_offered, components)
         {
             if sci != ci {
                 continue;

@@ -4317,8 +4317,11 @@ impl Backend {
         // for the dependency's `calls.call-script`. It computes only, so it declares
         // no write, and any mod reaches it, as a struct's offer [Q1; the owner's
         // decision, 2026-12-05].
-        let scripts =
-            patina_sema::data::script_targets(&input.prelude.scripts_offered, input.units);
+        let scripts = patina_sema::data::script_targets(
+            input.prelude,
+            &input.prelude.scripts_offered,
+            input.units,
+        );
         if !scripts.is_empty() && !glue.resolved.script_calls {
             return Err(format!(
                 "the mod's data names `{}` in a dependency's struct, which the dependency calls through the engine, and this engine can't (`features.script_calls`): build against an engine that has it",

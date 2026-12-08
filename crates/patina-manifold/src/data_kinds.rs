@@ -157,7 +157,7 @@ pub fn file(prelude: &HostPrelude, takes: Takes) -> Option<(String, String)> {
             "        Struct(name: {}, fields: [
             (name: \"name\", ty: String),
         ]),",
-            quoted(patina_sema::prelude::SCRIPT)
+            quoted(SCRIPT)
         );
     }
     for e in enums {
@@ -469,6 +469,10 @@ fn data_type(prelude: &HostPrelude, ty: Ty, takes: Takes) -> String {
     }
 }
 
+/// The engine's data type for a function data names, and the profile's
+/// (`surface.json`'s `types.script.name`): the same name.
+const SCRIPT: &str = "Script";
+
 /// A `Script` field's type, inside the field's lists and options: the engine's
 /// `Script`, or on an engine without it the struct of its name [Q1].
 fn script_type(ty: Ty, scripts: bool) -> String {
@@ -476,7 +480,7 @@ fn script_type(ty: Ty, scripts: bool) -> String {
         Ty::Opt(t) => format!("Option({})", script_type(*t, scripts)),
         Ty::List(t) => format!("List({})", script_type(*t, scripts)),
         _ if scripts => "Script".to_string(),
-        _ => format!("Named({})", quoted(patina_sema::prelude::SCRIPT)),
+        _ => format!("Named({})", quoted(SCRIPT)),
     }
 }
 

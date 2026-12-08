@@ -121,7 +121,9 @@
       "t": "ticks"
     },
     "crossing": ["ItemId"],
-    "lasting": { "ItemId": "session", "WorldSpace": "saved" }
+    "lasting": { "ItemId": "session", "WorldSpace": "saved" },
+    "traits": { "Motion": { "bytes": 64 } },
+    "script": { "name": "Script", "global": "world", "takes": "Player" }
   },
   "reserved": ["component", "sync"],
   "host_forms": [
@@ -176,6 +178,7 @@
       "guest:world.players": { "steady": true },
       "guest:spawn": { "makes_carrier": true },
       "guest:part": { "part": true },
+      "Client.play_sound": { "acts_at_place": true, "local_gives": "Cue" },
       "guest:realm": { "carrier": true },
       "guest:client.input.enter": { "sited": true },
       "guest:camera.set_mode": { "sited": true },

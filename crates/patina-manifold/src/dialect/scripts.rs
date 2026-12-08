@@ -16,10 +16,12 @@ use patina_sema::items::closest;
 /// or renamed is an error in the data file. Errors are P0624, at the name. A `Script`
 /// in a dependency's struct is checked alike: it names this mod's function, which the
 /// dependency's code calls through the engine [Q1; the owner's decision,
-/// 2026-12-05].
+/// 2026-12-05]. `takes` is what the profile says a `Script` is called with
+/// (`types.script.takes`, the `Player`).
 pub fn check_scripts(
     uses: &[ScriptUse],
     components: &[patina_sema::items::UnitSig],
+    takes: patina_sema::Ty,
     computes_only: &BTreeSet<(usize, usize)>,
 ) -> Vec<Diagnostic> {
     let mut out = Vec::new();
@@ -99,7 +101,10 @@ pub fn check_scripts(
             continue;
         };
         let f = &c.fns[fi];
-        if !script_shaped(f) && !f.ret.is_error() && f.params.iter().all(|p| !p.ty.is_error()) {
+        if !script_shaped(f, takes)
+            && !f.ret.is_error()
+            && f.params.iter().all(|p| !p.ty.is_error())
+        {
             say(
                 Diagnostic::error(
                     "P0624",

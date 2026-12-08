@@ -641,7 +641,7 @@ fn a_script_called_wrongly_is_an_error_at_the_call() {
             (
                 "condition",
                 "P0313",
-                "`condition` is a `Script`: it is called with a player, `condition(player)`",
+                "`condition` is a `Script`: it is called with a Player, `condition(…)`",
             ),
         ),
         (
@@ -653,7 +653,7 @@ fn a_script_called_wrongly_is_an_error_at_the_call() {
             (
                 "player",
                 "P0314",
-                "a `Script` is given its player without a label",
+                "a `Script` is given its value without a label",
             ),
         ),
     ] {

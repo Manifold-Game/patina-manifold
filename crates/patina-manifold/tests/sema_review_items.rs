@@ -414,7 +414,7 @@ struct Plain {
     assert_eq!(got, [(1, "P0851")], "{d:?}");
     assert_eq!(
         d[0].2,
-        "`Far`'s values can take up to 72 bytes, and the engine starts a motion of at most 64"
+        "`Far`'s values can take up to 72 bytes, and the engine takes a `Motion` of at most 64"
     );
 }
 

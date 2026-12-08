@@ -326,6 +326,7 @@ impl Dialect for ManifoldDialect {
         out.diagnostics.extend(scripts::check_scripts(
             m.scripts,
             m.units,
+            m.prelude.script_takes(),
             &sums.purity.computes_only(),
         ));
         out.after_files.extend(permissions(m));

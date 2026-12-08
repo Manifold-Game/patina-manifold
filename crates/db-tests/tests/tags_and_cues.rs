@@ -459,7 +459,7 @@ fn a_cue_is_kept_and_stopped_only_in_client_code() {
         (e.code, e.message.as_str()),
         (
             "P0407",
-            "this var can't be a Cue?: a cue is the machine's that played it"
+            "this var can't be a Cue?: its value is the machine's that made it"
         )
     );
     // Kept from server code's `play_cue`, which gives nothing.
@@ -476,7 +476,7 @@ fn a_cue_is_kept_and_stopped_only_in_client_code() {
     assert!(
         e.help
             .as_deref()
-            .is_some_and(|h| h.starts_with("a cue is kept only in client code")),
+            .is_some_and(|h| h.starts_with("`play_cue` gives a `Cue` to keep only in client code")),
         "{e:#?}"
     );
     // Stopped outside client code.

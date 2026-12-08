@@ -1320,7 +1320,7 @@ fn an_items_id_is_kept_only_where_a_reload_cannot_outlive_it() {
         ),
         (
             "component Log {\n    var uses: [ItemId: int] = [:]\n}\n",
-            "lasts the session",
+            "last the session",
         ),
     ] {
         let b = build(&backend, &[("log.pta", src)]);
