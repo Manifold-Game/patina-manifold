@@ -1,5 +1,11 @@
 # Design decisions
 
+Manifold's decisions: how Patina reads on Manifold (its kinds, components, blocks,
+entities and players, `sync` and prediction, the engine's calls and limits) and its
+tools. The language's own decisions, the same on every host, are in the core's
+[decisions.md](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/decisions.md);
+where a rule is the language's, the entry here keeps only what Manifold adds to it.
+
 Each decision was settled by working through an example script. The example scripts and
 the options each decision rejected are in the design sketchbook. Entries are grouped by
 topic; the ID in brackets is the decision's number in the sketchbook (door and frost
@@ -8,97 +14,34 @@ not listed here is still open.
 
 ## Files and names
 
-- Files end in `.pta` [D8]. <!-- proof: test crates/patina/tests/fmt_cli.rs::check_lists_what_would_change_and_writes_nothing; test crates/patina/tests/review_driver_build.rs::a_build_writes_the_package_component_last; ladder examples/scripts/01-door -->
-- Types and components are Capitalized; values, fields and functions are lowercase. The
-  compiler enforces this [C8]. In full: types, enums, structs, traits, amounts and
-  components are Capitalized; cases, fields, functions, parameters, locals, `needs` names
-  and events are lowercase [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/review_sema_names.rs::s11_types_are_capitalized_and_values_lowercase_wherever_declared; test crates/patina-manifold/tests/sema_check.rs::component_names_are_capitalized; error P0401; error P0405 -->
-- A mod's own type may take the name of one of the engine's types (`enum Aim` beside the
-  engine's `Aim`): inside the mod the mod's type wins, and a message that must name both
-  says "the engine's `Aim`". The language's own words stay reserved. This replaces the
-  rule of 2026-11-13 (a mod's type could not take an engine type's name), under which
-  any name the engine gains could break a mod that was fine the day before
-  [decided under the owner's delegation, 2026-11-14]. The engine's type the mod's own
-  hides is reached with an `engine.` qualifier: `engine.Loot.roll(table)` under the
-  mod's `struct Loot`, `engine.Style.hint`, a field `style: engine.Style`; a message that
-  already says "the engine's `Aim`" stays as it is [the owner's decision, 2026-12-04].
-  An enum whose cases carry values takes the engine's name too (`enum Step`, and a
-  motion's `step` gives an `engine.Step`) [built 2026-12-05, r4/lang-small]. So do a
-  struct and a trait (`struct Body`, `trait Motion`): `engine.Body` and `engine.Motion`
-  name the engine's wherever a type is written, in a struct's build (`engine.Body(…)`)
-  and in what a struct offers (`struct Fall: engine.Motion`); the engine's struct and the
-  mod's are two types even with the same fields, and a message shows the engine's as
-  code writes it (`fn step(body: engine.Body, …)`) [built 2026-12-05, r5/lang-names]. Only
-  the language's own words are P0404. <!-- proof: test crates/db-tests/tests/qualified_names.rs::engine_reaches_the_type_the_mods_own_hides; test crates/db-tests/tests/qualified_names.rs::the_bare_name_is_the_mods_own_and_the_error_offers_engine; test crates/db-tests/tests/qualified_names.rs::engine_names_the_engines_type_where_a_type_is_written_and_its_cases; test crates/db-tests/tests/qualified_names.rs::engine_names_no_type_the_engine_does_not_have; ladder conformance/Q5; test crates/db-tests/tests/review_sema_names.rs::s11_a_mod_s_type_takes_a_name_the_engine_has; test crates/db-tests/tests/review_sema_names.rs::s11_the_words_of_the_language_stay_reserved; error P0404; test crates/db-tests/tests/qualified_names.rs::a_mods_enum_with_values_takes_an_engine_enums_name; test crates/db-tests/tests/qualified_names.rs::a_message_names_the_engines_enum_the_mods_own_hides; test crates/db-tests/tests/engine_struct_names.rs::a_mods_struct_and_trait_take_the_engines_names; test crates/db-tests/tests/engine_struct_names.rs::the_mods_trait_is_not_the_engines_and_the_message_says_whose; test crates/db-tests/tests/engine_struct_names.rs::an_offer_written_with_the_mods_struct_shows_the_engines_as_code; test crates/db-tests/tests/engine_struct_names.rs::the_engines_struct_and_a_mods_of_the_same_fields_are_two_types; test crates/db-tests/tests/engine_struct_names.rs::engine_names_the_hidden_struct_wherever_a_type_is_written -->
-- A function cannot be named like an event its component handles
-  [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/review_sema_rules.rs::bk1_a_function_is_not_named_like_an_event_its_component_handles; test crates/db-tests/tests/review_backend_link.rs::bk1_a_function_named_like_a_handled_event_links_nothing; error P0416 -->
-- A name that code reads bare (a local, a setting, a var, a function, a `needs` name, an
-  event, a type) cannot be a keyword. A parameter, a field and an enum case can be any
-  word: they are labels, or written after a `.`
-  [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/patina-syntax/tests/review_names.rs::sy12_a_keyword_cannot_be_a_name_that_is_read_bare; test crates/patina-syntax/tests/review_names.rs::sy12_labels_fields_and_cases_may_be_any_word; test crates/db-tests/tests/review_sema_names.rs::d61_a_keyword_as_a_name_is_said_once -->
-- A function's parameter whose label is a keyword takes a second word, the name its body
-  reads: `fn hold(for length: time)` is called `hold(for: 2s)`, and its body reads
-  `length`. A keyword label without one is an error at the parameter (P0225)
-  [decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/db-tests/tests/review_sema_names.rs::d62_a_keyword_label_gives_its_body_a_name; test crates/patina-syntax/tests/review_names.rs::a_keyword_label_takes_a_name_for_the_body; error P0225 -->
-- Code may nest 256 levels. A level is an expression, a block or an `else` branch around
-  a piece of code, so each operator of a chain counts, and an interpolation counts on
-  from the text it is in. Deeper code is one error at the place it goes too deep, P0102
-  [decided under the owner's delegation, 2026-11-11; what a level is, 2026-11-12; its
-  own code, 2026-11-21]. <!-- proof: test crates/patina-syntax/tests/review_nesting.rs::where_the_limit_falls; test crates/patina-syntax/tests/review_nesting.rs::the_error_is_at_the_place_it_goes_too_deep; test crates/patina-manifold/tests/review_depth.rs::text_inside_text; test crates/patina/tests/review_driver_depth.rs::deeper_than_the_limit_is_an_error_not_a_crash; error P0102 -->
-- Every host runs the compiler on 16 MiB of stack (`patina_syntax::COMPILER_STACK`): the
-  command line and the language server on a thread of that size, a wasm build linked
-  with it. Each stage (the parser, the checker, lowering, the backend's link, a drop) may
-  use a quarter of it on the deepest code the language allows, in a debug build, which a
-  test measures for every stage and shape (`crates/patina-depth`). The nesting limit
-  stays the bound; the stack is sized to it with room to grow. Not chosen: a lower
-  limit (it would change the decided 256 and still break as levels grow dearer), and
-  making the deep passes iterative (the checker, lowering and the backend's passes
-  rewritten as loops over explicit stacks: a large rewrite that every later feature
-  would pay for, with the depth already bounded) [decided under the owner's delegation,
-  2026-11-21, `specs/compiler-depth.md`; the stack was 1 MiB, call K, until then]. The Studio will host the compiler's wasm build [decided by the owner, 2026-12-05 (A11)]. The build itself is built ahead of the Studio, and only the Studio hosting it waits [R10-2; decided (owner, 2026-12-05)] (r10/rest, 2026-12-05): `crates/patina-web`, for `wasm32-unknown-unknown`, linked with `COMPILER_STACK` by its `build.rs` (the stack laid out first, its pointer starting 16 MiB up), takes a mod folder and a host bundle as files and gives back what `patina build` gives (the same component, byte for byte, and the diagnostics), with no file system, clock or import; `tools/web/build.sh` builds it and builds a mod with it in node (`tools/web/compile.mjs`). <!-- proof: test crates/patina-depth/tests/every_stage.rs::every_stage_fits_its_share_of_the_stack_at_the_limit; test crates/patina/tests/review_driver_depth.rs::the_build_thread_has_the_stack_the_stages_are_measured_against; test crates/patina/tests/proofs_a_lsp.rs::the_language_server_checks_the_deepest_code_on_the_compilers_stack; test crates/patina-web/tests/in_wasm.rs::the_compilers_wasm_build_has_its_stack_and_builds_a_mod_in_a_wasm_runtime; test crates/patina-web/tests/compile.rs::a_request_builds_what_patina_build_builds_from_the_same_folder; test crates/patina-web/tests/compile.rs::the_module_is_linked_with_the_compilers_stack -->
-- A line that starts with `.` or `?.` continues the line above. When `x.case` fails on a
-  line that began with `.`, the error says so and offers `Enum.case`
-  [decided by the owner, 2026-11-11]. <!-- proof: test crates/patina-syntax/tests/src/lex_test.rs::newlines_end_statements_unless_the_line_continues; test crates/patina-syntax/tests/review_slips.rs::sy11_an_optional_chain_may_start_a_line; test crates/db-tests/tests/review_sema_text.rs::sy6_a_case_on_a_line_of_its_own_says_it_was_read_with_the_line_above -->
+- Manifold's host qualifier is `engine.`: `engine.Loot.roll(table)` under the mod's
+  `struct Loot`, `engine.Style.hint`, a field `style: engine.Style`, an enum with values
+  (`enum Step`, and a motion's `step` gives an `engine.Step`), a struct and a trait
+  (`engine.Body(…)`, `struct Fall: engine.Motion`); a message that names both says "the
+  engine's `Aim`" [the owner's decision, 2026-12-04; built 2026-12-05, r4/lang-small and
+  r5/lang-names]. <!-- proof: test crates/db-tests/tests/qualified_names.rs::engine_reaches_the_type_the_mods_own_hides; test crates/db-tests/tests/qualified_names.rs::the_bare_name_is_the_mods_own_and_the_error_offers_engine; test crates/db-tests/tests/qualified_names.rs::engine_names_the_engines_type_where_a_type_is_written_and_its_cases; test crates/db-tests/tests/qualified_names.rs::engine_names_no_type_the_engine_does_not_have; ladder conformance/Q5; test crates/db-tests/tests/review_sema_names.rs::s11_a_mod_s_type_takes_a_name_the_engine_has; test crates/db-tests/tests/review_sema_names.rs::s11_the_words_of_the_language_stay_reserved; error P0404; test crates/db-tests/tests/qualified_names.rs::a_mods_enum_with_values_takes_an_engine_enums_name; test crates/db-tests/tests/qualified_names.rs::a_message_names_the_engines_enum_the_mods_own_hides; test crates/db-tests/tests/engine_struct_names.rs::a_mods_struct_and_trait_take_the_engines_names; test crates/db-tests/tests/engine_struct_names.rs::the_mods_trait_is_not_the_engines_and_the_message_says_whose; test crates/db-tests/tests/engine_struct_names.rs::an_offer_written_with_the_mods_struct_shows_the_engines_as_code; test crates/db-tests/tests/engine_struct_names.rs::the_engines_struct_and_a_mods_of_the_same_fields_are_two_types; test crates/db-tests/tests/engine_struct_names.rs::engine_names_the_hidden_struct_wherever_a_type_is_written -->
+- The Studio will host the compiler's wasm build [decided by the owner, 2026-12-05
+  (A11)]. The build itself is built ahead of the Studio, and only the Studio hosting it
+  waits [R10-2; decided (owner, 2026-12-05)]: `crates/patina-web`, for
+  `wasm32-unknown-unknown`, linked with the core's `COMPILER_STACK` by its `build.rs`,
+  takes a mod folder and a host bundle as files and gives back what `patina build` gives
+  (the same component, byte for byte, and the diagnostics), with no file system, clock or
+  import; `tools/web/build.sh` builds it and builds a mod with it in node
+  (`tools/web/compile.mjs`). <!-- proof: test crates/patina-depth/tests/every_stage.rs::every_stage_fits_its_share_of_the_stack_at_the_limit; test crates/patina/tests/review_driver_depth.rs::the_build_thread_has_the_stack_the_stages_are_measured_against; test crates/patina/tests/proofs_a_lsp.rs::the_language_server_checks_the_deepest_code_on_the_compilers_stack; test crates/patina-web/tests/in_wasm.rs::the_compilers_wasm_build_has_its_stack_and_builds_a_mod_in_a_wasm_runtime; test crates/patina-web/tests/compile.rs::a_request_builds_what_patina_build_builds_from_the_same_folder; test crates/patina-web/tests/compile.rs::the_module_is_linked_with_the_compilers_stack -->
 - The compiler reads a mod's data files as RON: a comment or the inside of a string is
   never data [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/review_backend_assets.rs::bk5_data_is_read_as_ron_not_searched_as_text; test crates/db-tests/tests/review_backend_screens.rs::bk10_screen_bindings_are_read_as_ron -->
-- Imports use `import`. Rust's `use` would clash with the engine's `use` event. <!-- proof: test crates/patina-syntax/tests/surface_syntax.rs::an_import_names_a_mod_and_one_of_its_names; test crates/db-tests/tests/surface.rs::an_import_names_a_dependencys_component_in_its_file; test crates/db-tests/tests/surface.rs::an_import_holds_in_its_own_file; test crates/db-tests/tests/surface.rs::what_an_import_cannot_name; no-code why `use` is not the word -->
-- A mod is one namespace across its files. Its dependencies' `pub` names are visible bare
-  too (`mod.toml` already lists them); the mod's own names win, so adding a dependency
-  never changes existing code. A clash between two dependencies is an error where used,
-  fixed by qualifying (`beltworks.Conveyor`) or renaming (`import beltworks.Conveyor as
-  Belt`). A mod you don't depend on is unknown to the compiler. Engine built-ins are
-  always visible; mod names are reserved; hover shows each name's mod and version [X1].
-  A mod whose id has a `-` is named in code with `_` there: `import base_logic.Zone`,
-  `if mod base_logic { … }`, `base_logic.Zone`. An id with `_` and one with `-` that
-  code writes alike are an error where named, naming both (P0609) [the owner's
-  decision, 2026-12-04]. After a qualified query (`for belt in
-  world.all(beltworks.Conveyor)`) the value carries the qualification: `belt.Conveyor`
-  is beltworks', where the value is known to carry exactly one component of that name
-  [the owner's decision, 2026-12-04]. A type (an enum, a struct or a trait) two
-  dependencies share is the same: written bare it is an error where used (P0609), and
-  qualifying it (`beltworks.Speed`, `beltworks.Speed.fast`, `beltworks.Pos(x: 1)`) or
-  importing it says which. The mod keeps a table of its dependencies' types for it:
-  one whose name another dependency or the mod itself also has is held under its mod's
-  name, and each dependency's surface names its own types bare, whatever the mod calls
-  its own (its `pub type` aliases too); a call between the mods spells the type as its
-  own mod does [decided, 2026-12-04]. A data file names a struct by its own name, as
-  the engine reads the file as written: the kind's mod's struct of the name first, then
-  the writing mod's and the trait's; a qualified name there is P0610. The release
-  grader names a qualifying mod by its id, so `base_logic.Zone` and `base-logic.Zone`
-  are one type [decided, 2026-12-04]. (Built: qualifying a dependency's component or type, `import` and
-  `import … as`, and the error where a component or a type two dependencies share is
-  used bare: in a `needs`, a `with`, a query, a member, a type, a case and a struct's
-  build.) A component is named by its mod in member position as a found block's type
-  is: `by.belta.Gauge` is belta's `Gauge` on the entity (`by.belta.Gauge?` too, and a
-  var keeps one as `var kept: belta.Gauge? = none`); a mod named there with no such
-  `pub component` is P0438 [the owner's decision, 2026-12-05; built 2026-12-05,
-  r6/cross-mod]. A mod's name is reserved in the code that can name it: a name read bare (a
-  local, a parameter, a var, a setting, a function, a `needs` name, an event) is never
-  the mod's own name nor a dependency's as code writes it (`let base_logic = 3` is
-  P0232); a field, a case and a label may be any word [built 2026-12-05, r5/lang-names].
-  That holds against the usual way of naming a needed component after its mod, too:
-  `needs ledger: Ledger` beside a dependency named `ledger` is P0232, and the `needs`
-  takes another name [the owner's decision, 2026-12-05]. <!-- proof: test crates/db-tests/tests/qualified_names.rs::a_type_two_dependencies_share_is_named_by_its_mod_or_an_import; test crates/db-tests/tests/qualified_names.rs::a_type_two_dependencies_share_written_bare_is_p0609_where_used; test crates/db-tests/tests/qualified_names.rs::a_dependencys_surface_names_its_own_types_whatever_the_mod_calls_its_own; test crates/db-tests/tests/qualified_names.rs::a_held_type_is_spelled_as_its_own_mod_spells_it; test crates/db-tests/tests/qualified_names.rs::a_data_file_names_a_held_struct_by_its_own_name; test crates/db-tests/tests/qualified_names.rs::a_data_file_cant_qualify_a_struct_by_its_mod; test crates/db-tests/tests/qualified_names.rs::in_the_mods_own_kind_its_own_struct_of_the_name_is_the_one_named; test crates/db-tests/tests/qualified_names.rs::a_dependencys_alias_names_its_own_held_type; test crates/db-tests/tests/qualified_names.rs::surfaces_sharing_a_component_name_each_name_their_own; test crates/db-tests/tests/qualified_names.rs::a_mods_own_motion_named_like_a_dependencys_is_the_only_one_it_declares; test crates/patina-manifold/tests/sema_grade.rs::a_qualifier_is_graded_by_the_mods_id; test e2e/manifold/tests/qualified_names.rs::a_type_two_dependencies_share_is_named_by_its_mod_and_crosses_a_call; test crates/db-tests/tests/qualified_names.rs::a_hyphenated_dependency_is_named_with_an_underscore; test crates/db-tests/tests/qualified_names.rs::if_mod_names_an_optional_hyphenated_dependency_with_an_underscore; test crates/db-tests/tests/qualified_names.rs::an_underscore_id_and_a_hyphen_id_that_meet_are_one_error_naming_both; test crates/db-tests/tests/qualified_names.rs::after_a_qualified_query_the_bare_name_is_the_one_queried; test crates/db-tests/tests/qualified_names.rs::a_value_that_carries_no_qualification_is_still_the_clash; ladder conformance/X1; test crates/db-tests/tests/freeze.rs::own_names_win_and_a_name_two_dependencies_share_is_an_error_where_used; test crates/db-tests/tests/surface.rs::a_component_two_dependencies_share_is_an_error_where_used; test crates/db-tests/tests/surface.rs::the_mods_own_component_wins_over_a_dependencys; test crates/db-tests/tests/surface.rs::an_import_names_a_dependencys_component_in_its_file; test crates/db-tests/tests/freeze.rs::a_mod_that_is_no_dependency_is_unknown_wherever_a_type_is_written; test crates/db-tests/tests/freeze.rs::a_dependencys_type_may_be_named_by_its_mod; error P0609; error P0608; ladder examples/scripts/11-questbook; test crates/patina/tests/proofs_a_lsp.rs::hover_names_a_dependencys_mod_and_version; test crates/db-tests/tests/mod_names_reserved.rs::a_name_code_reads_bare_is_no_dependencys_name; test crates/db-tests/tests/mod_names_reserved.rs::the_mods_own_name_is_reserved; test crates/db-tests/tests/mod_names_reserved.rs::a_field_a_case_and_a_label_may_be_a_mods_name; error P0232; test crates/db-tests/tests/audit_deps.rs::an_enum_case_named_by_its_mod_or_the_engine_is_a_starting_value; test crates/db-tests/tests/audit_deps.rs::a_starting_value_naming_a_mod_that_is_no_dependency_is_p0608; test crates/db-tests/tests/audit_values.rs::a_type_of_a_mod_that_is_no_dependency_is_p0608_in_code_too; test crates/db-tests/tests/crossmod.rs::x1_a_component_two_dependencies_share_is_named_by_its_mod_on_an_entity; test crates/db-tests/tests/crossmod.rs::x1_a_mod_named_on_an_entity_with_no_such_component_is_p0438; ladder conformance/X1/belt_member.pta -->
+- Manifold's names across mods: hover shows each name's mod and version [X1]. After a
+  qualified query (`for belt in world.all(beltworks.Conveyor)`) the value carries the
+  qualification, so `belt.Conveyor` is beltworks' [the owner's decision, 2026-12-04]. A
+  data file names a struct by its own name, as the engine reads the file as written: the
+  kind's mod's struct of the name first, then the writing mod's and the trait's; a
+  qualified name there is P0610. The release grader names a qualifying mod by its id, so
+  `base_logic.Zone` and `base-logic.Zone` are one type [decided, 2026-12-04]. A component is
+  named by its mod in member position as a found block's type is: `by.belta.Gauge` is
+  belta's `Gauge` on the entity, and a mod named there with no such `pub component` is
+  P0438 [the owner's decision, 2026-12-05]. The usual way of naming a needed component
+  after its mod is held to the reserved names too: `needs ledger: Ledger` beside a
+  dependency named `ledger` is P0232 [the owner's decision, 2026-12-05]. <!-- proof: test crates/db-tests/tests/qualified_names.rs::a_type_two_dependencies_share_is_named_by_its_mod_or_an_import; test crates/db-tests/tests/qualified_names.rs::a_type_two_dependencies_share_written_bare_is_p0609_where_used; test crates/db-tests/tests/qualified_names.rs::a_dependencys_surface_names_its_own_types_whatever_the_mod_calls_its_own; test crates/db-tests/tests/qualified_names.rs::a_held_type_is_spelled_as_its_own_mod_spells_it; test crates/db-tests/tests/qualified_names.rs::a_data_file_names_a_held_struct_by_its_own_name; test crates/db-tests/tests/qualified_names.rs::a_data_file_cant_qualify_a_struct_by_its_mod; test crates/db-tests/tests/qualified_names.rs::in_the_mods_own_kind_its_own_struct_of_the_name_is_the_one_named; test crates/db-tests/tests/qualified_names.rs::a_dependencys_alias_names_its_own_held_type; test crates/db-tests/tests/qualified_names.rs::surfaces_sharing_a_component_name_each_name_their_own; test crates/db-tests/tests/qualified_names.rs::a_mods_own_motion_named_like_a_dependencys_is_the_only_one_it_declares; test crates/patina-manifold/tests/sema_grade.rs::a_qualifier_is_graded_by_the_mods_id; test e2e/manifold/tests/qualified_names.rs::a_type_two_dependencies_share_is_named_by_its_mod_and_crosses_a_call; test crates/db-tests/tests/qualified_names.rs::a_hyphenated_dependency_is_named_with_an_underscore; test crates/db-tests/tests/qualified_names.rs::if_mod_names_an_optional_hyphenated_dependency_with_an_underscore; test crates/db-tests/tests/qualified_names.rs::an_underscore_id_and_a_hyphen_id_that_meet_are_one_error_naming_both; test crates/db-tests/tests/qualified_names.rs::after_a_qualified_query_the_bare_name_is_the_one_queried; test crates/db-tests/tests/qualified_names.rs::a_value_that_carries_no_qualification_is_still_the_clash; ladder conformance/X1; test crates/db-tests/tests/freeze.rs::own_names_win_and_a_name_two_dependencies_share_is_an_error_where_used; test crates/db-tests/tests/surface.rs::a_component_two_dependencies_share_is_an_error_where_used; test crates/db-tests/tests/surface.rs::the_mods_own_component_wins_over_a_dependencys; test crates/db-tests/tests/surface.rs::an_import_names_a_dependencys_component_in_its_file; test crates/db-tests/tests/freeze.rs::a_mod_that_is_no_dependency_is_unknown_wherever_a_type_is_written; test crates/db-tests/tests/freeze.rs::a_dependencys_type_may_be_named_by_its_mod; error P0609; error P0608; ladder examples/scripts/11-questbook; test crates/patina/tests/proofs_a_lsp.rs::hover_names_a_dependencys_mod_and_version; test crates/db-tests/tests/mod_names_reserved.rs::a_name_code_reads_bare_is_no_dependencys_name; test crates/db-tests/tests/mod_names_reserved.rs::the_mods_own_name_is_reserved; test crates/db-tests/tests/mod_names_reserved.rs::a_field_a_case_and_a_label_may_be_a_mods_name; error P0232; test crates/db-tests/tests/audit_deps.rs::an_enum_case_named_by_its_mod_or_the_engine_is_a_starting_value; test crates/db-tests/tests/audit_deps.rs::a_starting_value_naming_a_mod_that_is_no_dependency_is_p0608; test crates/db-tests/tests/audit_values.rs::a_type_of_a_mod_that_is_no_dependency_is_p0608_in_code_too; test crates/db-tests/tests/crossmod.rs::x1_a_component_two_dependencies_share_is_named_by_its_mod_on_an_entity; test crates/db-tests/tests/crossmod.rs::x1_a_mod_named_on_an_entity_with_no_such_component_is_p0438; ladder conformance/X1/belt_member.pta -->
 - A script names its own mod's assets and its dependencies'. An asset that only a mod
   it does not list under `[deps]` declares is an error where it is named, by which
   mod's data declared it, never by the key's namespace. What `assets.txt` lists by hand
@@ -113,8 +56,8 @@ not listed here is still open.
 
 - A component is declared with an explicit block: `component Name { … }`. One file may
   hold several components and shared helpers. <!-- proof: test e2e/manifold/tests/worlds.rs::a_lever_opens_a_crypt_sends_its_user_and_closes_it; ladder examples/scripts/03-minigame/king_of_the_hill.pta -->
-- `let` is a setting: you tune it per entity in the inspector, and code can read it but
-  not change it. `var` is state: it changes while the game runs and is saved. (Not built yet: the studio's inspector; a setting is tuned per entity in archetype data today.) <!-- proof: test crates/db-tests/tests/review_driver_reuse.rs::a_label_on_a_setting_follows_it_when_the_body_moves; error P0323; test e2e/manifold/tests/counter.rs::the_click_counter_end_to_end; not-built the inspector tuning a setting per entity -->
+- A setting is tuned per entity in the inspector. (Not built yet: the studio's
+  inspector; a setting is tuned per entity in archetype data today.) <!-- proof: test crates/db-tests/tests/review_driver_reuse.rs::a_label_on_a_setting_follows_it_when_the_body_moves; error P0323; test e2e/manifold/tests/counter.rs::the_click_counter_end_to_end; not-built the inspector tuning a setting per entity -->
 - A setting may point at a thing placed in the world (`let spawn_point: Marker`,
   `let road: Path`, `let start_button: Button`): it is the thing's lasting id, as `Zone`
   is, and a handler may hear its events (`on start_button.pressed`).
@@ -132,21 +75,12 @@ not listed here is still open.
   the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::settings_changed_is_heard_as_the_entity_s_event; test e2e/manifold/tests/lang_core_3.rs::settings_changed_hears_an_editor_s_change; test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; test crates/db-tests/tests/timer_system.rs::a_due_timer_runs_and_says_its_interval; test e2e/manifold/tests/proofs_e_world.rs::settings_hear_a_new_default_and_an_unset_read_fails_the_run; test e2e/manifold/tests/proofs_e_world.rs::a_pointed_at_thing_is_not_despawned_by_code_and_destroyed_clears_the_setting -->
 - `needs hinge: Hinge` declares a sibling component. The studio adds it for you, and you
   reach it by the name you gave it. (Not built yet: the studio's adding it; data lists it today.) <!-- proof: ladder examples/scripts/01-door/locked_door.pta; test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; not-built the studio adding a needed component -->
-- A member is used by its bare name. A local or parameter may not reuse a member's name,
-  so there is never any ambiguity; neither may a loop's name or an `if let` name
-  [the last two decided under the owner's delegation, 2026-11-13]. `self` only passes the
-  whole component: in a component's code it is the component as `entity.Door` is, kept
-  in a `var kept: Door?`, and handed where a trait the component offers is wanted as the
-  thing of it on its own entity; `self.clicks`, read, changed or called, is P0204, and
-  so is `self` in code with no component of its own (a top-level function, client code)
-  [built 2026-12-05, r5/lang-names]. A function's parameter may take one of the mod's own
-  components (`fn take(d: Door)`, `d: Door?`): a call passes the component on an entity
-  (`take(by.Door)`, `take(self)`, a kept `Door?`), and the body uses it as `entity.Door`
-  is used, its `pub fn`s called, its vars read and its `pub var`s changed through the
-  functions made for them, and handed where a trait it offers is wanted as the thing of
-  it, as `self` is. A dependency's component is no parameter's type (P0201): the
-  parameter takes the entity that carries it [the owner's decision, 2026-12-05; built
-  2026-12-05, r6/cross-mod]. <!-- proof: test crates/db-tests/tests/review_sema_rules.rs::s11_no_local_takes_a_member_s_name; test crates/patina-manifold/tests/sema_check.rs::self_dot_is_refused_and_members_are_bare; error P0202; ladder examples/scripts/01-door/mistakes/h1.pta; test crates/db-tests/tests/self_whole_component.rs::self_is_handed_where_a_trait_it_offers_is_wanted; test crates/db-tests/tests/self_whole_component.rs::self_is_kept_as_the_component_and_as_a_thing; test crates/db-tests/tests/self_whole_component.rs::what_self_isnt; error P0204; test crates/db-tests/tests/audit_values.rs::a_member_changed_through_self_is_p0204; test crates/db-tests/tests/component_params.rs::a_parameter_takes_the_mods_own_component; test crates/db-tests/tests/component_params.rs::a_component_parameter_is_handed_on_where_a_trait_is_wanted; test crates/db-tests/tests/component_params.rs::a_component_parameter_may_be_missing; test crates/db-tests/tests/component_params.rs::what_a_component_parameter_isnt; test crates/db-tests/tests/crossmod.rs::a_dependencys_component_is_no_parameters_type; error P0201 -->
+- A function's parameter may take one of the mod's own components (`fn take(d: Door)`,
+  `d: Door?`): a call passes the component on an entity (`take(by.Door)`, `take(self)`, a
+  kept `Door?`), and the body uses it as `entity.Door` is used, and hands it where a trait
+  it offers is wanted as the thing of it, as `self` is. A dependency's component is no
+  parameter's type (P0201): the parameter takes the entity that carries it [the owner's
+  decision, 2026-12-05; built 2026-12-05, r6/cross-mod]. <!-- proof: test crates/db-tests/tests/review_sema_rules.rs::s11_no_local_takes_a_member_s_name; test crates/patina-manifold/tests/sema_check.rs::self_dot_is_refused_and_members_are_bare; error P0202; ladder examples/scripts/01-door/mistakes/h1.pta; test crates/db-tests/tests/self_whole_component.rs::self_is_handed_where_a_trait_it_offers_is_wanted; test crates/db-tests/tests/self_whole_component.rs::self_is_kept_as_the_component_and_as_a_thing; test crates/db-tests/tests/self_whole_component.rs::what_self_isnt; error P0204; test crates/db-tests/tests/audit_values.rs::a_member_changed_through_self_is_p0204; test crates/db-tests/tests/component_params.rs::a_parameter_takes_the_mods_own_component; test crates/db-tests/tests/component_params.rs::a_component_parameter_is_handed_on_where_a_trait_is_wanted; test crates/db-tests/tests/component_params.rs::a_component_parameter_may_be_missing; test crates/db-tests/tests/component_params.rs::what_a_component_parameter_isnt; test crates/db-tests/tests/crossmod.rs::a_dependencys_component_is_no_parameters_type; error P0201 -->
 - A component is one thing. An entity that carries it but lacks one of its parts reads
   that part's vars at their starting values, and the part is added when code first
   changes one [decided under the owner's delegation, 2026-11-13]. In archetype data a
@@ -161,11 +95,6 @@ not listed here is still open.
   `.Name?` on a component, the mod's or a dependency's, as on a `pub` trait (crossmod), and
   `if let purse = player.CoinPurse`; a `with` filter or `if let x: T with C` reaches a
   component a value may not carry too.) <!-- proof: ladder examples/scripts/02-coin/coin.pta; test e2e/manifold/tests/coin.rs::the_coin_end_to_end; test crates/db-tests/tests/review_sema_rules.rs::s12_a_copy_of_a_parameter_keeps_what_its_with_says; error P0212; test crates/db-tests/tests/crossmod.rs::t_a_dependencys_trait_is_asked_of_one_entity; test crates/ir-tests/tests/optional_chains.rs::an_entity_is_asked_for_a_component_it_may_not_carry; error P0229; ladder conformance/C2; test crates/db-tests/tests/audit_reads.rs::a_var_is_read_through_an_optional_chain -->
-- `var`s can be read anywhere, but only their own component changes them, through
-  `pub fn`. `pub var` opts out [C3]: any component of its mod changes it, through a
-  function the compiler makes for it, so the var's layout stays its component's own.
-  (Another entity's var is read since tower-defense, a needed component's since the
-  surface batch, and another mod reads a `pub var` since base-lib-2, below.) <!-- proof: test crates/db-tests/tests/tower_defense.rs::another_entitys_var_is_read; error P0213; test crates/db-tests/tests/x4_calls.rs::a_dependencys_pub_var_is_read_through_its_function; test crates/db-tests/tests/surface.rs::a_needed_components_vars_and_settings_are_read; test crates/db-tests/tests/review_sema_rules.rs::s12_reading_a_needed_component_s_var_builds; test crates/db-tests/tests/surface.rs::a_pub_var_is_changed_anywhere_in_its_own_mod -->
 - A component goes on the thing whose state it holds. Player data goes on the player
   archetype (Studio › Experience › Player components) [C1]. Logic that belongs to a whole
   world is a world component, reached as `world.KingOfTheHill` [M1]. (Not built yet: the studio's page; the player archetype's data lists them today.) <!-- proof: test e2e/manifold/tests/koth.rs::the_round_end_to_end; ladder examples/scripts/04-tower-defense/enemy.pta; ladder examples/scripts/02-coin/coin_purse.pta; not-built the studio's Player components page -->
@@ -206,202 +135,47 @@ not listed here is still open.
 
 ## Events and functions
 
-- One event concept: `event` declares, `emit` fires, `on` reacts. Engine events like
-  `use` are ordinary events. <!-- proof: test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; test e2e/manifold/tests/needs_across_mods.rs::a_component_needs_another_mods_and_hears_its_event -->
-- `emit` never runs handlers inside the call. They run after the emitting run, later in
-  the same tick or in the next one, each as a run of its own, so no handler sees half of
-  another run, and a failed run's events are dropped with the rest of it (A2)
-  [D4; timing agreed with the script-host-access engine spec, 2026-11-10]. <!-- proof: test e2e/manifold/tests/probes_predicted.rs::a_server_block_emits_and_starts_on_the_pressers_body; test crates/db-tests/tests/proofs_a_events.rs::emit_raises_the_event_and_runs_no_handler_inside_the_call; test e2e/manifold/tests/proofs_a_failed_runs.rs::a_failed_run_raises_spawns_and_tells_nothing -->
-- A handler whose code waits runs as a task its event starts, owned by its component,
-  as `start` of a function holding its body would: its first lines run when the task
-  system next runs, in the same tick or the next, in a run of their own. Paused, it is
-  a paused call like any other, through reloads and saves (M4) [decided under the owner's delegation, 2026-11-11]. <!-- proof: test e2e/manifold/tests/probes_server.rs::a_handler_that_waits_finishes_later; test crates/db-tests/tests/predicted.rs::a_handler_can_wait; test e2e/manifold/tests/proofs_e_waits.rs::a_handler_that_waits_is_paused_through_a_reload_and_a_save -->
-- An event a component emits reaches handlers in its own mod (`on hinge.opened` in a
-  component that needs the emitter, or `on opened` in the emitter itself), and handlers
-  in other mods only when it is a `pub event`, since across mods only `pub` things
-  exist (X4) [decided under the owner's delegation, 2026-11-10]. <!-- proof: test crates/db-tests/tests/x4_calls.rs::a_pub_component_and_its_pub_events_are_on_the_surface; test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; test e2e/manifold/tests/needs_across_mods.rs::a_component_needs_another_mods_and_hears_its_event -->
 - `pub fn` can be called by other scripts and by the wiring panel. (Not built yet: the wiring panel.) <!-- proof: test e2e/manifold/tests/needs_across_mods.rs::a_component_needs_another_mods_and_hears_its_event; test crates/db-tests/tests/internal_fn.rs::a_private_fn_is_still_its_components_alone; not-built the wiring panel -->
 - Your own entity's events are plain: `on use`. An event from something you hold is reached
   through its name: a needed component (`on health.died(by: Entity)`) or a setting that
   points at a placed thing (`on start_button.pressed`). `var` references aren't included,
   because they change at runtime; for spawned things, use `wait`. Anything else is
   connected in the wiring panel, which also lists connections made in code [T7]. (Not built yet: the wiring panel.) <!-- proof: test crates/db-tests/tests/tower_defense.rs::settings_point_at_placed_things_and_prefabs; test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; test crates/db-tests/tests/proofs_a_rules.rs::a_var_references_events_are_refused; error P0501; not-built the wiring panel -->
-- Event parameters are matched by position. The name is the creator's; an optional type
-  filters (`on use(player: Player)` runs only for players). The most specific handler runs,
-  and none runs if nothing fits. A value of the mod's own events narrows as an engine
-  event's does: where `died` gives `by: Entity`, `on health.died(by: Player)` runs for a
-  player's body, given the player [built 2026-12-05, r4/lang-small], and so does a value of
-  a trait's event (`on Alarm.rang(thing, by: Player, loud)`) [built 2026-12-05,
-  r5/lang-names]. Client code's handler of a `sync` event has nothing to narrow: a `sync`
-  event never carries an entity (C9, P0406), so a narrower type there is P0503. <!-- proof: test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; ladder examples/scripts/01-door/locked_door.pta; test crates/db-tests/tests/tower_defense.rs::an_event_carries_values; test crates/db-tests/tests/event_filters.rs::a_player_filters_a_value_of_the_mods_own_event; test crates/db-tests/tests/event_filters.rs::what_a_value_of_the_mods_own_event_cant_be; test crates/db-tests/tests/event_filters.rs::the_handler_for_players_takes_a_players_body_and_the_other_the_rest; test crates/db-tests/tests/event_filters.rs::a_handler_for_players_alone_runs_for_none_else; error P0503; test crates/db-tests/tests/event_filters_traits.rs::a_player_filters_a_value_of_a_traits_event; test crates/db-tests/tests/event_filters_traits.rs::what_a_value_of_a_traits_event_cant_be; test crates/db-tests/tests/event_filters_traits.rs::the_handler_for_players_takes_a_players_body_and_the_other_the_rest; test crates/db-tests/tests/event_filters_traits.rs::a_handler_for_players_alone_runs_for_none_else; test crates/db-tests/tests/event_filters_traits.rs::client_code_has_no_entity_of_a_sync_event_to_narrow -->
-- Handlers filter by type only; there is no `where` on handlers. A value condition is the
-  handler's first line (`if !… { return }`), which keeps "the most specific handler runs"
-  well defined and leaves room for the "not allowed" case. The compiler may still use an
-  opening guard to skip the handler cheaply [O3]. <!-- proof: test crates/db-tests/tests/proofs_a_rules.rs::a_handler_written_with_where_is_refused; no-code skipping a handler by its opening guard is an allowed optimisation -->
-- Arguments: the first is bare and the rest are labelled. Functions are named so the
-  first argument is obvious. Any word can be a label (`for: 5s`). The first may say its
-  parameter's name when that reads better (`aim.trace(within: 20m, hits: .blocks)`); any
-  other label on it is a mistake [decided under the owner's delegation, 2026-11-11]. A
-  function that takes a list of the same thing (`fn min(values: ..int)`) takes its
-  arguments bare [C12]. A labelled argument binds by its label, so a call or a struct
-  may leave out any parameter or field that has a default [D61.5, under C12; decided by
-  the owner, 2026-11-20, accepting the provisional call]. A mod's own function's
-  parameter takes a default (`group named: string = ""`), a value written out, filled in
-  at the call in the mod and in a dependent [built 2026-11-20, base-lib-3, below]; so do
-  the host's functions, struct fields and enum cases' values. `Part.turn(axis, to:,
-  over:)` turns evenly when no `ease` is given: the prelude's `ease` defaults to
-  `.linear` [the owner's decision, 2026-12-04]. <!-- proof: test crates/db-tests/tests/part_turn.rs::a_turn_without_its_ease_turns_evenly; ladder conformance/D16; ladder examples/scripts/12-frost-staff/mistakes/f2.pta; ladder examples/scripts/08-grapple/grapple.pta; test crates/db-tests/tests/review_sema_rules.rs::s12_labels_out_of_order_are_one_error_that_says_so; test crates/db-tests/tests/review_sema_rules.rs::d61_a_labelled_argument_skips_the_defaults_before_it; test crates/db-tests/tests/review_sema_rules.rs::d61_a_default_fills_the_call_that_leaves_it_out; test crates/db-tests/tests/lang_core_1.rs::values_given_bare_run_compiled; test crates/db-tests/tests/x4_calls.rs::a_dependencys_default_fills_the_call; test crates/patina-syntax/tests/review_names.rs::sy12_labels_fields_and_cases_may_be_any_word; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles; test crates/db-tests/tests/audit_calls.rs::a_labelled_first_argument_binds_by_its_label; test crates/db-tests/tests/audit_calls.rs::what_a_labelled_first_argument_still_refuses -->
-- A call with three or more labelled arguments keeps the form its author wrote, on one
-  line or one argument per line, up to the line width (100 characters of code). Past the
-  width it always goes one per line. Labels are dimmed [decided by the owner,
-  2026-11-21, replacing "the formatter puts one per line"]. The formatter reads one
-  argument per line when any argument or the `)` starts a line (a line break after the
-  `(` included). The language server gives labels as their own semantic tokens (`label`), which the editor dims [built 2026-12-05]. <!-- proof: test crates/patina-syntax/tests/format_rules.rs::r1_three_labels_on_one_line_stay_there; test crates/patina-syntax/tests/format_rules.rs::r1_past_the_width_goes_one_per_line; test crates/patina-syntax/tests/format_rules.rs::r1_a_line_break_after_the_paren_means_one_per_line; test crates/patina/tests/lsp_tokens.rs::labels_and_enum_values_are_their_own_tokens; test crates/patina/tests/lsp_tokens.rs::a_file_in_no_mod_is_coloured_from_its_tree -->
+- An event that gives an entity narrows to a player's body: where `died` gives
+  `by: Entity`, `on health.died(by: Player)` runs for a player's body, given the player
+  [built 2026-12-05, r4/lang-small], and so does a value of a trait's event
+  (`on Alarm.rang(thing, by: Player, loud)`) [built 2026-12-05, r5/lang-names]. Client
+  code's handler of a `sync` event has nothing to narrow: a `sync` event never carries an
+  entity (C9, P0406), so a narrower type there is P0503. <!-- proof: test e2e/manifold/tests/door.rs::the_locked_door_end_to_end; ladder examples/scripts/01-door/locked_door.pta; test crates/db-tests/tests/tower_defense.rs::an_event_carries_values; test crates/db-tests/tests/event_filters.rs::a_player_filters_a_value_of_the_mods_own_event; test crates/db-tests/tests/event_filters.rs::what_a_value_of_the_mods_own_event_cant_be; test crates/db-tests/tests/event_filters.rs::the_handler_for_players_takes_a_players_body_and_the_other_the_rest; test crates/db-tests/tests/event_filters.rs::a_handler_for_players_alone_runs_for_none_else; error P0503; test crates/db-tests/tests/event_filters_traits.rs::a_player_filters_a_value_of_a_traits_event; test crates/db-tests/tests/event_filters_traits.rs::what_a_value_of_a_traits_event_cant_be; test crates/db-tests/tests/event_filters_traits.rs::the_handler_for_players_takes_a_players_body_and_the_other_the_rest; test crates/db-tests/tests/event_filters_traits.rs::a_handler_for_players_alone_runs_for_none_else; test crates/db-tests/tests/event_filters_traits.rs::client_code_has_no_entity_of_a_sync_event_to_narrow -->
+- `Part.turn(axis, to:, over:)` turns evenly when no `ease` is given: the prelude's
+  `ease` defaults to `.linear` [the owner's decision, 2026-12-04]. The host's functions,
+  struct fields and enum cases' values take defaults as a mod's own do [built 2026-11-20,
+  base-lib-3]. <!-- proof: test crates/db-tests/tests/part_turn.rs::a_turn_without_its_ease_turns_evenly; ladder conformance/D16; ladder examples/scripts/12-frost-staff/mistakes/f2.pta; ladder examples/scripts/08-grapple/grapple.pta; test crates/db-tests/tests/review_sema_rules.rs::s12_labels_out_of_order_are_one_error_that_says_so; test crates/db-tests/tests/review_sema_rules.rs::d61_a_labelled_argument_skips_the_defaults_before_it; test crates/db-tests/tests/review_sema_rules.rs::d61_a_default_fills_the_call_that_leaves_it_out; test crates/db-tests/tests/lang_core_1.rs::values_given_bare_run_compiled; test crates/db-tests/tests/x4_calls.rs::a_dependencys_default_fills_the_call; test crates/patina-syntax/tests/review_names.rs::sy12_labels_fields_and_cases_may_be_any_word; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles; test crates/db-tests/tests/audit_calls.rs::a_labelled_first_argument_binds_by_its_label; test crates/db-tests/tests/audit_calls.rs::what_a_labelled_first_argument_still_refuses -->
 - Calls default sensibly (`play_sound` plays from the entity). <!-- proof: test e2e/manifold/tests/door.rs::the_locked_door_end_to_end -->
-- Early exit is `if … { return }`. There is no `guard`. <!-- proof: ladder examples/scripts/06-crops/nightbloom.pta; no-code there is no guard keyword to build -->
-- The two arrows have one meaning each. `->` points at a type: `fn spend(amount: int) -> bool`.
-  `=>` points at a value and reads as "gives": match arms, closures
-  (`foe => foe.PathFollower.progress`, with the parameter type taken from the list) and
-  one-line functions (`pub fn progress() -> float => mover.progress`) [T2]. <!-- proof: test crates/syntax-tests/tests/tower_syntax.rs::a_closure_is_its_names_and_what_it_gives; test crates/syntax-tests/tests/tower_syntax.rs::an_arm_is_not_a_closure; ladder examples/scripts/04-tower-defense/tower.pta -->
-- A one-line `=>` function is a body like any other: it is checked and run, and its
-  value is the result [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/review_sema_flow.rs::s5_a_one_line_function_runs_its_value; test crates/db-tests/tests/review_sema_flow.rs::s5_a_one_line_function_is_checked; test crates/db-tests/tests/review_sema_flow.rs::s5_a_one_line_function_gives_its_value; test e2e/manifold/tests/worlds.rs::a_counter_reaches_its_realms_own_tally -->
-- Things are worked out left to right as written: operands, arguments, list items and a
-  struct literal's fields. A value is what it was when it was worked out, so a later
-  operand that changes a local does not change an earlier one. In `x op= e`, `e` is
-  worked out first; then `x` is read and the operator applied, so `x` is never held
-  across a call or a wait [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/ir-tests/tests/review_values.rs::a_later_operand_does_not_change_an_earlier_one; test crates/ir-tests/tests/review_wait_values.rs::a_compound_assignment_from_a_call_that_waits_applies_its_operator; test crates/db-tests/tests/review_sema_flow.rs::ir_f12_a_struct_literal_s_values_are_worked_out_as_written -->
-- A call on another entity sees what the caller has done to its own entity so far, and
-  the caller sees what the call did, the callee's changes to the caller's entity
-  included. A call that fails leaves both as they were before it
-  [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/access.rs::a_call_onto_the_callers_own_entity_still_shares_its_vars; test crates/db-tests/tests/access.rs::a_callee_that_may_touch_what_the_caller_holds_still_shares_its_frames; test e2e/manifold/tests/proofs_e_calls.rs::a_failed_call_on_another_entity_leaves_both_as_they_were -->
 
 ## Types and values
 
-- Types are inferred from starting values but always enforced. Numbers are `int` and
-  `float`. <!-- proof: test crates/patina-manifold/tests/sema_check.rs::the_counter_checks; test crates/patina-manifold/tests/sema_check.rs::adding_a_string_to_an_int_points_at_the_string -->
-- A `var`'s starting value, a setting's default and a struct field's default are values
-  written out (P0409): a number with its unit, a string, a bool, `none` or an enum case (a
-  setting may also name an asset or `entity.model.part("name")`). Anything worked out is
-  set in code [recorded to match the compiler, 2026-11-20]. <!-- proof: test crates/patina-manifold/tests/sema_review_items.rs::s4_a_field_s_default_is_checked_where_it_is_written; test crates/db-tests/tests/review_sema_rules.rs::s12_a_member_whose_declaration_failed_is_one_error; error P0409; ladder examples/scripts/01-door/hinge.pta -->
-- Operators are symbols: `!`, `&&`, `||`. <!-- proof: test crates/syntax-tests/tests/tower_syntax.rs::arithmetic_and_comparisons_read_as_before; ladder examples/scripts/04-tower-defense/waves.pta -->
-- Units are part of numbers: time `ms s min h d` and `t` (ticks), angle `deg rad turn`,
-  distance `m cm`, and rates by division (`m/s`; an angle over a time, `180deg/s` or
-  `0.5turn/s`, is a spin, kept in radians a second, built 2026-12-04, and written `spin`
-  as a type [the owner's decision, 2026-12-04]). A bare `0` works for any unit. Game time
-  is an API, not a unit (`on dawn`, `world.clock.now > 20:00`) [`h` and `d` listed to
-  match the compiler, 2026-11-20]. A block timer's interval counts in ticks (`on every
-  20t`, blocks-1b, below); a time or a rate counted in ticks anywhere else (`wait 20t`,
-  `2/t`) is refused, P0902: how long a tick lasts is the world's (blocks-1b: ticks are
-  taken only in a block timer's interval, the owner's decision of 2026-11-20). <!-- proof: test crates/db-tests/tests/blocks_1b.rs::a_block_timer_in_ticks_is_the_engines_count_of_ticks; test crates/db-tests/tests/spin.rs::a_spin_is_kept_in_radians_a_second; test crates/db-tests/tests/spin.rs::a_spin_for_a_time_is_an_angle; test crates/db-tests/tests/spin.rs::a_spin_and_an_angle_do_not_add; test crates/db-tests/tests/spin.rs::a_spin_is_written_spin; ladder conformance/D10; test crates/db-tests/tests/review_sema_numbers.rs::s9_a_plain_number_where_a_quantity_is_wanted_is_offered_its_own_unit; test crates/patina-syntax/tests/src/lex_test.rs::quantities_and_errors; ladder examples/scripts/03-minigame/mistakes/m2.pta; test crates/db-tests/tests/blocks_1b.rs::ticks_are_refused_outside_a_block_timer_and_when_not_whole; test crates/db-tests/tests/lang_core_3.rs::a_rate_a_tick_is_refused_with_words; error P0902; test crates/db-tests/tests/audit_values.rs::a_syntax_error_in_a_value_is_said_once; test crates/db-tests/tests/audit_values.rs::a_known_unit_and_a_remainder_still_read -->
-- `2/s` is a rate: a number over a time is a rate, a number over a rate is a time, and a
-  rate times a time is a number [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/tower_defense.rs::a_rate_and_a_time; ladder examples/scripts/04-tower-defense/mistakes/t1.pta -->
-- `+=`, `-=`, `*=` and `/=` exist; `++` and `--` don't [C6]. <!-- proof: test crates/patina-manifold/tests/sema_check.rs::the_counter_checks; test crates/db-tests/tests/review_sema_numbers.rs::s9_a_quantity_is_scaled_by_a_plain_number; test crates/patina-syntax/tests/src/lib_test.rs::rejected_syntax_is_refused -->
-- `round(x)`, `floor(x)` and `ceil(x)` make a plain float a whole number; `round`
-  takes halves away from zero, exactly, for every float. A quantity is made plain first
-  (`round(t / 1s)`), and a value past the largest int saturates [decided under the
-  owner's delegation, 2026-11-11]. <!-- proof: test crates/ir-tests/tests/review_values.rs::round_is_exact_at_its_edges; ladder examples/scripts/05-auction-house/mistakes/a2.pta; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles; test crates/ir-tests/tests/proofs_a_values.rs::floor_and_ceil_run_and_a_float_past_an_int_saturates -->
-- `/` always divides exactly: `7 / 2` is 3.5. Whole-number division is `div` (`//` is a
-  comment) and the remainder is `%`; both round down, towards minus infinity, so
-  `-1 div 16` is -1 and `-1 % 16` is 15 and grid maths works at negative coordinates. A
-  float never quietly becomes an int: the checker offers `div`, `round`, `floor` or `ceil`,
-  and `x /= 2` on an int is the same error. Units carry through (`8min / 2` is `4min`,
-  `10m / 2s` is `5 m/s`, `30s / 10s` is `3.0`). There is no percent unit: fractions are
-  plain decimals (`let fee = 0.05`) [B8]. <!-- proof: test crates/db-tests/tests/float_to_int.rs::a_float_given_to_an_int_is_offered_a_whole_number; ladder conformance/D17; test crates/db-tests/tests/review_sema_numbers.rs::s9_slash_divides_exactly; test crates/db-tests/tests/review_sema_numbers.rs::s9_a_float_from_slash_does_not_become_an_int; test crates/patina-manifold/tests/sema_check.rs::exact_division_is_not_whole_number_division; test crates/patina-ir/tests/opt.rs::a_power_of_two_is_a_shift_and_a_mask; error P0304 -->
-- Numbers follow B8 as written. An int used where a float is wanted in arithmetic becomes
-  that float. A quantity over or times a plain number keeps its unit (`8min / 2`,
-  `t *= 2`, `t *= 2.0`); `x /= 2.0` on a float is fine; `t *= 2s` is an error. A bare
-  `0` or a whole number is accepted where a float or a quantity's `0` is wanted in a
-  starting value, as it is in a body; negative literals work in every starting value,
-  and the smallest int can be written
-  [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/review_sema_numbers.rs::s9_a_quantity_is_scaled_by_a_plain_number; test crates/db-tests/tests/review_sema_numbers.rs::s9_a_quantity_is_not_scaled_by_a_quantity; test crates/db-tests/tests/review_sema_numbers.rs::s9_the_smallest_int_can_be_written; test crates/patina-manifold/tests/sema_review_items.rs::s4_a_field_s_default_may_be_negative_a_case_or_none; test crates/db-tests/tests/review_sema_numbers.rs::s9_slash_divides_exactly -->
-- `int` arithmetic that overflows fails the run: `+`, `-`, `*`, `-x` and `div` past
-  the largest or smallest int are a run failure (A2) like `div` by zero, reported in
-  `/scripts problems` with the source line, undone, and counted as a strike. It is the
-  same in development and release builds and on native and browser hosts. Silent
-  wrapping would corrupt game state quietly, and behaviour that differed between dev
-  and release would break replays and determinism, which depend on every machine
-  running the same code the same way [decided under the owner's delegation,
-  2026-11-10]. On the browser host an overflow in a mod is a reported problem as on a
+- Manifold's tick unit `t` counts only in a block timer's interval (`on every 20t`,
+  blocks-1b, below); a time or a rate counted in ticks anywhere else (`wait 20t`, `2/t`)
+  is P0902, since how long a tick lasts is the world's (the owner's decision of
+  2026-11-20). Game time is an API, not a unit (`on dawn`, `world.clock.now > 20:00`). <!-- proof: test crates/db-tests/tests/blocks_1b.rs::a_block_timer_in_ticks_is_the_engines_count_of_ticks; test crates/db-tests/tests/spin.rs::a_spin_is_kept_in_radians_a_second; test crates/db-tests/tests/spin.rs::a_spin_for_a_time_is_an_angle; test crates/db-tests/tests/spin.rs::a_spin_and_an_angle_do_not_add; test crates/db-tests/tests/spin.rs::a_spin_is_written_spin; ladder conformance/D10; test crates/db-tests/tests/review_sema_numbers.rs::s9_a_plain_number_where_a_quantity_is_wanted_is_offered_its_own_unit; test crates/patina-syntax/tests/src/lex_test.rs::quantities_and_errors; ladder examples/scripts/03-minigame/mistakes/m2.pta; test crates/db-tests/tests/blocks_1b.rs::ticks_are_refused_outside_a_block_timer_and_when_not_whole; test crates/db-tests/tests/lang_core_3.rs::a_rate_a_tick_is_refused_with_words; error P0902; test crates/db-tests/tests/audit_values.rs::a_syntax_error_in_a_value_is_said_once; test crates/db-tests/tests/audit_values.rs::a_known_unit_and_a_remainder_still_read -->
+- An overflow in a mod is reported in `/scripts problems` with the source line,
+  undone, and counted as a strike. On the browser host it is a reported problem as on a
   native one: the browser's wasm backend recovers the failed run's instance, a fresh
-  instance of the same component set back to the image `start` left
-  (`memory = "scratch"`), so the mod and the session carry on [R8-1; decided (owner,
-  2026-12-05)]. <!-- proof: test e2e/manifold/tests/probes_server.rs::each_int_operator_overflows_as_a_fault; test crates/patina-ir/tests/overflow.rs::addition_faults_past_either_end; test crates/patina-ir/tests/overflow.rs::compound_assignment_and_negation_fault_too; test e2e/manifold/tests/counter.rs::the_click_counter_end_to_end; test e2e/manifold/tests/proofs_r8_harness_browser_overflow.rs::an_int_overflow_fails_the_run_on_the_browser_host -->
-- Assets are literals: `@base:door_creak`. <!-- proof: ladder examples/scripts/01-door/mistakes/k1.pta; test e2e/manifold/tests/door.rs::the_locked_door_end_to_end -->
-- `text` is for player-facing words: it is collected for translation automatically, and
-  `{count}` becomes a variable. `string` is internal and never translated [C11]. (Built
-  since screens-text-1, below: a float and a `time` in text, for the reader; since
-  text-areas, a distance, a speed, an acceleration and a rate, as the number for the
-  reader and the unit. A bool never goes in text, P0328: the owner's decision of
-  2026-12-04, under "Text shown to players and a zone's area" below.) <!-- proof: test crates/db-tests/tests/text_per_reader.rs::text_is_its_message_and_the_build_writes_its_catalog; test crates/db-tests/tests/text_per_reader.rs::floats_and_times_are_written_for_the_reader; test crates/db-tests/tests/text_per_reader.rs::a_quantity_reads_as_its_number_then_its_unit; test crates/db-tests/tests/text_per_reader.rs::a_bool_never_goes_into_text; error P0328 -->
-- Text knows the escapes `\n`, `\t`, `\"`, `\\`, `\{`, `\}` and `\u{hex}`; any other is
-  an error at the escape. A backslash never continues text onto the next line, and text
-  that never closes on its line is one error. A `}` with nothing to close is text. Text
-  inside `{…}` is a literal of its own with the same rules
-  [decided under the owner's delegation, 2026-11-11; the last two, 2026-11-12]. <!-- proof: test crates/patina-syntax/tests/review_strings.rs::sy5_the_known_escapes_give_their_characters; test crates/patina-syntax/tests/review_strings.rs::sy5_an_unknown_escape_is_an_error_at_the_escape; test crates/patina-syntax/tests/review_strings.rs::sy9_a_backslash_never_carries_text_onto_the_next_line; test crates/patina-syntax/tests/review_strings.rs::text_with_no_closing_quote_is_one_error_at_the_quote; test crates/patina-syntax/tests/review_strings.rs::sy8_the_end_of_a_literal_and_of_each_interpolation; test crates/patina-syntax/tests/review_strings.rs::sy5_escapes_are_checked_wherever_a_string_stands -->
-- "Maybe nothing" is `Type?` with `none`, `if let`, `?.` and `??`. An optional chain gives
-  an optional: `player.team(Party)?.players` is a `[Player]?`, the members after a `?.` go
-  on in the chain (`foes.first?.Health.current` is a `float?`), and a member that is
-  optional itself is not wrapped again [F11; decided 2026-12-04, built in gaps-optionals]. <!-- proof: test crates/patina-ir/tests/optional_vars.rs::optional_vars_are_written_and_read; test crates/db-tests/tests/tags_and_cues.rs::particles_give_a_cue_too_and_an_optional_cue_stops_through_question_dot; ladder examples/scripts/04-tower-defense/mistakes/t3.pta; test crates/patina-ir/tests/optional_chains.rs::an_optional_chain_gives_an_optional_and_goes_on_to_its_end; test crates/patina-ir/tests/optional_chains.rs::what_a_chain_does_not_take; ladder conformance/F11; ladder conformance/T8 -->
-- A member of an optional used as if it were there is one error (P0329) for every kind of
-  optional, and each `T?` knows why it might be none, so the message can say it
-  ("`target` might be none: there may be no enemy in range"). An optional in arithmetic is
-  P0311, and one given where a plain value is wanted P0301, as any value of the wrong
-  type is. `x?.Component?.f()` calls through an entity that may be missing and a
-  component it may not carry [decided under the owner's delegation, 2026-11-14; the
-  codes corrected to the compiler, 2026-11-20]. (`.Component?` is built since
-  gaps-optionals; a name that is no component or `pub` trait there is P0229, and `?.` on a
-  value always there P0327.) <!-- proof: test crates/db-tests/tests/tower_defense.rs::t3_a_value_that_might_be_none; test crates/patina-ir/tests/strings.rs::a_split_list_keeps_the_list_rules; error P0329; test crates/ir-tests/tests/optional_chains.rs::an_entity_is_asked_for_a_component_it_may_not_carry; error P0229; error P0327; test crates/db-tests/tests/proofs_a_rules.rs::an_optional_in_arithmetic_is_p0311; error P0311 -->
-- Every type has an optional, plain values included (`int?`, `time?`, `Entity?`): a
-  value where a `T?` is wanted is there, `if let`, `??` (with a value, `return` or
-  `fail`) and `?.` read one, and an upgrade's `old.x` is an ordinary `T?`. Underneath, a
-  `T?` whose `T` has a value it never takes (a task's id 0, an enum's -1, a placed
-  thing's 0) is carried as a `T`; any other carries whether it is there first. A
-  component var of any plain type, `string`, `text`, `Moment`, `Player` or a placed
-  thing may be optional [decided under the owner's delegation, 2026-11-11; built
-  2026-11-19, lang-core-1]; an upgrade's `old` doesn't read an optional var's older copy
-  [lang-core-1; decided by the owner, 2026-11-20, accepting the provisional call]. A var
-  that may be `none` of an enum is, to the engine, the enum or nothing [decided under
-  the owner's delegation, 2026-11-13]. <!-- proof: test crates/patina-ir/tests/optional_vars.rs::optional_vars_are_written_and_read; test crates/db-tests/tests/lang_core_1.rs::optional_vars_of_any_type_are_saved_and_read_back; test crates/db-tests/tests/review_backend_values.rs::bk3_an_optional_enum_starts_as_none_and_is_declared_as_one; test e2e/manifold/tests/lang_core_1.rs::optional_vars_and_struct_defaults_through_a_save_and_a_load; test crates/db-tests/tests/lang_core_1.rs::an_upgrade_cant_read_an_optional_vars_older_copy -->
-- `match` uses `=>`, `none =>` and `else =>`. Matching on a name narrows it in each arm.
-  `match` can produce a value. The formatter aligns arrows, and if any arm needs braces,
-  every arm gets them. A run of arms aligns its arrows, `else =>` included; an arm much
-  wider than the others starts a new run, so short arms keep their arrows close, as
-  gofmt does [decided by the owner, 2026-11-21]. Two arms in a row whose patterns are
-  both at most 20 characters align; otherwise an arm 2.5 times the run's width, or a
-  2.5th of it, starts a run. `_` only skips a value. <!-- proof: test crates/patina-ir/tests/match_full.rs::none_is_an_arm_of_a_value_that_may_be_none; test crates/patina-syntax/tests/format_rules.rs::r2_arrows_line_up; test crates/patina-syntax/tests/format_rules.rs::r2_a_much_wider_arm_starts_a_new_run; test crates/patina-syntax/tests/format_rules.rs::r2_patterns_up_to_twenty_wide_always_align; test crates/patina-syntax/tests/format_rules.rs::r2_a_wider_arm_within_the_ratio_joins_the_run; test crates/patina-syntax/tests/format_rules.rs::r3_one_arm_with_statements_braces_them_all -->
-- Every `match` covers every case, statements included; `else => {}` says the rest do
-  nothing, and a quick fix adds missing arms. Values without a fixed set of cases need
-  `else`. A match on another mod's enum always needs `else`, so adding a case to a
-  `pub enum` is a compatible change [O1]. <!-- proof: test crates/patina-ir/tests/match_full.rs::what_a_match_in_full_refuses; test crates/db-tests/tests/quests_sema.rs::a_guarded_arm_does_not_cover_its_case; test crates/patina/tests/lsp_editing.rs::the_quick_fixes_add_missing_arms_and_sync; test crates/db-tests/tests/freeze.rs::a_match_on_another_mods_enum_needs_else; error P0712; error P0715 -->
-- Function bodies in `{ }` give their result with `return`; ending one with a bare value
-  is an error with a quick fix. One-line functions use `=>`. An `if` or `match` used as a
-  value gives each branch's last expression [O2]. A function that gives a value ends
-  every path in `return` or `fail`: an `if` with an `else`, an `if let` with one, and a
-  `match` whose arms all leave count [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/review_sema_rules.rs::s12_a_function_gives_its_value_on_every_path_not_only_its_last_line; test crates/db-tests/tests/review_sema_rules.rs::s12_a_bare_last_value_is_one_error_with_its_fix; test crates/ir-tests/tests/review_values.rs::a_later_operand_does_not_change_an_earlier_one; error P0319 -->
-- Value filters are a plain `if`, plus `where` on match arms. `where` is never allowed in
-  type aliases. <!-- proof: test crates/patina-ir/tests/match_full.rs::a_where_on_a_success_arm_is_read; test crates/patina-ir/tests/match_full.rs::none_is_an_arm_of_a_value_that_may_be_none; test crates/patina-syntax/tests/gaps_parser.rs::where_is_never_part_of_a_type_alias -->
-- Enum values are lowercase. `.countdown` is enough wherever the type is already known;
-  the full name (`Phase.waiting`) is needed only where nothing says which enum. Enum
-  values have their own colour in the editor [M5]: the language server gives them as their own semantic tokens (`enumMember`) [built 2026-12-05]. <!-- proof: test crates/db-tests/tests/review_sema_names.rs::s11_types_are_capitalized_and_values_lowercase_wherever_declared; ladder examples/scripts/03-minigame/mistakes/m1.pta; test crates/db-tests/tests/day.rs::the_day_reads_and_a_named_time_of_day; error P0209; test crates/patina/tests/lsp_tokens.rs::labels_and_enum_values_are_their_own_tokens; test crates/patina/tests/lsp_tokens.rs::a_file_in_no_mod_is_coloured_from_its_tree -->
-- Enum cases can carry named values: `too_poor(need: int)`, `item(kind: Item, count: int)`.
-  You make one like a function call, with the first value bare and the rest labelled:
-  `.item(@base:iron_sword, count: 3)`. A match gives the values in order, under names you
-  choose: `.too_poor(need) =>`. `_` skips a value. Cases without values compare with `==`,
-  beside cases that carry values too (`reason == .gone`).
-  In the inspector, an enum setting is a dropdown with fields for the chosen case [A3]. (Not built yet: the inspector's dropdown.) <!-- proof: test crates/patina-ir/tests/fail_values.rs::a_cases_values_reach_the_arm_that_names_them; test crates/patina-ir/tests/match_full.rs::patterns_inside_a_cases_values_test_and_name_them; test crates/db-tests/tests/auction_sema.rs::failing_with_values; test crates/patina-ir/tests/optional_chains.rs::a_case_without_values_compares_beside_cases_with_values; test crates/patina-ir/tests/optional_chains.rs::a_case_with_values_and_two_values_still_do_not_compare; ladder conformance/A3; not-built the inspector's dropdown with fields for an enum setting -->
-- `match` takes a case's values apart by position (`.go(steps, fast) => …`, `_` for one
-  not wanted, a label where one is written), and matches an entity by what it is
-  (`Player =>`, `who: Player =>`, with `else` required). An arm may add `where`, take a
-  case's values apart with patterns of their own, match literals (ints, bools and
-  strings), match `Entity with X`, and `none =>` matches a missing value [decided under
-  the owner's delegation, 2026-11-14; built 2026-11-19, lang-core-1]. A float or a
-  quantity isn't matched (compare with `if`). A name arm, `Entity` and `e: Entity` (with
-  no `with` or `where`) take the rest, as `else` does; over a `T?` they take the rest
-  inside, not `none`. `where` on `else` or `_` is refused (P0717), and a pattern inside
-  a case's value can't bind a unique value (P0719) [lang-core-1; decided by the owner,
-  2026-11-20, accepting the provisional call]. <!-- proof: test crates/patina-ir/tests/match_full.rs::literal_arms_take_their_values; test crates/patina-ir/tests/match_full.rs::patterns_inside_a_cases_values_test_and_name_them; test crates/ir-tests/tests/match_full.rs::entity_arms_test_what_it_carries; test crates/patina-ir/tests/match_full.rs::what_a_match_in_full_refuses; error P0717; error P0903; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles -->
-- A case's values may have defaults (`failed(reason: Fail = .other)`), so `.failed` is
-  `.failed(.other)` [decided under the owner's delegation, 2026-11-16]. <!-- proof: test crates/db-tests/tests/creatures_run.rs::a_stopped_task_runs_its_defers_innermost_first; test crates/db-tests/tests/creatures_check.rs::failed_is_failed_other; test crates/db-tests/tests/proofs_a_rules.rs::a_mods_own_enum_takes_a_default_on_a_cases_value -->
+  instance of the same component set back to the image `start` left (`memory =
+  "scratch"`), so the mod and the session carry on [R8-1; decided (owner, 2026-12-05)]. <!-- proof: test e2e/manifold/tests/probes_server.rs::each_int_operator_overflows_as_a_fault; test crates/patina-ir/tests/overflow.rs::addition_faults_past_either_end; test crates/patina-ir/tests/overflow.rs::compound_assignment_and_negation_fault_too; test e2e/manifold/tests/counter.rs::the_click_counter_end_to_end; test e2e/manifold/tests/proofs_r8_harness_browser_overflow.rs::an_int_overflow_fails_the_run_on_the_browser_host -->
+- A component var of any plain type, `string`, `text`, `Moment`, `Player` or a placed
+  thing may be optional, and a placed thing's id 0 is its niche [decided under the
+  owner's delegation, 2026-11-11; built 2026-11-19, lang-core-1]; an upgrade's `old`
+  doesn't read an optional var's older copy [lang-core-1; decided by the owner,
+  2026-11-20]. A var that may be `none` of an enum is, to the engine, the enum or nothing
+  [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/patina-ir/tests/optional_vars.rs::optional_vars_are_written_and_read; test crates/db-tests/tests/lang_core_1.rs::optional_vars_of_any_type_are_saved_and_read_back; test crates/db-tests/tests/review_backend_values.rs::bk3_an_optional_enum_starts_as_none_and_is_declared_as_one; test e2e/manifold/tests/lang_core_1.rs::optional_vars_and_struct_defaults_through_a_save_and_a_load; test crates/db-tests/tests/lang_core_1.rs::an_upgrade_cant_read_an_optional_vars_older_copy -->
+- In the inspector, an enum setting is a dropdown with fields for the chosen case
+  [A3]. (Not built yet: the inspector's dropdown.) <!-- proof: test crates/patina-ir/tests/fail_values.rs::a_cases_values_reach_the_arm_that_names_them; test crates/patina-ir/tests/match_full.rs::patterns_inside_a_cases_values_test_and_name_them; test crates/db-tests/tests/auction_sema.rs::failing_with_values; test crates/patina-ir/tests/optional_chains.rs::a_case_without_values_compares_beside_cases_with_values; test crates/patina-ir/tests/optional_chains.rs::a_case_with_values_and_two_values_still_do_not_compare; ladder conformance/A3; not-built the inspector's dropdown with fields for an enum setting -->
+- `match` matches an entity by what it is (`Player =>`, `who: Player =>`, with `else`
+  required), and an arm may match `Entity with X`. `Entity` and `e: Entity` (with no
+  `with` or `where`) take the rest, as `else` does [decided under the owner's delegation,
+  2026-11-14; built 2026-11-19, lang-core-1]. <!-- proof: test crates/patina-ir/tests/match_full.rs::literal_arms_take_their_values; test crates/patina-ir/tests/match_full.rs::patterns_inside_a_cases_values_test_and_name_them; test crates/ir-tests/tests/match_full.rs::entity_arms_test_what_it_carries; test crates/patina-ir/tests/match_full.rs::what_a_match_in_full_refuses; error P0717; error P0903; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles -->
 - `==` compares assets by their key, and entities (an `Entity?` with an `Entity` too) by
   their lasting ids [decided under the owner's delegation, 2026-11-16]. <!-- proof: test crates/db-tests/tests/creatures_run.rs::a_task_waits_with_its_frames_and_its_wake; test crates/db-tests/tests/creatures_check.rs::entities_and_items_compare; test crates/ir-tests/tests/proofs_a_values.rs::assets_compare_by_their_key_at_run_time -->
 
@@ -417,31 +191,16 @@ not listed here is still open.
 
 ## Failure
 
-- A function that can fail says so in its signature, and with what:
-  `-> Item fails BuyError`, or `fails NotEnough` when it gives nothing back. The error is an
-  ordinary enum. `fail .gone` stops the function with that reason [A1]. <!-- proof: test crates/patina-ir/tests/fail_values.rs::a_cases_values_reach_the_arm_that_names_them; test crates/db-tests/tests/auction_sema.rs::failing_with_values -->
-- Callers must handle a failure; dropping the result is an error. There are three ways:
-  - `match` every case: the success is a type arm (`kind: Item =>`), and a match on a
-    failure must be complete;
-  - `??` as "or else", the same as for `none`: `?? return`, or `?? fail .bag_full` to
-    substitute a reason;
-  - `try`, which passes the failure up unchanged.
-  After `try x` or a wait, `??` handles what it gives (see "Time and waiting").
-  `if let` takes the success alone. It is checked as the `match` it means: a success arm
-  and `else` [built 2026-11-16]. <!-- proof: test crates/db-tests/tests/auction_sema.rs::items_in_the_prelude; test crates/patina-ir/tests/fail_values.rs::a_cases_values_reach_the_arm_that_names_them; test crates/patina-ir/tests/fail_values.rs::or_else_drops_what_a_failure_carries; test crates/db-tests/tests/review_sema_rules.rs::s12_if_let_over_a_call_that_can_fail_takes_its_success; error P0703 -->
-- Use `Type?` when there's nothing to explain, and `fails` when the reasons differ. Event
-  handlers can't fail; they handle failures themselves. <!-- proof: no-code choosing `T?` or `fails` is guidance; test crates/db-tests/tests/proofs_a_rules.rs::an_event_handler_that_fails_is_refused -->
 - An action the host refuses fails the run at the call when the refusal can be known
   then (the mod lacks the permission, the target is not its own): the run is undone
   and the problem names the line and the reason. A refusal only the host's later
   apply step can see (the target went away in between) is reported in the script log
   as a warning, since the run that asked has already succeeded
   [decided under the owner's delegation, 2026-11-10]. <!-- proof: test e2e/manifold/tests/coin.rs::a_refused_op_fails_the_run_at_the_call; test e2e/manifold/tests/proofs_r7_3_world.rs::a_refusal_seen_only_at_the_apply_is_a_warning_and_undoes_nothing -->
-- Every host call's answer is read: a refusal fails the run at the line, with what was
-  refused and the engine's reason. One answer is not a refusal: a sound the engine drops
-  because the tick's sound budget is spent. The call returns normally, the handler's
-  changes stand, and nothing is logged for the drop, so a dropped sound never undoes
-  gameplay [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/review_backend_refusals.rs::bk8_a_refused_tell_fails_the_run; test crates/db-tests/tests/review_backend_refusals.rs::bk8_a_refused_sound_fails_the_run; test crates/db-tests/tests/review_backend_refusals.rs::bk8_a_rate_limited_sound_is_dropped_and_the_run_goes_on -->
+- A sound the engine drops because the tick's sound budget is spent is no refusal:
+  the call returns normally, the handler's changes stand, and nothing is logged for the
+  drop, so a dropped sound never undoes gameplay [decided under the owner's delegation,
+  2026-11-13]. <!-- proof: test crates/db-tests/tests/review_backend_refusals.rs::bk8_a_refused_tell_fails_the_run; test crates/db-tests/tests/review_backend_refusals.rs::bk8_a_refused_sound_fails_the_run; test crates/db-tests/tests/review_backend_refusals.rs::bk8_a_rate_limited_sound_is_dropped_and_the_run_goes_on -->
 - A pause the engine refuses is the engine's to report: it cancels the task and names
   the refused wait. The compiled code undoes the stretch just resumed and returns, so
   one refusal is one problem and the task gets its clean-up resume. The rule behind
@@ -455,33 +214,21 @@ not listed here is still open.
   and for one mod in one tick half an inbox of events (4,096) and 1 MiB of arguments.
   A raise past either is a refusal and fails the run at that raise
   [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/db-tests/tests/review_backend_refusals.rs::a_refused_raise_names_the_engines_reason; test crates/db-tests/tests/review_backend_refusals.rs::a_raise_past_the_ticks_rate_fails_at_the_raise_that_went_over; test e2e/manifold/tests/proofs_e_caps.rs::an_events_words_and_a_ticks_raises_are_capped -->
-- Write failing functions check-first. It is reliable, because nothing runs between a check
-  and the action (M2) [A2]. <!-- proof: no-code writing failing functions check-first is guidance -->
-- Undoing is the safety net. A function that fails leaves no trace: its changes, and those
-  of everything it called, are undone. That includes state, spawns, despawns, mail and
-  started tasks; queued messages and sounds are dropped. Lines it printed still show in
-  the script log, marked undone. A failure that is handled undoes the failed call together
-  with the work of its arguments: the arguments and the call are one nested run, undone
-  together. So `nest.put(beak.take()) ?? return .failed(.full)` leaves the stack in the
-  beak. The rule is the same however the failure is handled, with `??`, `match` or
-  `if let`; with `try` the whole function is undone anyway [decided by the owner,
-  2026-11-16; amends A2's "a failure that is handled undoes only the failed call"]. A
-  run stopped by fuel metering is undone back to its last `wait`. A paused call whose
-  stretch fails or runs out of fuel is then cancelled at that wait: it is resumed once
-  more, on a fresh grant of fuel, only to stop, so its `defer`s run, innermost first,
-  and it ends. If that resume fails too, the call is dropped and the problem says so;
-  the function's other paused calls go on [guest-runtime Q1, accepted 2026-11-10; as
-  built in the engine `cf51a64ea5`: `manifold-server-state/src/guest_tasks.rs:680-740`,
-  and the rerun at `manifold-wasm-host-core/src/orchestrator.rs:1982-1986`, which comes
-  in the same tick unless the task system has rerun eight times (`journal.rs:112`); held
-  by the engine's
+- In Manifold the undo covers spawns, despawns and mail too; queued messages and
+  sounds are dropped, and lines the run printed still show in the script log, marked
+  undone. So `nest.put(beak.take()) ?? return .failed(.full)` leaves the stack in the
+  beak. A paused call whose stretch fails or runs out of fuel is resumed once more, on a
+  fresh grant of fuel, only to stop; if that resume fails too, the call is dropped and the
+  problem says so [guest-runtime Q1, accepted 2026-11-10; as built in the engine
+  `cf51a64ea5`: `manifold-server-state/src/guest_tasks.rs:680-740`, and the rerun at
+  `manifold-wasm-host-core/src/orchestrator.rs:1982-1986`, which comes in the same tick
+  unless the task system has rerun eight times (`journal.rs:112`); held by the engine's
   `a_failed_resume_cancels_its_task_and_a_second_failure_drops_it` and the compiler's
   `a_refused_pause_is_one_failed_resume_and_the_task_cleans_up`]. <!-- proof: test crates/ir-tests/tests/handled_failure.rs::a_failed_put_undoes_the_take_in_its_argument; test crates/ir-tests/tests/handled_failure.rs::a_failed_call_undoes_what_its_arguments_changed; test e2e/manifold/tests/probes_server.rs::a_refused_pause_is_one_failed_resume_and_the_task_cleans_up; test e2e/manifold/tests/counter.rs::the_click_counter_end_to_end; test e2e/manifold/tests/proofs_e_caps.rs::a_line_printed_by_a_run_that_fails_stays_in_the_log_marked_undone; test e2e/manifold/tests/proofs_f_runs.rs::a_stretch_out_of_fuel_is_undone_to_its_wait_and_cancelled_there; test e2e/manifold/tests/proofs_f_runs.rs::a_cancel_that_runs_out_of_fuel_too_is_dropped -->
 - A predicted run (P2) follows the same rule on both machines. When it fails on the
   server, nothing it did happens and the presser's copy is undone; when it fails only on
   the presser's machine, nothing shows until the server's answer. No `defer` runs in
   either case [A2, P2; agreed with the script-host-predicted engine spec, 2026-11-09]. <!-- proof: test e2e/manifold/tests/probes_predicted.rs::a_refusal_in_a_server_block_names_its_line_and_reason; test e2e/manifold/tests/frost.rs::a_cast_the_server_refuses_is_undone; test e2e/manifold/tests/proofs_r7_3_predicted.rs::a_run_failing_only_on_the_pressers_machine_shows_nothing_and_runs_no_defer -->
-- A function that can fail can't `wait`, so its half-done state is never seen. <!-- proof: test crates/db-tests/tests/minigame.rs::waits_stand_where_they_can; error P0807 -->
 
 ## Entities, players and teams
 
@@ -1203,8 +950,6 @@ call below decided within the rules, owner to confirm, with its alternative]:
 - `as: .title` (and `.subtitle`, `.hint`) is the base library's message style of that
   name (`base:title`); `.chat` is the chat. Which styles exist and how they look is the
   experience's (its HUD layers) [decided under the owner's delegation, 2026-11-11]. <!-- proof: ladder examples/scripts/03-minigame/mistakes/m3.pta; test e2e/manifold/tests/koth.rs::the_round_end_to_end -->
-- An enum value's `.name` is its case as players read it: `red` is "Red", `in_out` is
-  "In out" [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/proofs_b_enum_names.rs::an_enum_values_name_is_its_case_as_players_read_it -->
 - There are three clocks:
   - real-world time, `now()`, which keeps going while the server is off;
   - play time, used by `wait` and `on every`, which stops while the server is off or the
@@ -1218,40 +963,18 @@ call below decided within the rules, owner to confirm, with its alternative]:
   fixed for a tick, recorded for replays, and taken from the server's clock; in client code
   it is that machine's clock, read at the call [the owner's decision, 2026-12-05]. <!-- proof: test crates/db-tests/tests/auction_sema.rs::moments; test crates/db-tests/tests/client_time_screens.rs::client_code_reads_this_machines_real_time_where_the_engine_answers_it; test crates/patina-ir/tests/fail_values.rs::a_moment_goes_on_by_a_time; test e2e/manifold/tests/proofs_e_waits.rs::moments_are_saved_as_absolute_times_and_now_is_fixed_for_a_run; test e2e/manifold/tests/proofs_e_caps.rs::draws_and_now_replay_the_same -->
 
-- `wait 7s` pauses only that code. Nothing else runs between two of your lines, so there
-  are no races. No `async` is needed: the studio marks functions that wait. Waits use game
-  time, `t` counts ticks (in a block timer's interval only, blocks-1b below: `wait 20t` is
-  refused, P0902), and pausing the game pauses them. A world
-  held for debugging (`/scripts hold`, in a development session) pauses waits exactly as a
-  paused game does [M2]. Code that schedules a later call instead (`after(7s, then: f)`)
-  is refused with an explanation of M2: code waits where it stands (P0861) [built
-  2026-11-19, rung 17; decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/patina-manifold/tests/sema_check.rs::a_scheduled_call_is_taught_as_a_wait; error P0861; test e2e/manifold/tests/probes_server.rs::a_handler_that_waits_finishes_later; test crates/patina/tests/lsp_protocol.rs::a_fill_hovers_as_a_wait; test crates/db-tests/tests/blocks_1b.rs::ticks_are_refused_outside_a_block_timer_and_when_not_whole; error P0902; test e2e/manifold/tests/proofs_b_engine.rs::a_held_world_holds_its_waits; test e2e/manifold/tests/proofs_e_waits.rs::a_paused_game_pauses_waits -->
-- A paused call waits with its owner. While the owner is away (unloaded, its player
-  offline, its mod not running) nothing of it runs and play time goes on; going away
-  cancels nothing, so no `defer` runs. Back after its time, the call wakes once, at the
-  first tick it is back, and doesn't catch up: its next wait counts from then. An event
-  raised while it was away isn't seen. `on every` keeps its place in its interval: back
-  after its time, it runs at the first whole interval after now, never twice to make up
-  [guest-runtime Q6, accepted 2026-11-10; as built in the engine `cf51a64ea5`, in
-  `manifold-server-state/src/`: a due tick at or before now wakes the task
-  (`guest_tasks.rs:1280-1281`; `WokeBy::Time`'s `due` is earlier than now after an
-  unload, `manifold-mod-types/src/tasks.rs:204-205`), an unloaded owner's tasks wait in
-  its record (`guest_tasks.rs:59-66`), a mod not running leaves its records untouched
-  (`guest_tasks.rs:1347-1349`), timers keep their place (`entity_timers.rs:31-36`,
-  `keep_place` in `manifold-mod-types/src/timers.rs:140-150`); a wait's next due tick is
-  now plus its time (`patina-ir/src/lower.rs` `site_wait`); held by the engine's block
-  task test that loads a cell back after its due tick (`block_tasks/tests.rs:262-288`)]. <!-- proof: test e2e/manifold/tests/player_paused_calls.rs::a_paused_call_on_a_players_body_survives_a_rejoin; test e2e/manifold/tests/proofs_f_world.rs::an_every_keeps_its_place_while_its_player_is_away; test e2e/manifold/tests/proofs_r7_3_world.rs::an_event_raised_while_its_waiter_is_away_is_not_seen -->
-- A `wait first` that wakes late finds every time arm whose time passed has happened, and
-  the first written of them wins, as any tie does (O4), not the one due first [decided
-  2026-11-20 as built (`patina-ir/src/lower.rs` `race_check`, "among arms that have
-  happened, the first written wins"), writing criterion 7's notes; the alternative: the
-  arm due first wins, which needs the race to compare due ticks when it resumes]. <!-- proof: test crates/ir-tests/tests/review_race_order.rs::an_arm_that_already_holds_wins_before_the_call_starts; test crates/ir-tests/tests/proofs_b_time.rs::a_late_wake_with_several_passed_time_arms_goes_to_the_first_written -->
-- Calling a function that waits makes the caller wait. `start f()` runs it alongside
-  instead and returns a `Task` you can keep and `cancel()`. A component's tasks stop when
-  it, or its entity, goes away [M3]. <!-- proof: test e2e/manifold/tests/koth.rs::the_race_and_the_cancel; test e2e/manifold/tests/m3_waiting_calls.rs::removing_the_component_a_waiting_call_runs_in_cancels_the_caller; test crates/db-tests/tests/minigame.rs::the_minigame_checks_and_links_with_its_waits -->
-- A call that waits may be nested 32 deep (the engine's limit on a paused call's frames);
-  the call that would make a 33rd frame fails at that call
-  [decided under the owner's delegation, 2026-11-13]. <!-- proof: test e2e/manifold/tests/probes_server.rs::a_call_that_waits_nested_too_deep_fails_at_the_call -->
+- Waits use game time, and `t` counts ticks only in a block timer's interval
+  (blocks-1b, below: `wait 20t` is refused, P0902). The studio marks functions that wait.
+  A world held for debugging (`/scripts hold`, in a development session) pauses waits
+  exactly as a paused game does [M2]. <!-- proof: test crates/patina-manifold/tests/sema_check.rs::a_scheduled_call_is_taught_as_a_wait; error P0861; test e2e/manifold/tests/probes_server.rs::a_handler_that_waits_finishes_later; test crates/patina/tests/lsp_protocol.rs::a_fill_hovers_as_a_wait; test crates/db-tests/tests/blocks_1b.rs::ticks_are_refused_outside_a_block_timer_and_when_not_whole; error P0902; test e2e/manifold/tests/proofs_b_engine.rs::a_held_world_holds_its_waits; test e2e/manifold/tests/proofs_e_waits.rs::a_paused_game_pauses_waits -->
+- In Manifold an owner is away when it is unloaded, its player offline, or its mod
+  not running [guest-runtime Q6, accepted 2026-11-10; as built in the engine
+  `cf51a64ea5`, in `manifold-server-state/src/`: a due tick at or before now wakes the task
+  (`guest_tasks.rs:1280-1281`), an unloaded owner's tasks wait in its record
+  (`guest_tasks.rs:59-66`), a mod not running leaves its records untouched
+  (`guest_tasks.rs:1347-1349`), timers keep their place (`entity_timers.rs:31-36`); held
+  by the engine's block task test that loads a cell back after its due tick
+  (`block_tasks/tests.rs:262-288`)]. <!-- proof: test e2e/manifold/tests/player_paused_calls.rs::a_paused_call_on_a_players_body_survives_a_rejoin; test e2e/manifold/tests/proofs_f_world.rs::an_every_keeps_its_place_while_its_player_is_away; test e2e/manifold/tests/proofs_r7_3_world.rs::an_event_raised_while_its_waiter_is_away_is_not_seen -->
 - The same holds across mods: another mod's `pub fn` may wait, and its caller waits with
   it as one task. Cancelling the task, or removing the component it belongs to, stops
   every part of it; so does removing the component a waiting call is running in, since
@@ -1263,51 +986,11 @@ call below decided within the rules, owner to confirm, with its alternative]:
   another entity, whose task the caller starts in the module and waits on as across mods.
   Since lists-seams S5, one as an arm of `wait first`, whose losing arm is cancelled with
   the call.) <!-- proof: test e2e/manifold/tests/crossmod.rs::a_call_between_mods_waits_with_the_callee; test e2e/manifold/tests/crossmod.rs::a_call_between_mods_that_waits_is_started_cancelled_and_raced; test e2e/manifold/tests/m3_waiting_calls.rs::a_call_on_another_entitys_waiting_function_makes_the_caller_wait; test e2e/manifold/tests/m3_waiting_calls.rs::removing_the_component_a_waiting_call_runs_in_cancels_the_caller -->
-- `wait until condition` pauses until the condition is true. It is rechecked only when
-  something it reads changes. Anything the engine can't track is checked once a tick, and
-  the studio shows the cost per handler (from the engine's cost ledger, not per entity; not built yet: there is no studio).
-  Rechecks happen at a fixed point in the tick [T6]. <!-- proof: test e2e/manifold/tests/lang_core_3.rs::a_wait_until_is_rechecked_only_when_what_it_reads_changes; test crates/db-tests/tests/lang_core_3.rs::a_watched_wait_names_its_parts_and_any_other_is_checked_every_tick; not-built the studio's cost per handler -->
-- `wait mover.arrived` waits for an event and gives back its values: one as itself, several
-  as named fields. If the thing being waited on goes away, the wait ends with `none`; a
-  wait whose event can't fail to come (the component's own, a needed component's) is not
-  optional (lang-core-3's calls, below). <!-- proof: test crates/db-tests/tests/lang_core_3.rs::an_event_wait_gives_the_event_s_values; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values -->
-- `at_most: 2min` sets a time limit. `wait until` then gives `true` if the condition came
-  true, and an event wait gives `none` if time ran out. <!-- proof: test crates/ir-tests/tests/lang_core_3_races.rs::at_most_ends_a_wait_until_with_whether_it_came_true; test crates/db-tests/tests/lang_core_3.rs::an_event_wait_gives_the_event_s_values; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values -->
-- `??` after a wait applies to what the wait gives, in every form: `let hit = wait
-  arrow.landed ?? return` waits, then handles `none`, and so do `wait until a ?? b` and
-  `wait x, at_most: 5s ?? return`. `wait (cooldown ?? 1s)` writes the other meaning.
-  `try x ?? y` is read the same way, as `(try x) ?? y` [decided by the owner, 2026-11-20,
-  accepting the provisional call]. <!-- proof: test crates/patina-syntax/tests/review_grammar.rs::or_else_after_a_wait_is_what_the_wait_gives; test crates/patina-syntax/tests/proofs_b_syntax.rs::try_then_or_else_is_read_as_the_try_first; test crates/db-tests/tests/audit_waits.rs::or_else_after_an_event_wait_handles_what_it_gives; test crates/db-tests/tests/audit_waits.rs::a_wait_in_the_way_out_of_a_qq_is_still_refused -->
-- `wait first { … }` waits for whichever arm happens first: an event (its arm names none
-  of its values; lang-core-3's calls, below), `until` a condition, a time, or a call to
-  a function that waits. The winning arm gives the value (it is an expression, like
-  `match`); the others are cancelled as with `cancel()`, so their `defer`s run. Ties go
-  to the first arm listed. It is a wait, with the same limits [O4]. An arm that already
-  holds when the wait is reached wins before any call arm starts, in written order among
-  such arms, and costs no ticks [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/ir-tests/tests/review_race_order.rs::an_arm_that_already_holds_wins_before_the_call_starts; test crates/ir-tests/tests/lang_core_3_races.rs::the_second_call_wins_and_the_first_is_cancelled; test e2e/manifold/tests/koth.rs::the_race_and_the_cancel; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values; test crates/db-tests/tests/audit_waits.rs::a_wait_first_block_arm_gives_its_last_expression -->
-- Paused calls are saved with the world. An edit that leaves a function's waits and
-  locals alone continues paused calls in the new code; any other edit lets them finish on
-  the old version. A release that changes where a function waits cancels that task and
-  runs `on load` [M4]. <!-- proof: test e2e/manifold/tests/koth.rs::the_round_end_to_end; test e2e/manifold/tests/kept.rs::an_entity_kept_across_a_wait_survives_a_restart; test e2e/manifold/tests/fields.rs::field_changes_across_a_save_and_a_restart -->
-- A wait is named by what it says: `wait 7s`, a `wait first` by what its arms wait for,
-  or the call of a function that waits (`KingOfTheHill.count_down()`). Waits that say the
-  same thing in one function are a group. A wait's id is made of its function, what it
-  says, its place in its group and the group's size. Its layout names the locals it
-  keeps (those still in scope and read after it, or anywhere in a loop around it) and
-  spells each one's type by name: an enum by its name and its cases' names in order, a
-  struct by its fields. Values the compiler makes are named by what they belong to: a
-  loop's place and items by the loop's name, a `defer`'s flag, a race's due times by
-  arm. Edits to other lines, a wait that says something else added elsewhere, and a
-  newer compiler keep every id and layout. Changing what a wait says (`7s` to `8s`) or
-  what it keeps is an edit to that wait. Adding or removing a wait of a group is an edit
-  to every wait of the group, so calls paused at them finish on the old code and never
-  resume at the wrong one. Reordering or adding an enum's cases changes the layouts that
-  keep one. Two waits of one function that come out with one id stop the build
-  [decided under the owner's delegation, 2026-11-11; groups, names in layouts and
-  `wait first`'s name after the foundation review, 2026-11-13]. <!-- proof: test crates/ir-tests/tests/review_sites.rs::adding_a_wait_of_the_same_text_retires_its_group_and_no_other; test crates/ir-tests/tests/review_sites.rs::edits_elsewhere_keep_ids_and_layouts; test crates/ir-tests/tests/review_sites.rs::an_enums_cases_are_part_of_a_layout_that_keeps_it; test crates/ir-tests/tests/review_sites.rs::a_race_is_named_by_its_arms; test crates/db-tests/tests/minigame.rs::wait_sites_keep_their_ids_across_edits_elsewhere; test crates/patina-db/tests/proofs_b_waits.rs::two_waits_of_one_function_with_one_id_stop_the_build -->
-- A resumed call whose saved frame matches none of its function's waits fails the run; it
-  never runs from the function's first line. A task cancelled before its first lines run
-  never runs them [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/ir-tests/tests/review_sites.rs::a_frame_that_matches_no_site_fails_the_run; test crates/ir-tests/tests/review_sites.rs::a_task_cancelled_before_it_runs_never_runs -->
+- The studio shows what a `wait until` costs per handler, from the engine's cost
+  ledger, not per entity (not built yet: there is no studio). Rechecks happen at a fixed
+  point in the tick [T6]. <!-- proof: test e2e/manifold/tests/lang_core_3.rs::a_wait_until_is_rechecked_only_when_what_it_reads_changes; test crates/db-tests/tests/lang_core_3.rs::a_watched_wait_names_its_parts_and_any_other_is_checked_every_tick; not-built the studio's cost per handler -->
+- A release that changes where a function waits cancels that task and runs `on
+  load` [M4]. <!-- proof: test e2e/manifold/tests/koth.rs::the_round_end_to_end; test e2e/manifold/tests/kept.rs::an_entity_kept_across_a_wait_survives_a_restart; test e2e/manifold/tests/fields.rs::field_changes_across_a_save_and_a_restart -->
 - A reference kept across a wait is saved as the thing's lasting id and found again on
   resume. Using one that is gone fails the run at that line; what makes sense for an
   offline player (`tell`) does nothing [decided by the owner, 2026-11-11]. Built
@@ -1333,16 +1016,6 @@ call below decided within the rules, owner to confirm, with its alternative]:
   every function it is paused in matches the new code again (its next wait is in a
   function the edit left alone), it carries on in the new code
   [decided under the owner's delegation, 2026-11-11]. <!-- proof: test e2e/manifold/tests/koth.rs::the_round_end_to_end; test e2e/manifold/tests/proofs_e_waits.rs::a_call_carries_on_in_new_code_once_its_functions_match_again -->
-- A wait stands on a line of its own: a statement, or a `let`, assignment or `return`
-  value (`let winner = wait first { … }`), anywhere in blocks; never inside an
-  expression. A `defer` can't wait, and a function that can fail can't (above)
-  [decided under the owner's delegation, 2026-11-11]. It may also stand at the top of an
-  arm of a `match` or `wait first` that is itself such a statement. It cannot stand in
-  an operand, an argument, a condition, a loop's item, a struct literal's value, a
-  field's base, a branch of an `if` used as a value, or the way out of a `??`
-  [decided under the owner's delegation, 2026-11-13]. <!-- proof: test crates/ir-tests/tests/review_wait_places.rs::a_wait_inside_an_expression_is_refused; test crates/ir-tests/tests/review_wait_places.rs::a_wait_at_the_top_of_a_statement_is_allowed; test crates/ir-tests/tests/review_wait_places.rs::a_wait_in_a_starts_arguments_is_refused; test crates/db-tests/tests/minigame.rs::waits_stand_where_they_can; error P0805; error P0807 -->
-- `wait until c` checks `c` first and doesn't pause when it already holds
-  [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/ir-tests/tests/review_race_order.rs::an_arm_that_already_holds_wins_before_the_call_starts; test crates/patina-ir/tests/proofs_b_time.rs::a_wait_until_that_already_holds_does_not_pause -->
 - `on load` runs on a component whose paused call the engine dropped: a reload or a
   release changed where the call waited, or changed the fields the call's code ran over,
   so it could not carry on (M4). It runs once per component that lost calls, on the
@@ -1351,79 +1024,34 @@ call below decided within the rules, owner to confirm, with its alternative]:
   run_rounds() }`). It does not run on a load that lost nothing, so a call that carries
   on is never started twice. A `Task?` var holding a lost call is not cleared;
   cancelling it does nothing [decided under the owner's delegation, 2026-11-11]. <!-- proof: test e2e/manifold/tests/fields.rs::fields_and_a_wait_changed_together; test crates/db-tests/tests/fields.rs::on_load_joins_the_task_system; test e2e/manifold/tests/fields.rs::field_changes_across_a_save_and_a_restart; test e2e/manifold/tests/proofs_e_waits.rs::on_load_runs_only_for_a_component_that_lost_a_call -->
-- `start f()` starts a function that waits; starting one that doesn't is an error, since
-  it would be the same as calling it. The task belongs to `f`'s component on the entity
-  the code runs on, so it stops when that component or entity goes away (M3)
-  [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/minigame.rs::waits_stand_where_they_can; error P0813; test e2e/manifold/tests/koth.rs::the_race_and_the_cancel -->
 
 ## Records
 
-- `struct Listing { seller: Player … }` is plain data attached to nothing. A `,` or the end
-  of the line parts fields, as it parts enum cases: `struct Pos { x: int, y: int }` [A4;
-  the owner's decision, 2026-12-04]. Fields may have defaults [A4]. A default is a value written out (P0409)
-  [lang-core-1; decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/patina-syntax/tests/names_syntax.rs::struct_fields_on_one_line_are_parted_by_commas; ladder conformance/Q2; test crates/patina-manifold/tests/sema_review_items.rs::s4_a_field_s_default_is_checked_where_it_is_written; error P0409; test crates/db-tests/tests/lang_core_1.rs::struct_defaults_are_the_records_element_defaults; test e2e/manifold/tests/lang_core_1.rs::optional_vars_and_struct_defaults_through_a_save_and_a_load -->
-- A struct is built by labelling every field: `Listing(seller: player, item, price, …)`. A
-  variable with the field's name is written once. This is a deliberate exception to the label
-  rule, because look-alike fields would otherwise swap silently. <!-- proof: test crates/db-tests/tests/review_sema_rules.rs::s12_a_struct_value_that_names_no_field_is_one_error; error P0430; ladder examples/scripts/05-auction-house/auction_house.pta -->
-- Structs are values. A struct holding something unique is unique too. `==` compares every
-  field. A struct is saved and synced as part of whatever holds it, and a struct setting is
-  a small form in the inspector. A struct setting's default is written out:
-  `let rule: Rule = Rule(count: 3, delay: 2s)` (or `let rule = Rule(…)`), each field
-  labelled and a value written out, a field left out at the struct's default and one
-  with no default given (P0433). Its struct's fields hold numbers, bools, enum cases,
-  strings, those that may be `none`, and structs of those (else P0418); it is never `none`
-  (P0414). It is declared to the engine as settings are: a record of its fields in the
-  component's settings part, its default bytes the value written out, read into the run
-  as the entity holds it [the owner's decision, 2026-12-05]. (Not built yet: the
-  inspector's form for one, which is the Studio's.) <!-- proof: test crates/db-tests/tests/equality.rs::two_structs_are_equal_when_every_field_is; test crates/ir-tests/tests/lang_core_4_maps.rs::a_struct_s_amounts_are_held_as_coins_are; test e2e/manifold/tests/lang_core_1.rs::optional_vars_and_struct_defaults_through_a_save_and_a_load; test crates/db-tests/tests/proofs_b_records.rs::a_struct_is_synced_as_a_record_of_its_fields_in_its_holders_part; test crates/db-tests/tests/struct_settings.rs::a_struct_setting_is_declared_as_a_record_with_its_written_default; test crates/db-tests/tests/struct_settings.rs::a_struct_setting_the_entity_lacks_reads_its_declared_default; test crates/db-tests/tests/struct_settings.rs::a_struct_setting_reads_what_the_entity_holds; test crates/db-tests/tests/struct_settings.rs::a_struct_settings_default_is_the_struct_written_out; test crates/db-tests/tests/struct_settings.rs::a_struct_of_anything_but_values_written_out_is_no_setting; error P0418; not-built the inspector's form for a struct setting -->
-- A struct may have functions that compute from its fields, never ones that change it: if it
-  acts, it's a component. The one exception is a trait function declared `acts`
-  (`fn give(to: Player, choice: int?) acts`), which may change the world. It runs inside the
-  caller's run and is undone with it. Called from its own mod, it runs as that mod; called
-  from another mod, it runs under its own mod's permissions, as every call into another
-  mod's function does, and the player whose run it is follows the call (X4) [the owner's
-  Q34 and Q38, 2026-12-05]. Calling one from code that computes only is a change. Every
-  other struct function still computes only [decided by the owner, 2026-11-16; amends A4
-  for trait functions marked `acts`]. <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_struct_function_reads_anything_and_changes_nothing; test crates/db-tests/tests/quests_sema.rs::an_unmarked_struct_function_that_changes_something; test crates/db-tests/tests/quests_sema.rs::calling_one_that_acts_from_code_that_computes_only_is_a_change; error P0491; test e2e/manifold/tests/proofs_e_world.rs::an_acts_function_is_undone_with_its_callers_run; test e2e/manifold/tests/proofs_r9_calls.rs::a_struct_acts_function_another_mod_calls_acts_as_the_player_under_its_own_permissions -->
-- A struct is a shape known when you write the code. A map is a collection whose keys come
-  from the game. <!-- proof: no-code a description of when to use a struct and when a map -->
-- A struct's functions read its fields by their bare names, and the whole value as `self`;
-  they compute only, by H3's one rule: they may read anything (their fields, what they are
-  handed, the world, the host) and change nothing (the engine runs them in its compute-only
-  mode as the backstop). Failing is an answer, not a change. `random` is a change [decided
-  under the owner's delegation, 2026-11-16; replaces the 2026-11-11 text that made reading
-  the world from one an error, which conflicted with the owner's Q3]. A struct is carried as
-  its fields' values, one after another, never by reference, so a struct can't hold
-  itself. Fields may hold plain values, places, enum cases and other structs [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_struct_function_reads_anything_and_changes_nothing; test crates/db-tests/tests/review_sema_rules.rs::s10_a_struct_s_function_reaches_the_world_through_nothing; error P0491; test crates/db-tests/tests/proofs_b_records.rs::a_structs_function_reads_the_whole_value_as_self; test crates/db-tests/tests/proofs_b_records.rs::random_is_a_change_and_a_struct_cant_hold_itself -->
-- An enum whose cases carry values (`enum Step { keep(velocity: Vec3), end(why:
-  MotionEnd) }`) is built with `.case(values)` where its type is known, the first value
-  bare and the rest labelled as for a call; a case with no values is `.case`. `match`
-  takes the values apart (see `match`) [decided under the owner's delegation, 2026-11-11;
-  matching built 2026-11-19]. <!-- proof: test crates/patina-ir/tests/match_full.rs::patterns_inside_a_cases_values_test_and_name_them -->
+- A struct setting is a small form in the inspector. It is never `none` (P0414), a
+  field left out at the struct's default and one with no default given (P0433), and it is
+  declared to the engine as settings are: a record of its fields in the component's
+  settings part, its default bytes the value written out [the owner's decision,
+  2026-12-05]. (Not built yet: the inspector's form for one, which is the Studio's.) <!-- proof: test crates/db-tests/tests/equality.rs::two_structs_are_equal_when_every_field_is; test crates/ir-tests/tests/lang_core_4_maps.rs::a_struct_s_amounts_are_held_as_coins_are; test e2e/manifold/tests/lang_core_1.rs::optional_vars_and_struct_defaults_through_a_save_and_a_load; test crates/db-tests/tests/proofs_b_records.rs::a_struct_is_synced_as_a_record_of_its_fields_in_its_holders_part; test crates/db-tests/tests/struct_settings.rs::a_struct_setting_is_declared_as_a_record_with_its_written_default; test crates/db-tests/tests/struct_settings.rs::a_struct_setting_the_entity_lacks_reads_its_declared_default; test crates/db-tests/tests/struct_settings.rs::a_struct_setting_reads_what_the_entity_holds; test crates/db-tests/tests/struct_settings.rs::a_struct_settings_default_is_the_struct_written_out; test crates/db-tests/tests/struct_settings.rs::a_struct_of_anything_but_values_written_out_is_no_setting; error P0418; not-built the inspector's form for a struct setting -->
+- A struct's `acts` trait function called from another mod runs under its own mod's
+  permissions, as every call into another mod's function does, and the player whose run
+  it is follows the call (X4) [the owner's Q34 and Q38, 2026-12-05]. <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_struct_function_reads_anything_and_changes_nothing; test crates/db-tests/tests/quests_sema.rs::an_unmarked_struct_function_that_changes_something; test crates/db-tests/tests/quests_sema.rs::calling_one_that_acts_from_code_that_computes_only_is_a_change; error P0491; test e2e/manifold/tests/proofs_e_world.rs::an_acts_function_is_undone_with_its_callers_run; test e2e/manifold/tests/proofs_r9_calls.rs::a_struct_acts_function_another_mod_calls_acts_as_the_player_under_its_own_permissions -->
 - A component var may be a place or a struct of plain values that may be missing
   (`sync var anchor: Vec3? = none`): it is saved and synced as an optional record [decided under the owner's delegation, 2026-11-11]. <!-- proof: ladder examples/scripts/08-grapple/grapple.pta; test crates/db-tests/tests/lang_core_1.rs::struct_defaults_are_the_records_element_defaults; test crates/db-tests/tests/review_backend_values.rs::bk3_an_optional_enum_starts_as_none_and_is_declared_as_one; test e2e/manifold/tests/areas.rs::an_area_and_a_place_kept_in_vars_survive_a_restart -->
 
 ## Things that can't be copied
 
-- `ItemStack` is unique: it can't be copied, only handed over, and using it afterwards is an
-  error. Creators can mark their own types with `unique struct`. A struct that holds a unique
-  value is unique too [A6] (built 2026-11-20, lang-core-4, below). <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_held_as_coins_are; test crates/ir-tests/tests/lang_core_4_maps.rs::a_struct_s_amounts_are_held_as_coins_are; error P0721 -->
-- A unique value can't vanish either. It must be given, stored, mailed, or destroyed with
-  `destroy()`, so it is conserved unless code says otherwise. Leaving one unspent at the
-  end of a run is a compile error; as a backstop, the engine fails and undoes a run that
-  ends still holding an amount or stack it never put anywhere. <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_held_as_coins_are; error P0706; no-code the backstop is the engine's, and no Patina build reaches it: a run that could end holding one doesn't build (P0706) -->
-- Reading parts of a unique value is always fine. Reading one out of a list or map gives a
-  read-only look; `remove` takes it out so it can be handed over. <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; test crates/db-tests/tests/auction_unique.rs::a1_a2_a3_word_for_word; error P0720 -->
-- A value given away in only one branch counts as "might be gone" afterwards. The editor
-  greys out spent values (not built yet: the editor's greying). <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; error P0722; not-built the editor greying out spent values -->
+- `ItemStack` is one of the host's unique types; a creator's is a `unique struct` [A6]
+  (built 2026-11-20, lang-core-4, below). <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_held_as_coins_are; test crates/ir-tests/tests/lang_core_4_maps.rs::a_struct_s_amounts_are_held_as_coins_are; error P0721 -->
+- A unique value may also be mailed. As a backstop, the engine fails and undoes a run
+  that ends still holding an amount or stack it never put anywhere. <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_held_as_coins_are; error P0706; no-code the backstop is the engine's, and no Patina build reaches it: a run that could end holding one doesn't build (P0706) -->
+- The editor greys out spent values (not built yet: the editor's greying). <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; error P0722; not-built the editor greying out spent values -->
 - Stacks `split` and `merge` and keep their counts. A failure (A2) undoes handovers. <!-- proof: test e2e/manifold/tests/auction.rs::each_failed_purchase_says_why_and_changes_nothing; test e2e/manifold/tests/coin.rs::a_refused_op_fails_the_run_at_the_call; test crates/db-tests/tests/stack_split.rs::a_stack_splits_and_merges_as_an_amount_does; test crates/db-tests/tests/stack_split.rs::a_split_and_a_merge_keep_the_counts; test crates/db-tests/tests/stack_split.rs::a_merged_stack_is_handed_over; test e2e/manifold/tests/gaps_engine.rs::a_stack_is_split_and_merged_in_a_bag; ladder conformance/A6/trade.pta -->
-- The engine provides conserved amounts, not a currency. A conserved amount is unique, keeps
-  its total through `split` and `merge`, and only appears through `mint` and disappears
-  through `burn`, each with a reason. Item stacks use the same mechanism. The base library
-  builds `Coins` and `CoinPurse` on it as a reference, and experiences define their own
-  currencies. Named faucets and sinks give the studio an economy report (not built yet: the studio's report).
-  `withdraw(amount) -> Coins fails AmountError` replaces `spend -> bool`, and beginners use
-  `earn(value, from: "coin pickup")` [A9]. <!-- proof: test e2e/manifold/tests/auction.rs::nothing_is_made_or_lost; test e2e/manifold/tests/coin.rs::the_coin_end_to_end; test crates/ir-tests/tests/lang_core_4_maps.rs::each_amount_of_an_entry_is_in_its_own_cell; not-built the studio's economy report of named faucets and sinks -->
+- The engine provides conserved amounts, not a currency; item stacks use the same
+  mechanism. The base library builds `Coins` and `CoinPurse` on it as a reference, and
+  experiences define their own currencies. Named faucets and sinks give the studio an
+  economy report (not built yet: the studio's report). `withdraw(amount) -> Coins fails
+  AmountError` replaces `spend -> bool`, and beginners use `earn(value, from: "coin
+  pickup")` [A9]. <!-- proof: test e2e/manifold/tests/auction.rs::nothing_is_made_or_lost; test e2e/manifold/tests/coin.rs::the_coin_end_to_end; test crates/ir-tests/tests/lang_core_4_maps.rs::each_amount_of_an_entry_is_in_its_own_cell; not-built the studio's economy report of named faucets and sinks -->
 - `pub amount Coins` declares a conserved amount type. Every one has `Name.mint(n,
   reason:)`, `burn(reason)`, `split(n) fails AmountError`, `merge(other)`, `value`
   (read-only) and `Name.zero`. `split`, `take` and `withdraw` fail at the call, with
@@ -1444,37 +1072,13 @@ call below decided within the rules, owner to confirm, with its alternative]:
   run makes at most 4,096 item and amount ops; the next one fails the run at the call
   [decided under the owner's delegation with the items-for-auction engine spec,
   2026-11-15]. <!-- proof: test e2e/manifold/tests/auction.rs::a_place_that_does_not_fit_after_its_check; test e2e/manifold/tests/auction.rs::two_buyers_on_one_tick; test e2e/manifold/tests/proofs_e_caps.rs::a_run_making_more_than_4096_amount_ops_fails_at_the_call; test e2e/manifold/tests/proofs_e_caps.rs::two_buyers_paying_one_seller_in_one_tick_both_succeed -->
-- `split` of a value the run holds can't fail: it gives the new value, and asking for
-  more than it holds fails the run at the line, with both numbers ("`payment` holds 50
-  coins and can't give 51"). `split` of a `var` keeps `fails AmountError`
-  [decided by the owner, 2026-11-15]. <!-- proof: test crates/db-tests/tests/auction_sema.rs::split_of_a_held_value; test crates/ir-tests/tests/auction_lower.rs::a_held_split_that_asks_too_much_fails_the_run; error P0703 -->
-- None of an amount is a value of its own: a mint, a take or a split of 0 gives it at
-  once, and a put, burn or merge of it does nothing, so a 5% fee on 9 coins can't fail
-  the run. Merging into it fails the run [decided under the owner's delegation,
-  2026-11-15]. <!-- proof: test e2e/manifold/tests/auction.rs::nothing_is_made_or_lost; ladder examples/scripts/05-auction-house/auction_house.pta; test crates/db-tests/tests/proofs_b_amounts.rs::none_of_an_amount_asks_the_engine_nothing; test crates/db-tests/tests/proofs_b_amounts.rs::merging_into_none_of_an_amount_fails_the_run -->
-- A creator's function parameter of a unique type takes what it is given, always: the
-  body must hand it on, on every path, or it "would vanish". The mode is never worked
-  out from the body, since then editing a `pub fn`'s body could change what another mod
-  compiled against. `look` is the prelude's word only; a creator's `look` comes, written
-  out, when an example needs one [decided under the owner's delegation, 2026-11-15]. <!-- proof: test crates/db-tests/tests/auction_unique.rs::each_rule; test crates/db-tests/tests/auction_sema.rs::look_is_the_preludes; error P0918 -->
-- A unique value the run holds can't be held across a `wait` (P0724): a wait ends the
-  run. A unique part of a struct is named by its path (`sold.item`), each place once.
-  A value given on only one branch "might be gone" at the way out. A value never handed
-  on "would vanish here" at the first statement after the last one that names it (in a
-  call, at the called function's name), where nothing can hand it on any more, and the
-  fix inserts the hand-over there [the place decided under the owner's delegation,
-  2026-11-15]. An amount, and more than one item stack, may be a struct's fields: such a
-  struct is kept in flight and in a map's entry, each unique field in a cell of its own,
-  not in a plain `var` or a list (lang-core-4, below). <!-- proof: test crates/db-tests/tests/auction_unique.rs::nothing_held_across_a_wait; test crates/db-tests/tests/blocks_check.rs::an_item_never_given_vanishes_where_nothing_can_give_it; test crates/db-tests/tests/lang_core_4.rs::a_struct_with_coins_and_two_stacks_is_kept_in_a_map; test crates/ir-tests/tests/lang_core_4_maps.rs::a_struct_s_amounts_are_held_as_coins_are; error P0724; test crates/db-tests/tests/proofs_b_refusals.rs::a_value_given_on_one_branch_might_be_gone_at_the_way_out; test crates/db-tests/tests/proofs_b_refusals.rs::a_unique_struct_of_coins_isnt_destroyed_or_kept_in_a_var_or_a_list -->
+- An amount, and more than one item stack, may be a struct's fields: such a struct is
+  kept in flight and in a map's entry, each unique field in a cell of its own, not in a
+  plain `var` or a list (lang-core-4, below). The fix for "would vanish here" inserts the
+  hand-over at its place. <!-- proof: test crates/db-tests/tests/auction_unique.rs::nothing_held_across_a_wait; test crates/db-tests/tests/blocks_check.rs::an_item_never_given_vanishes_where_nothing_can_give_it; test crates/db-tests/tests/lang_core_4.rs::a_struct_with_coins_and_two_stacks_is_kept_in_a_map; test crates/ir-tests/tests/lang_core_4_maps.rs::a_struct_s_amounts_are_held_as_coins_are; error P0724; test crates/db-tests/tests/proofs_b_refusals.rs::a_value_given_on_one_branch_might_be_gone_at_the_way_out; test crates/db-tests/tests/proofs_b_refusals.rs::a_unique_struct_of_coins_isnt_destroyed_or_kept_in_a_var_or_a_list -->
 
 ## Lists
 
-- A list's type and value both use square brackets: `[Player]`, `[5, 8, 12]`. An empty list
-  is the one place you write the type: `var queue: [Player] = []` [T3]. <!-- proof: test crates/patina-ir/tests/lists_values.rs::a_copy_keeps_its_own_items; test crates/patina-ir/tests/lists_values.rs::what_list_changes_refuse; test crates/patina-syntax/tests/freeze_types_and_patterns.rs::a_list_type_is_read_wherever_a_type_is -->
-- Anything that might not be there gives a `?` rather than crashing: `first`, `last`,
-  `queue[2]`, `max_by`. <!-- proof: test crates/db-tests/tests/tower_backend.rs::what_a_list_is_asked_runs; test crates/patina-ir/tests/lists_values.rs::a_copy_keeps_its_own_items -->
-- Lists are values. Copying a list copies it (cheaply, copy-on-write), so two names never
-  share one list, and a synced list is sent as its value. <!-- proof: test crates/patina-ir/tests/lists_values.rs::a_copy_keeps_its_own_items; test crates/db-tests/tests/screen_rows.rs::a_synced_list_of_structs_is_declared_as_records_by_field_name; test crates/patina-ir/tests/lists_values.rs::a_copy_shares_its_rows_until_it_changes -->
 - A despawned entity drops out of any list that holds it. A `let` list is an inspector
   setting. <!-- proof: test crates/db-tests/tests/lang_core_2.rs::a_gone_entity_drops_out_of_a_kept_list; test crates/db-tests/tests/list_settings.rs::a_list_setting_is_declared_as_a_list_of_its_items -->
 - A `let` may be a list of written-out values (asset keys, numbers, bools, enum cases). It
@@ -1483,84 +1087,29 @@ call below decided within the rules, owner to confirm, with its alternative]:
   things, entities or text stays refused, each with words; a `var` list is kept (below).
   `list.contains(x)` asks by `==`, on any list [decided under the owner's delegation,
   2026-11-16; not verified: the editor's control for a list setting]. (Not built yet: the editor's control for a list setting.) <!-- proof: test crates/db-tests/tests/list_settings.rs::a_list_setting_reads_what_the_entity_holds; test crates/db-tests/tests/list_settings.rs::a_list_setting_the_entity_lacks_reads_its_declared_items; test crates/db-tests/tests/list_settings.rs::a_list_of_placed_things_or_entities_is_refused; test crates/db-tests/tests/list_settings.rs::a_var_list_is_kept; test crates/db-tests/tests/list_settings.rs::contains_takes_one_value_of_the_lists_items; error P0418; test crates/db-tests/tests/proofs_b_lists.rs::a_let_list_of_bools_is_a_setting; not-built the editor's control for a list setting -->
-- The list functions take closures: `filter`, `sort_by`, `max_by`, `min_by`, `any`. <!-- proof: test crates/db-tests/tests/tower_backend.rs::what_a_list_is_asked_runs; test crates/patina-ir/tests/lists_values.rs::sort_by_is_stable_and_matches_rust -->
-- Closures compute a value and nothing else. They can't `wait` or assign to variables
-  outside themselves (they may call functions). There is no `each`: to do something to
-  every item, use `for`. <!-- proof: test crates/db-tests/tests/tower_defense.rs::a_closure_is_only_what_a_list_function_takes; error P0822; test crates/db-tests/tests/proofs_b_refusals.rs::a_list_has_no_each_clear_reversed_or_sum_and_a_closure_assigns_nothing -->
-- A `string` has `length`, `trimmed`, `lowercased` and `uppercased` (ASCII letters only),
-  `starts_with`, `ends_with`, `contains`, `after(prefix)` and `before(suffix)` (each `none`
-  when it doesn't apply), `first(n)` and `last(n)` (clamped), and `split(by:)` into a list.
-  Counts are in Unicode scalar values, the same on every host; nothing traps at run time.
-  `split` keeps empty pieces [built 2026-11-19, C02; the names, the unit and these rules
-  decided by the owner, 2026-11-20, accepting the provisional call]. `s[i]` is a
-  `string?`: the one-character string at scalar (character) index `i`, counting from 0,
-  and `none` outside the string, so `"Zoë"[2]` is `"ë"` and `s[-1]` is `none`; the same
-  on every host, in the interpreter and the wasm alike [the owner's decision,
-  2026-12-05]. A string isn't sliced by place: `first(n)` and `last(n)` take its ends. <!-- proof: test crates/patina-ir/tests/strings.rs::every_operation_agrees_with_rusts_strings; test crates/patina-ir/tests/strings.rs::any_bytes_are_read_inside_and_never_trap; test crates/patina-ir/tests/strings.rs::a_string_is_asked_in_its_own_words; test crates/patina-ir/tests/strings.rs::each_operation_on_cases_picked_by_hand; test crates/patina-fuzz/tests/regressions.rs::a_string_is_indexed_by_character_on_every_path; error P0918 -->
-- A list is written out anywhere (`[5, 8, 12]`; `[]` where its type is written) and is
-  kept: in a `var` (a local's or a component's, synced too: the engine's `List`, sent
-  whole when it changes), across a `wait`, and handed to a task. An entity in a kept list
-  that is gone drops out as a run reads it, and a player is found again by who they are.
-  A kept list holds at most 65,536 items [decided under the owner's delegation,
-  2026-11-14 and 2026-11-16; built 2026-11-19, lang-core-2]. A `..T` parameter
-  (`fn min(values: ..int)`) is a list of its arguments [built 2026-11-19]; it is taken by
-  the functions of a mod's components and structs only, not by a trait's, a handler, an
-  event, a request, an enum case or a host item [decided by the owner, 2026-11-20,
-  accepting the provisional call]. <!-- proof: test crates/ir-tests/tests/lists_values.rs::lists_cross_a_wait_and_start_a_task; test crates/db-tests/tests/lang_core_2.rs::a_list_var_is_kept_from_run_to_run; test crates/db-tests/tests/lang_core_2.rs::a_list_var_is_declared_as_the_engines_list; test crates/db-tests/tests/lang_core_2.rs::a_gone_entity_drops_out_of_a_kept_list; test crates/patina-ir/tests/variadics.rs::values_given_bare_are_the_list_inside; test crates/ir-tests/tests/variadics.rs::what_a_parameter_of_any_number_refuses; error P0319; test crates/db-tests/tests/proofs_b_lists.rs::a_kept_list_holds_at_most_65536_items; test crates/db-tests/tests/proofs_b_refusals.rs::any_number_of_values_is_refused_on_a_request_an_enum_case_and_a_host_item -->
-- `xs[i]` counts from 0 and gives a `T?`, `none` outside the list. `xs[i] = v` (and
-  `xs[i] += v`) and `insert(v, at: i)` (`i` from 0 to the count) fail the run at the line
-  when the place is outside the list; `remove(at: i)` gives the item, or `none`
-  [decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/patina-ir/tests/lists_values.rs::changes_by_place_match_a_vec; test crates/patina-ir/tests/lists_values.rs::a_set_outside_the_list_fails_the_run; test crates/patina-ir/tests/lists_values.rs::a_copy_keeps_its_own_items -->
-- A list changes by `add(v)`, `insert(v, at: i)`, `remove(at: i)` and `xs[i] = v`. There
-  is no `remove(v)` by value, `clear` or `reversed`: `xs = xs.filter(…)` and `xs = []` do
-  the first two [decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/patina-ir/tests/lists_values.rs::changes_by_place_match_a_vec; test crates/patina-ir/tests/lists_values.rs::what_list_changes_refuse; test crates/db-tests/tests/proofs_b_refusals.rs::a_list_has_no_each_clear_reversed_or_sum_and_a_closure_assigns_nothing -->
-- `sort_by(key)` gives a new list, least key first, and items with equal keys keep their
-  order. A key is a number, a quantity, a moment or a string (by its bytes); a float that
-  is not a number goes last; a `bool` or an enum key is refused. There is no descending
-  form [decided by the owner, 2026-11-20, accepting the provisional call]. `map(f)` gives a
-  new list of what `f` gives. Two lists are `==` when they have as many items and each
-  is `==` to the other's at its place; a list compares when its items do, and two
-  structs when every field does (dec:1001), a field or an item `==` doesn't compare
-  (a map, a `Vec3`, an `int?`) being P0903 still [built 2026-12-01, equality]. <!-- proof: test crates/patina-ir/tests/lists_values.rs::sort_by_is_stable_and_matches_rust; test crates/patina-ir/tests/lists_values.rs::sort_by_strings_floats_and_map; test crates/patina-ir/tests/lists_values.rs::what_list_changes_refuse; test crates/db-tests/tests/equality.rs::two_lists_are_equal_when_their_items_are_at_each_place; test crates/db-tests/tests/equality.rs::two_structs_are_equal_when_every_field_is; test crates/db-tests/tests/equality.rs::a_list_of_what_eq_does_not_compare_is_refused; error P0903; test crates/patina-ir/tests/proofs_b_time.rs::sort_by_puts_a_nan_last_and_orders_quantities_and_moments; test crates/patina-ir/tests/proofs_b_time.rs::sort_by_refuses_an_enum_key -->
-- A `for` over a list may `wait` inside it, and goes on over the list as it was when it
-  began; over a list of entities or things it may not, since one gone while it waits
-  would move the items after it [decided by the owner, 2026-11-20, accepting the
-  provisional call]. <!-- proof: test crates/ir-tests/tests/lists_values.rs::lists_cross_a_wait_and_start_a_task; test crates/ir-tests/tests/lists_values.rs::a_loop_over_entities_that_waits_is_refused; test crates/ir-tests/tests/proofs_b_time.rs::a_loop_goes_over_the_list_as_it_was_when_it_began -->
-- `upgrade(old)` can't read an older list, map or thing var, and says so with words
-  [decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/db-tests/tests/proofs_b_lists.rs::an_upgrade_cant_read_an_older_list_map_or_thing_var -->
-- `entity.nearby(X, within: r)` is a list, nearest first, without the entity itself. A
-  list is asked `count`, `first`, `last`, `max_by`, `min_by`, `any`, `filter`,
-  `contains`, `sort_by` and `map`; on a tie `max_by` and `min_by` keep the earlier item.
-  A closure may be kept in a `let`, and a component function that takes one value may
-  stand for one [decided under the owner's delegation, 2026-11-14; widened 2026-11-19]. A
-  closure can't be passed, returned or kept in a `var`; a kept one reads its names when it
-  runs, and its mistakes are reported at its first use. There is no built-in `sum`
-  [lang-core-1; decided by the owner, 2026-11-20, accepting the provisional call]. <!-- proof: test crates/db-tests/tests/tower_backend.rs::what_a_list_is_asked_runs; test crates/db-tests/tests/tower_defense.rs::a_list_is_asked; test crates/patina-ir/tests/ranges.rs::a_kept_closure_and_a_named_function_fit_where_a_closure_does; test crates/ir-tests/tests/ranges.rs::what_a_kept_closure_refuses; error P0914; test crates/db-tests/tests/proofs_b_refusals.rs::a_closure_is_refused_as_a_return_value; test crates/db-tests/tests/proofs_b_refusals.rs::a_list_has_no_each_clear_reversed_or_sum_and_a_closure_assigns_nothing -->
+- `entity.nearby(X, within: r)` is a list, nearest first, without the entity itself.
+  A component function that takes one value may stand for a closure [decided under the
+  owner's delegation, 2026-11-14; widened 2026-11-19]. <!-- proof: test crates/db-tests/tests/tower_backend.rs::what_a_list_is_asked_runs; test crates/patina-ir/tests/lists_values.rs::sort_by_is_stable_and_matches_rust -->
+- A kept list in a component's `var` may be synced: the engine's `List`, sent whole
+  when it changes. An entity in a kept list that is gone drops out as a run reads it, and
+  a player is found again by who they are [built 2026-11-19, lang-core-2]. A `..T`
+  parameter is not taken by a handler, an event, a request or a host item [decided by the
+  owner, 2026-11-20]. <!-- proof: test crates/ir-tests/tests/lists_values.rs::lists_cross_a_wait_and_start_a_task; test crates/db-tests/tests/lang_core_2.rs::a_list_var_is_kept_from_run_to_run; test crates/db-tests/tests/lang_core_2.rs::a_list_var_is_declared_as_the_engines_list; test crates/db-tests/tests/lang_core_2.rs::a_gone_entity_drops_out_of_a_kept_list; test crates/patina-ir/tests/variadics.rs::values_given_bare_are_the_list_inside; test crates/ir-tests/tests/variadics.rs::what_a_parameter_of_any_number_refuses; error P0319; test crates/db-tests/tests/proofs_b_lists.rs::a_kept_list_holds_at_most_65536_items; test crates/db-tests/tests/proofs_b_refusals.rs::any_number_of_values_is_refused_on_a_request_an_enum_case_and_a_host_item -->
 
 ## Maps
 
-- A map is written `[Key: Value]`, with `[:]` for an empty one (whose type you write):
-  `sync var listings: [int: Listing] = [:]` [A5]. <!-- proof: test crates/syntax-tests/tests/auction_syntax.rs::a_map_type_has_a_key_and_a_value; test crates/patina-ir/tests/maps.rs::an_entry_is_read_by_its_key; test crates/patina-ir/tests/maps_values.rs::what_map_values_refuse; ladder examples/scripts/05-auction-house/auction_house.pta -->
-- `map[key]` gives a `?`, never a crash. `map[key] = v` adds or replaces, and
-  `remove(key)` takes the value out (`?`). There are also `contains`, `count`, `keys` and
-  `values`. `scores[team, or: 0] += 1` supplies a default for a missing key.
-  `for key, value in map` loops over both. <!-- proof: test crates/patina-ir/tests/maps.rs::an_entry_is_read_by_its_key; test crates/patina-ir/tests/maps.rs::an_entry_set_again_keeps_its_place; test crates/patina-ir/tests/maps.rs::an_entry_taken_out_is_gone_and_the_rest_keep_their_order; test crates/patina-ir/tests/maps.rs::keys_and_values_are_lists; test crates/patina-ir/tests/maps.rs::a_map_of_ints; test crates/patina-ir/tests/maps_values.rs::a_map_and_its_copies_match_an_ordered_map; test crates/patina-ir/tests/maps.rs::what_a_map_is_not -->
-- Maps keep the order things were added, so loops, saves and replays match. Maps are values.
-  Unique values follow A6, and loops run over a snapshot. <!-- proof: test crates/patina-ir/tests/maps.rs::an_entry_taken_out_is_gone_and_the_rest_keep_their_order; test crates/db-tests/tests/auction_backend.rs::a_maps_part_travels_as_its_rows; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/patina-ir/tests/maps.rs::a_loop_reads_the_map_it_began_with; test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_held_as_coins_are; test crates/db-tests/tests/proofs_b_maps.rs::a_replay_sees_the_maps_order -->
-- Keys are ints, strings, enum cases, players or teams (P0920); a player key persists
-  while the player is offline [corrected to the compiler and the line below, 2026-11-20].
-  Entities are keys too, by their lasting id, and a key whose entity is gone drops out
-  when the map is read (lang-core-4). <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_map_is_keyed_by_ints_strings_or_players; error P0920; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/db-tests/tests/x4_calls.rs::a_pub_fn_of_a_team_is_no_hook; test crates/patina-ir/tests/map_index.rs::narrowed_keys_are_found_by_their_lasting_id; test crates/db-tests/tests/lang_core_4.rs::a_gone_entity_key_drops_out_of_a_kept_map; test crates/db-tests/tests/proofs_b_maps.rs::a_player_key_persists_while_the_player_is_offline -->
+- Manifold's handles that key a map are players, teams and entities: a player key
+  persists while the player is offline, and an entity key is its lasting id, dropped when
+  the map is read once the entity is gone (lang-core-4). <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_map_is_keyed_by_ints_strings_or_players; error P0920; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/db-tests/tests/x4_calls.rs::a_pub_fn_of_a_team_is_no_hook; test crates/patina-ir/tests/map_index.rs::narrowed_keys_are_found_by_their_lasting_id; test crates/db-tests/tests/lang_core_4.rs::a_gone_entity_key_drops_out_of_a_kept_map; test crates/db-tests/tests/proofs_b_maps.rs::a_player_key_persists_while_the_player_is_offline -->
 - A synced map sends only the entries that changed. A map setting is an editable table in
   the inspector (not built yet: the inspector). The engine sends a synced map's rows
   one by one since lists-seams S8 (E4); proved and `docs/limits.md` corrected
   2026-12-05: an entry taken out moves the rows after it, which go as changed, and a
   map whose values hold an entity goes whole. <!-- proof: test crates/db-tests/tests/sync_map_entries.rs::a_synced_maps_part_is_one_the_engine_sends_entry_by_entry; test e2e/manifold/tests/text_screens.rs::a_printed_text_shows_its_key_and_a_synced_map_sends_the_entry_that_changed; not-built a map setting as an editable table in the inspector -->
-- A map is stored as the engine's list of `{ key, value }` records in the order added.
-  That is its final saved form, not a stopgap: the shape ledger names it a map, and the
-  reload check treats it as one. Setting a key that is there keeps its place. A change to
-  a map is made in place, or in new rows while a loop is reading it
-  [decided under the owner's delegation, 2026-11-15]. <!-- proof: test crates/db-tests/tests/auction_backend.rs::a_map_is_declared_as_rows_with_roles_at_their_paths; test crates/db-tests/tests/auction_backend.rs::a_maps_part_travels_as_its_rows; test crates/patina-ir/tests/maps.rs::an_entry_set_again_keeps_its_place; test crates/db-tests/tests/auction_reload.rs::a_field_added_to_a_maps_value_applies_live; test crates/patina-ir/tests/maps.rs::a_loop_that_changes_every_entry_reads_what_it_began_with; test crates/db-tests/tests/proofs_b_maps.rs::the_shape_ledger_names_a_map_var_a_map -->
+- A map is stored as the engine's list of `{ key, value }` records in the order
+  added. That is its final saved form, not a stopgap: the shape ledger names it a map, and
+  the reload check treats it as one. A change to a map is made in place, or in new rows
+  while a loop is reading it [decided under the owner's delegation, 2026-11-15]. <!-- proof: test crates/db-tests/tests/auction_backend.rs::a_map_is_declared_as_rows_with_roles_at_their_paths; test crates/db-tests/tests/auction_backend.rs::a_maps_part_travels_as_its_rows; test crates/patina-ir/tests/maps.rs::an_entry_set_again_keeps_its_place; test crates/db-tests/tests/auction_reload.rs::a_field_added_to_a_maps_value_applies_live; test crates/patina-ir/tests/maps.rs::a_loop_that_changes_every_entry_reads_what_it_began_with; test crates/db-tests/tests/proofs_b_maps.rs::the_shape_ledger_names_a_map_var_a_map -->
 - A unique value in a map (an item stack, coins) is kept in the entry's own cell, named
   after the var and the key (`listings/7`), or, in a struct with more than one unique
   field, each field's own (`sales/7/price`, lang-core-4); the row shows a stack's kind and count, and
@@ -1570,43 +1119,23 @@ call below decided within the rules, owner to confirm, with its alternative]:
   An entity holds at most 256 cells (each amount it holds, each map entry's item or
   coins); the 257th put fails the run at the line, in words that name map entries
   [decided under the owner's delegation, 2026-11-15]. <!-- proof: test crates/ir-tests/tests/auction_lower.rs::an_entrys_coins_are_in_its_cell; test crates/ir-tests/tests/lang_core_4_maps.rs::each_amount_of_an_entry_is_in_its_own_cell; test crates/ir-tests/tests/auction_lower.rs::putting_an_entry_where_one_holds_coins_fails_the_run; test e2e/manifold/tests/auction.rs::the_house_under_load_and_its_257th_listing; test crates/db-tests/tests/proofs_b_cells.rs::a_map_entrys_row_shows_coins_as_0; test crates/db-tests/tests/proofs_f_rules.rs::a_stack_in_a_maps_row_shows_its_kind_and_count; test crates/db-tests/tests/proofs_b_cells.rs::an_entry_whose_cell_holds_less_fails_the_run_that_takes_it_out; test crates/db-tests/tests/proofs_b_cells.rs::the_257th_puts_words_name_map_entries -->
-- `remove(k)` may stand alone as a statement. A run that runs out of memory over its
-  maps says so in words, at the line the run was on; a mod with no maps pays nothing for that
-  [decided under the owner's delegation, 2026-11-15]. <!-- proof: test crates/patina-ir/tests/maps.rs::a_loop_reads_the_map_it_began_with; test crates/db-tests/tests/auction_backend.rs::a_map_written_back_keeps_the_rows_a_run_did_not_change; test crates/db-tests/tests/maps_out_of_memory.rs::a_run_out_of_memory_over_its_maps_says_so_in_words; test crates/db-tests/tests/maps_out_of_memory.rs::a_run_out_of_memory_without_maps_says_so_without_them; test crates/db-tests/tests/maps_out_of_memory.rs::the_maps_words_are_in_the_allocator_and_not_in_cabi_realloc; test crates/db-tests/tests/proofs_b_maps.rs::only_a_mod_with_maps_carries_the_map_functions; test crates/db-tests/tests/proofs_b_maps.rs::only_a_mod_with_maps_carries_the_faster_map_part_reader -->
+- A run that runs out of memory over its maps says so in words, at the line the run
+  was on; a mod with no maps pays nothing for that [decided under the owner's delegation,
+  2026-11-15]. <!-- proof: test crates/patina-ir/tests/maps.rs::a_loop_reads_the_map_it_began_with; test crates/db-tests/tests/auction_backend.rs::a_map_written_back_keeps_the_rows_a_run_did_not_change; test crates/db-tests/tests/maps_out_of_memory.rs::a_run_out_of_memory_over_its_maps_says_so_in_words; test crates/db-tests/tests/maps_out_of_memory.rs::a_run_out_of_memory_without_maps_says_so_without_them; test crates/db-tests/tests/maps_out_of_memory.rs::the_maps_words_are_in_the_allocator_and_not_in_cabi_realloc; test crates/db-tests/tests/proofs_b_maps.rs::only_a_mod_with_maps_carries_the_map_functions; test crates/db-tests/tests/proofs_b_maps.rs::only_a_mod_with_maps_carries_the_faster_map_part_reader -->
 - A run writes back only what it changed: a part none of whose vars the run wrote is
   left as it is, and a map is written back from its first changed row. Map parts are
   read with a faster reader, and only a mod with maps carries it [built at the owner's
   request and kept by the owner, 2026-11-15]. <!-- proof: test crates/db-tests/tests/access.rs::a_call_reads_and_writes_the_parts_its_function_touches; test crates/db-tests/tests/lang_core_4.rs::a_gone_entity_key_drops_out_of_a_kept_map; test crates/db-tests/tests/auction_backend.rs::a_map_written_back_keeps_the_rows_a_run_did_not_change; test crates/db-tests/tests/proofs_b_maps.rs::only_a_mod_with_maps_carries_the_faster_map_part_reader -->
-- A map's keys are ints, strings, players, enum cases, teams or entities. A map is a value: kept in a local, passed, given back, in a struct's field, a
-  list's item or another map's value, copied at its first change after a copy, and kept
-  across a `wait` and into a task. `m[k, or: d]` gives a `V` and is a place
-  (`m[k, or: 0] += 1`). A map is written out with its entries (`[1: "a", 2: "b"]`, typed by
-  the map wanted, else by its first entry; lang-core-4) or empty (`[:]`), and a `var`'s
-  start is `[:]`, filled with `m[k] = v`; a map of unique values isn't written out (P0920).
-  A map that holds items or coins stays in its component's `var` with `int`
-  keys (A6) [decided under the owner's delegation, 2026-11-15 and 2026-11-16; built
-  2026-11-19, lang-core-2]. <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_map_is_keyed_by_ints_strings_or_players; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/patina-ir/tests/maps_values.rs::a_map_and_its_copies_match_an_ordered_map; test crates/ir-tests/tests/maps_values.rs::maps_cross_a_wait_and_start_a_task; test crates/ir-tests/tests/lang_core_4_maps.rs::a_map_written_out_puts_its_entries_in_order; test crates/patina-ir/tests/maps.rs::what_a_map_is_not; error P0920; test crates/db-tests/tests/proofs_b_refusals.rs::struct_bool_float_and_text_keys_and_a_unique_map_written_out_are_refused -->
-- `==` on a map, or on a struct holding one, is refused, and so are struct, float,
-  `text` and `bool` keys ("text" above is `string`) [decided by the owner, 2026-11-20,
-  accepting the provisional call]. A `for` over a map may not `wait` inside it: a loop
-  over its keys (`for k in m.keys { … m[k] … }`) may [built 2026-11-19]. <!-- proof: test crates/db-tests/tests/equality.rs::a_struct_holding_a_map_is_still_refused; test crates/db-tests/tests/equality.rs::a_list_of_what_eq_does_not_compare_is_refused; error P0903; test crates/patina-ir/tests/maps.rs::what_a_map_is_not; test crates/patina-ir/tests/maps_values.rs::a_loop_over_a_map_that_waits_is_refused; test crates/ir-tests/tests/maps_values.rs::maps_cross_a_wait_and_start_a_task; test crates/db-tests/tests/proofs_b_refusals.rs::struct_bool_float_and_text_keys_and_a_unique_map_written_out_are_refused -->
+- A map that holds items or coins stays in its component's `var` with `int` keys (A6)
+  [decided under the owner's delegation, 2026-11-15 and 2026-11-16; built 2026-11-19,
+  lang-core-2]. <!-- proof: test crates/db-tests/tests/quests_sema.rs::a_map_is_keyed_by_ints_strings_or_players; test crates/patina-ir/tests/maps_values.rs::maps_are_values; test crates/patina-ir/tests/maps_values.rs::a_map_and_its_copies_match_an_ordered_map; test crates/ir-tests/tests/maps_values.rs::maps_cross_a_wait_and_start_a_task; test crates/ir-tests/tests/lang_core_4_maps.rs::a_map_written_out_puts_its_entries_in_order; test crates/patina-ir/tests/maps.rs::what_a_map_is_not; error P0920; test crates/db-tests/tests/proofs_b_refusals.rs::struct_bool_float_and_text_keys_and_a_unique_map_written_out_are_refused -->
 
 How lang-core-4 built maps in full, unique structs, things as fields, generic functions and
 amounts as fields [built 2026-11-20; each call below decided by the owner, 2026-11-20,
 accepting the provisional call, with its alternative]:
-- **A map written out with entries** (`[1: "a", 2: "b"]`) is typed by the map wanted, else
-  by its first entry, and its entries go in in written order. A repeated key is no error:
-  the later value replaces the earlier and keeps its place, as `m[k] = v` would. The
-  alternative: an error at the second key. <!-- proof: test crates/ir-tests/tests/lang_core_4_maps.rs::a_map_written_out_puts_its_entries_in_order; test crates/ir-tests/tests/lang_core_4_maps.rs::what_a_map_written_out_may_hold -->
 - **An entity key** is the entity's lasting id. A key whose entity is gone is dropped when
   the map is read from its part, not checked on every `m[k]`, as a list's entities are.
   The alternative: checked at each read. <!-- proof: test crates/ir-tests/tests/lang_core_4_maps.rs::an_entity_key_is_found_by_its_lasting_id; test crates/db-tests/tests/lang_core_4.rs::a_gone_entity_key_drops_out_of_a_kept_map -->
-- **`unique struct` and `destroy()`.** A unique struct is held as coins are: a copy is
-  P0721, and one never handed on "would vanish here". `destroy()` spends one; a struct
-  holding coins or a stack isn't destroyed (P0727), and a unique struct isn't kept in a
-  plain `var` (P0407), since nothing takes it out of one. It is kept in flight and in a
-  map's entry. The alternatives: `destroy()` burning what the struct holds; a `var` of one
-  with a way to take it out. <!-- proof: test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_held_as_coins_are; test crates/ir-tests/tests/lang_core_4_maps.rs::a_unique_struct_is_kept_handed_over_and_destroyed; test crates/db-tests/tests/lang_core_4.rs::a_unique_struct_in_a_map_is_taken_out_and_destroyed; test crates/db-tests/tests/lang_core_4.rs::where_a_unique_struct_is_kept; error P0721; error P0727; error P0407; test crates/db-tests/tests/proofs_b_refusals.rs::a_unique_struct_of_coins_isnt_destroyed_or_kept_in_a_var_or_a_list -->
 - **A thing as a struct's field or a map's value** (`[int: Hot]`, `struct Pair { t: Hot }`).
   A gone thing's map entry drops out; a struct's thing field kept in a `var` is `Hot?`,
   reading `none` once gone (a required one is P0407). The alternative: a required field
@@ -1614,15 +1143,6 @@ accepting the provisional call, with its alternative]:
 - **A trait any struct offers is a value of any struct offering it**, as a field and as a
   parameter; a trait only components or blocks offer is a thing. The alternative (the
   spec's): a trait offered by both stays a thing. <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait; test crates/db-tests/tests/quests_data.rs::a_kept_kinds_trait_values_are_decoded_once_a_revision; ladder examples/scripts/11-questbook/quests.pta; test crates/db-tests/tests/lang_core_4.rs::a_thing_is_a_map_s_value_and_a_struct_s_field; test crates/db-tests/tests/proofs_b_generics.rs::a_trait_offered_by_both_structs_and_components_is_a_value -->
-- **A mod's own generic functions** (`fn add(s: Shape)` takes any struct offering `Shape`;
-  one that doesn't is P0423) were built as the host's trait parameters are: the value is
-  the struct's name and its bytes, and each trait call branches on the name. The owner
-  decided per-type copies (2026-11-20), and generics per type built them: a copy per
-  struct type a call gives (`Board.add#Square`), its trait calls going straight to the
-  struct's function. The branch stays only where no struct type is known at the call (a
-  trait value passed on, a `pub fn`'s entry, a function that waits), and the function
-  itself is left out of the module when nothing calls it so. A `pub fn` taking a trait
-  value may be called by another mod (lists-seams S3; it was refused until then). <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait; test crates/db-tests/tests/lang_core_4.rs::a_generic_function_takes_only_a_struct_offering_its_trait; error P0423; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_calls_the_generic_function_itself; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_in_bytes_is_worked_out_once_a_call; test crates/db-tests/tests/crossmod.rs::s3_trait_values_cross_a_call -->
 - **An amount as a struct's field, and several stacks** (`struct Sale { price: Coins, item:
   ItemStack, extra: ItemStack }`): kept in flight and in a map's entry, each unique field
   in a cell of its own (`sales/7/price`), one of the entity's 256; a struct with one keeps
@@ -1632,75 +1152,11 @@ accepting the provisional call, with its alternative]:
 How generics per type built the owner's per-type copies [built 2026-11-20; the copies are
 the owner's decision of 2026-11-20; each other call below decided by the owner,
 2026-11-20, accepting the provisional call, with its alternative]:
-- **A copy per struct type a call gives** (`Board.add#Square`), made from the generic
-  function's checked body, not checked again; a trait call in it is the struct's own
-  function, called directly, and a `let` that only holds the parameter is the struct too.
-  A copy's call of a generic function calls that function's copy. No limit on copies is
-  set: they are named by the mod's own struct types, and no struct is generic. <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait; test crates/db-tests/tests/lang_core_4.rs::a_copy_calls_copies -->
-- **The function itself stays only for a call with no struct type**: a trait value passed
-  on, a `pub fn`'s entry, a function that waits (a `start` too). It is left out of the
-  module when nothing calls it so. The alternative: always kept. <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_trait_value_calls_the_generic_function_itself; test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait; test crates/db-tests/tests/proofs_b_generics.rs::a_function_that_waits_or_is_started_keeps_the_generic_function -->
-- **A function with two trait parameters has a copy only for a call that gives a struct
-  for each**; another call uses the function itself. The alternative: partial copies. <!-- proof: test crates/db-tests/tests/proofs_b_generics.rs::two_trait_parameters_are_copied_only_for_a_struct_each -->
-- **A trait value may be passed where the same trait is wanted** (it was P0423), so one
-  generic function calls another (`twice(s)` calling `add(s)`). The alternative: refused,
-  with no nested generic functions. A trait value passed to a host function stays P0423,
-  in words of its own: the host needs the struct's name. <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_copy_calls_copies; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_calls_the_generic_function_itself; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_isn_t_passed_to_the_host; error P0423 -->
-- **A unique struct isn't passed where a trait is wanted** (P0729), as the traits
-  paragraph says. The alternative: moved in, each copy held to the move rules. <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_unique_struct_isn_t_passed_as_a_trait; error P0729 -->
-- **A struct's own function reads its parameters, `self` among them**: a call leaves the
-  value where it was, and handing one on inside is P0720. `extend` functions keep the
-  move rules, since they may change things. The alternative: parameters taken, as
-  before, which made a unique struct's trait function uncallable (P0706). <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_unique_struct_isn_t_passed_as_a_trait; error P0720; test crates/db-tests/tests/proofs_b_refusals.rs::extend_functions_keep_the_move_rules -->
-
-## Counting
-
-- `1..20` counts 1 to 20, including 20, as in Kotlin. `0 until n` counts from 0 up to but not
-  including n. Count down with `3 down_to 1`, and skip with `0..100 step 10` [T4]. <!-- proof: test crates/patina-ir/tests/ranges.rs::a_for_over_every_range_counts_what_it_holds; ladder examples/scripts/04-tower-defense/waves.pta -->
-- Ranges are values: `if wave in 15..20`, and `random(in: 1s..3s)`, which is seeded so
-  replays match. Units work inside ranges. <!-- proof: test crates/patina-ir/tests/ranges.rs::in_asks_whether_a_value_is_in_a_range; test crates/patina-ir/tests/ranges.rs::random_draws_from_every_range; test crates/patina-ir/tests/ranges.rs::a_float_range_says_whether_its_high_end_is_in; test e2e/manifold/tests/proofs_e_caps.rs::a_saved_world_served_twice_draws_the_same; test e2e/manifold/tests/proofs_e_caps.rs::draws_and_now_replay_the_same -->
-- A range lives in locals and in `in`, `for` and `random(in:)`. No range type is
-  written, so a range is no parameter, field or var. `a until <the smallest int>` is
-  empty; `down_to` and `step` on a float range are refused; a step worked out below 1
-  fails the run at the line; a draw from `random(in: a until b)` that rounds onto `b`
-  gives `a` [lang-core-1, built 2026-11-19; decided by the owner, 2026-11-20, accepting
-  the provisional call]. <!-- proof: test crates/patina-ir/tests/ranges.rs::a_range_is_kept_across_a_wait; test crates/patina-ir/tests/ranges.rs::what_a_range_refuses; test crates/patina-ir/tests/ranges.rs::a_for_over_every_range_counts_what_it_holds; test crates/patina-ir/tests/ranges.rs::random_draws_from_every_range; error P0921; test crates/patina-ir/tests/proofs_b_time.rs::a_step_worked_out_below_1_fails_the_run_at_the_line; test crates/db-tests/tests/proofs_b_refusals.rs::a_range_is_no_var_field_or_parameter -->
-- The hover always says whether the end is included, and the studio warns about
-  `0..list.count`, which Rust developers write expecting the end to be left out: the checker's warning P0922, which the editor shows, with `0 until list.count` as its fix [built 2026-12-05]. <!-- proof: test crates/patina/tests/lsp_protocol.rs::the_core_1_syntax_hovers_goes_to_its_cases_and_formats; test crates/db-tests/tests/warnings_loops.rs::zero_to_a_lists_count_is_warned_about_with_until_as_its_fix; test crates/db-tests/tests/warnings_loops.rs::other_ranges_to_a_count_are_left_alone; error P0922 -->
-- `..` before a type means "any number of these" (C12). `..` between two values is a range. <!-- proof: test crates/patina-ir/tests/variadics.rs::values_given_bare_are_the_list_inside; test crates/ir-tests/tests/variadics.rs::what_a_parameter_of_any_number_refuses; test crates/patina-ir/tests/ranges.rs::a_for_over_every_range_counts_what_it_holds -->
 
 ## Loops
 
-- There are two loops: `for … in` and `while`, plus `break` and `continue`. There is no
-  `loop`, no C-style `for` and no `repeat` [M8]. <!-- proof: test crates/ir-tests/tests/loop_exits.rs::a_range_goes_on_and_ends; test crates/ir-tests/tests/loop_exits.rs::a_while_ends_from_inside; test crates/db-tests/tests/auction_sema.rs::break_and_continue_in_loops; test crates/patina-syntax/tests/src/lib_test.rs::rejected_syntax_is_refused; test crates/patina-syntax/tests/proofs_b_syntax.rs::loop_and_repeat_are_no_statements -->
-- The `name: Type` filter works in `for`: `for foe: Entity with Effects in hill.entities`
-  skips anything that doesn't match. A trait in the filter is allowed, as in an `if let`:
-  `for f: Freezable in things { f.freeze(5s) }` runs for the items that offer it, `f` the
-  thing on each, and `for e: Entity with Freezable in …` with `e.Freezable` the thing; `if
-  let f: Freezable = e` binds the thing likewise [the owner's decision, 2026-12-04]. <!-- proof: test crates/db-tests/tests/traits_with.rs::a_loops_filter_may_name_a_trait; test crates/db-tests/tests/traits_with.rs::what_a_loops_trait_filter_refuses; test e2e/manifold/tests/crossmod.rs::a_loops_filter_runs_for_the_items_that_offer_its_trait; test crates/patina-syntax/tests/gaps_parser.rs::a_for_loop_filters_by_a_type; test crates/db-tests/tests/gaps_types_with.rs::a_for_loop_runs_for_the_items_its_filter_matches; test crates/db-tests/tests/gaps_types_with.rs::what_a_loops_filter_refuses; ladder conformance/M8; error P0906; test e2e/manifold/tests/proofs_e_world.rs::a_loop_goes_over_the_list_as_it_began_and_a_filter_skips_what_does_not_match -->
-- A loop goes over the list as it was when the loop started, so despawning things while
-  looping over them is safe. <!-- proof: test crates/patina-ir/tests/maps.rs::a_loop_reads_the_map_it_began_with; test crates/ir-tests/tests/proofs_b_time.rs::a_loop_goes_over_the_list_as_it_was_when_it_began; test e2e/manifold/tests/proofs_e_world.rs::a_loop_goes_over_the_list_as_it_began_and_a_filter_skips_what_does_not_match -->
-- `for x in [a, b]` works every item out once, in order, before the first pass. In a
-  function that waits, the items are kept with the paused call
-  [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/ir-tests/tests/review_values.rs::a_loops_items_are_worked_out_before_its_first_pass -->
-- `for i in a..b` counts whole numbers with both ends in; an end below the start is no
-  turn [decided under the owner's delegation, 2026-11-14]. A range is also a value, takes
-  a `step` and counts down (`down_to`), as Counting above says (lang-core-1); this entry
-  first refused all three, which that replaced [the owner's decision, 2026-12-04]. <!-- proof: test crates/patina-ir/tests/ranges.rs::a_for_over_every_range_counts_what_it_holds; test crates/db-tests/tests/tower_defense.rs::a_range_counts_whole_numbers; test crates/patina-ir/tests/ranges.rs::a_range_is_kept_across_a_wait; test crates/patina-ir/tests/ranges.rs::what_a_range_refuses -->
-- A `while` that nothing inside it can end is an error, exactly when the checker can see
-  that nothing in the loop changes what its condition reads; nothing is said of any
-  other loop. The studio's warning below stands beside it
-  [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/tower_defense.rs::a_loop_that_cannot_end_is_an_error; test crates/db-tests/tests/tower_defense.rs::a_loop_that_can_end_is_left_alone; error P0821; ladder examples/scripts/04-tower-defense/mistakes/t4.pta -->
-- The studio warns about a `while` that never waits: the checker's warning P0890, which the editor shows, where a wait could stand [built 2026-12-05].
-  It stays broad: a counting or settle-until-nothing-changes loop that never waits is
-  warned about too, whatever its condition reads, and the help points to `for` [the
-  owner's decision, 2026-12-05]. Fuel metering stops any loop that
-  slips through, and the rest of the world keeps running. <!-- proof: test e2e/manifold/tests/freeze.rs::a_shipped_build_fails_with_its_lines; test crates/db-tests/tests/warnings_loops.rs::a_while_that_never_waits_is_warned_about; test crates/db-tests/tests/warnings_loops.rs::a_while_where_nothing_could_wait_is_left_alone; error P0890 -->
-
 How lang-core-3 built time and events [built 2026-11-20; each call below decided by the
 owner, 2026-11-20, accepting the provisional call]:
-- **Rates and speeds** take any time unit: `30/min`, `5/h`, `1/d`, `10/ms`, `5m/min`. A rate
-  per tick (`2/t`) is refused. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::a_rate_or_a_speed_over_any_time_unit_is_kept_a_second; test crates/db-tests/tests/lang_core_3.rs::a_rate_a_minute_compiles_to_its_rate_a_second; test crates/db-tests/tests/lang_core_3.rs::a_rate_a_tick_is_refused_with_words; error P0902 -->
 - **Time of day** is the type `TimeOfDay`, written `20:00`. `world.clock.now` gives it, and a
   world with no day reads `12:00`. `on dawn` and `on dusk` are heard by the world's components
   only. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::a_time_of_day_is_written_from_00_00_to_23_59; test crates/db-tests/tests/lang_core_3.rs::a_moment_and_a_time_of_day_stand_in_text; test crates/db-tests/tests/lang_core_3.rs::dawn_and_dusk_are_heard_as_the_world_s_events; test e2e/manifold/tests/lang_core_3.rs::dawn_is_heard_and_the_clock_reads_the_time_of_day; test crates/db-tests/tests/proofs_b_clock.rs::a_world_with_no_day_reads_noon; test e2e/manifold/tests/proofs_e_world.rs::dawn_and_dusk_are_heard_only_by_a_worlds_components_and_the_day_is_its_declared_length -->
@@ -1710,37 +1166,25 @@ owner, 2026-11-20, accepting the provisional call]:
 - **A timer whose code waits** runs that code as a task the timer starts. The timer's runs
   skip while the task waits, and its first lines run in the task system, as a waiting
   handler's do. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::a_timer_whose_code_waits_starts_it_and_skips_while_it_runs; test crates/db-tests/tests/lang_core_3.rs::a_timer_that_waits_only_through_a_call_is_a_task_too; test e2e/manifold/tests/lang_core_3.rs::on_tick_runs_each_tick_and_a_waiting_timer_skips_while_it_waits -->
-- **`wait until c, at_most: t`** gives `true` or `false`. `at_most:` works on `wait until`
-  and an event wait only: a time, a call or a `wait first` races a time arm instead. <!-- proof: test crates/ir-tests/tests/lang_core_3_races.rs::at_most_ends_a_wait_until_with_whether_it_came_true; test crates/ir-tests/tests/lang_core_3_races.rs::at_most_is_for_a_wait_until; error P0908; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values -->
-- **`wait first`** races any number of calls. A race checks every tick when one of its calls
-  waits on something other than time. Before this, a second call arm was accepted and never
-  ran. <!-- proof: test crates/ir-tests/tests/lang_core_3_races.rs::the_second_call_wins_and_the_first_is_cancelled; test crates/ir-tests/tests/lang_core_3_races.rs::a_call_that_returns_at_once_wins_and_later_calls_do_not_start; test crates/ir-tests/tests/lang_core_3_races.rs::calls_keep_their_frames_across_passes_in_either_order; test crates/patina-ir/tests/proofs_b_time.rs::a_race_over_a_call_that_waits_until_checks_every_tick -->
 - **`sync` and `sync(owner)` events** reach players' machines, where a client component hears
   them. They carry plain values only (no entity or player), and a client handler of one
   can't draw. The declaration's audience is the event's: there is no per-emit audience
   (`emit … to: player`). No other audiences are built. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::a_sync_event_is_declared_and_sent_to_players_machines_too; test crates/db-tests/tests/lang_core_3.rs::client_code_hears_only_sync_events; test e2e/manifold/tests/lang_core_3.rs::a_sync_event_reaches_client_code_on_a_player_s_machine; error P0853; error P0406; test crates/db-tests/tests/proofs_b_refusals.rs::a_sync_events_client_handler_cant_draw_and_an_emit_has_no_audience -->
-- **`wait until c` is rechecked only when what it reads changes** when `c` reads only its
-  component's own vars and settings, locals, parameters and constants, through pure
-  operations: the task pauses with a watch on each part that holds them [built 2026-11-20
-  (lang-core-3b), on the engine's `task_watch_same_tick`]. Any other read (a call, the clock,
-  the world, another entity, a block, data, an amount or an item stack) is checked every
-  tick, and so is every `wait until` against an engine without the feature. A race stays
-  every tick: an `until` arm, `at_most:`, and a raced call that waits on a watched `wait
-  until`. A change to any var kept in the watched part wakes the wait, costing a recheck
-  and never missing a change (the engine's watches don't name a var). A condition over
-  nothing that can change is checked every tick. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::a_wait_until_is_watched_only_over_its_component_s_vars_and_settings; test crates/db-tests/tests/lang_core_3.rs::a_watched_wait_names_its_parts_and_any_other_is_checked_every_tick; test crates/db-tests/tests/lang_core_3.rs::without_the_engine_s_same_tick_wake_every_wait_until_is_checked_every_tick; test e2e/manifold/tests/lang_core_3.rs::a_wait_until_is_rechecked_only_when_what_it_reads_changes -->
+- **A `wait until c` is watched** when `c` reads only its component's own vars and
+  settings, locals, parameters and constants, through pure operations: the task pauses
+  with a watch on each part that holds them [built 2026-11-20 (lang-core-3b), on the
+  engine's `task_watch_same_tick`]. Any other read (a call, the clock, the world, another
+  entity, a block, data, an amount or an item stack) is checked every tick, and so is
+  every `wait until` against an engine without the feature. A race stays every tick: an
+  `until` arm, `at_most:`, and a raced call that waits on a watched `wait until`. A change
+  to any var kept in the watched part wakes the wait, costing a recheck and never missing
+  a change (the engine's watches don't name a var). <!-- proof: test crates/db-tests/tests/lang_core_3.rs::a_wait_until_is_watched_only_over_its_component_s_vars_and_settings; test crates/db-tests/tests/lang_core_3.rs::a_watched_wait_names_its_parts_and_any_other_is_checked_every_tick; test crates/db-tests/tests/lang_core_3.rs::without_the_engine_s_same_tick_wake_every_wait_until_is_checked_every_tick; test e2e/manifold/tests/lang_core_3.rs::a_wait_until_is_rechecked_only_when_what_it_reads_changes -->
 - **`wait e` waits for** the component's own event (`wait opened`), a needed component's
   (`wait hinge.opened`), a component's on an entity value (`wait foe.Health.died`, with
   `foe: Entity with Health`), or a needed `PathFollower`'s `arrived` [built 2026-11-20
   (lang-core-3c, I4c), on the engine's `task_event_waits`]. One value comes as itself,
   several as a struct of the event's named values. An engine without the feature doesn't
   link a mod that waits for an event, and the error names the feature. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::an_event_wait_gives_the_event_s_values; test crates/db-tests/tests/lang_core_3.rs::an_event_wait_pauses_on_the_event_and_reads_it_with_its_decoder; test crates/db-tests/tests/lang_core_3.rs::an_event_wait_needs_an_engine_that_wakes_a_task_on_one; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values -->
-- **The wait is optional only where the event may not come**: on an entity value, or with
-  `at_most:`. For an event with no values that is a `bool`, `true` if it came. A wait on
-  the component's own or a needed component's event is not optional, since the task stops
-  with its entity. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::an_event_wait_gives_the_event_s_values; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values -->
-- **An event arm of `wait first`** (`door.opened => …`) wins when the event comes and binds
-  none of its values: `let m = wait door.moved` reads them. <!-- proof: test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values; test crates/db-tests/tests/lang_core_3.rs::an_event_wait_gives_the_event_s_values -->
 - **Refused with words (P0820)**: waiting for another mod's component's event, for a host
   event other than `PathFollower.arrived`, and from a block's code, which has no entity the
   event is about. A placed thing's event (`wait listing.bought`) isn't waited for either,
@@ -1749,11 +1193,6 @@ owner, 2026-11-20, accepting the provisional call]:
   thing's event stays refused with P0820's words, and O4 is closed [the owner's decision,
   2026-12-04]. Handlers hear both (`on hinge.opened`, `on listing.bought`); a task that
   needs one sets a var there and waits `until` it. <!-- proof: test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_dependencys_event; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_host_event_other_than_arrived; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_in_a_blocks_code; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_placed_things_event; test crates/db-tests/tests/error_codes.rs::p0492_a_brains_task_waiting_for_an_event; error P0820; error P0492; ladder conformance/T6 -->
-- **An event raised before the wait began is not seen**, and a wait matches its event by
-  the event's key, two arms on one event told apart by the raise's entity: none is kept
-  for a wait that comes after it. <!-- proof: test e2e/manifold/tests/proofs_b_engine.rs::a_race_sees_an_event_its_call_waits_for_at_once; test e2e/manifold/tests/proofs_b_engine.rs::two_arms_on_one_event_are_told_apart_by_the_raiser -->
-- **A race over a call that waits for an event looks at that call every tick**, as a race
-  over a watched `wait until` does. <!-- proof: test e2e/manifold/tests/proofs_b_engine.rs::a_race_sees_an_event_its_call_waits_for_at_once -->
 
 ## Timers
 
@@ -1868,28 +1307,6 @@ owner, 2026-11-20, accepting the provisional call]:
   under the owner's delegation, 2026-12-02]. Server code reads another component's
   settings as it reads its vars: a needed component's directly (`turret.reach`) [C3;
   the owner's decision, 2026-12-04]. <!-- proof: test crates/db-tests/tests/client_reads.rs::client_code_reads_the_drawn_place_and_a_needs_settings; test crates/db-tests/tests/client_reads.rs::server_code_reads_a_needed_components_settings_as_its_vars -->
-
-## Functions and constants at the top of a file
-
-- A file may declare `fn` and `let` at its top, beside its items. Any of the mod's code
-  calls such a function and reads such a constant by its bare name, from any file: a
-  component's, a struct's, an `extend`'s, a block's, an item's, editor code and another
-  top-level function. Shared helpers no longer have to live in `extend Vec3` [D4; decided
-  under the owner's delegation, 2026-12-02]. <!-- proof: test crates/db-tests/tests/top_level.rs::a_top_level_function_and_constant_run_from_any_file; test e2e/manifold/tests/d_rules.rs::the_language_rules_d1_to_d5_on_the_engine; test crates/db-tests/tests/proofs_b_top_level.rs::an_extends_function_calls_a_top_level_function; test crates/db-tests/tests/proofs_b_top_level.rs::a_blocks_code_calls_a_top_level_function; test crates/db-tests/tests/proofs_b_top_level.rs::an_item_and_editor_code_call_a_top_level_function -->
-- The closest name wins: a local, then the component's (or struct's) own member, then
-  the top of the files, then a function of the entity (`play_sound`). A top-level
-  function may not take the name of one of the language's own (`min`, `max`, `random`,
-  `now`, `print`, `round`, …): that is P0420 where it is declared, as is a name two
-  files declare at their tops, or one file twice. <!-- proof: test crates/db-tests/tests/top_level.rs::a_components_own_name_is_closer_than_the_top_of_the_file; test crates/db-tests/tests/top_level.rs::refused_top_level_declarations; error P0420; test crates/db-tests/tests/proofs_b_top_level.rs::a_local_wins_and_an_entitys_function_comes_last -->
-- A top-level function only computes: it has no `self` and no `entity`, and it can't
-  wait (P0815). Client code may call one that only computes, as it calls a struct's. <!-- proof: test crates/db-tests/tests/top_level.rs::refused_top_level_declarations; error P0815; test crates/db-tests/tests/proofs_b_top_level.rs::client_code_calls_a_top_level_function -->
-- A top-level constant is a value written out, worked out when the mod is built: a
-  number with its unit, a word, a yes or no, an asset or an enum case. A list, a slider
-  range or a placed thing is a component's setting (P0419). Its name is lowercase, as
-  every value's is [C8]. It is not a setting: no data file changes it. <!-- proof: test crates/db-tests/tests/top_level.rs::a_top_level_function_and_constant_run_from_any_file; test crates/db-tests/tests/top_level.rs::refused_top_level_declarations; error P0419; test crates/db-tests/tests/proofs_b_top_level.rs::a_top_level_constants_name_is_lowercase; test crates/db-tests/tests/proofs_b_top_level.rs::a_top_level_constant_is_no_setting; test crates/db-tests/tests/audit_values.rs::a_constant_at_the_top_that_is_worked_out_is_p0419 -->
-- Neither is offered to other mods yet: `pub` (or `internal`) on one is P0419. A mod
-  shares helpers through a `pub` component's functions until a design says how a top-level
-  function crosses mods. <!-- proof: test crates/db-tests/tests/top_level.rs::refused_top_level_declarations; error P0419; test crates/db-tests/tests/proofs_b_top_level.rs::internal_on_a_top_level_item_is_refused; test crates/db-tests/tests/proofs_b_refusals.rs::pub_or_internal_on_a_top_level_constant_is_refused; test crates/patina-syntax/tests/proofs_b_syntax.rs::pub_and_internal_on_a_top_level_item_are_read; error P0419 -->
 
 ## Blocks
 
@@ -3039,19 +2456,10 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   (Built since crossmod-1: a contract mod's build checks it holds
   only traits, enums and structs, P0448, and writes its surface and no component; since
   crossmod-unignore, on the engine's E3 (bulk-16), it publishes, packed with no code.) <!-- proof: test crates/db-tests/tests/crossmod.rs::k_a_contract_mod_holds_traits_enums_and_structs_only; error P0448; test crates/patina/tests/publish_driver.rs::a_contract_mod_publishes_its_surface_without_code; test e2e/manifold/tests/crossmod.rs::a_contract_mod_publishes_and_a_dependent_loads; not-built the studio and registry showing who offers and uses each contract -->
-- A `trait` lists functions and events, no state. Defaults may use only the trait's own
-  functions. Trait functions can't `wait` (use `start`) and may `fail` if the trait says
-  so. Components and blocks offer traits with `: Freezable, Burnable` and must have every
-  function with exactly its types; the studio stubs missing ones [X3] (not built: the studio; P0425 names what is missing).
-  (Built: a struct,
-  a component since crossmod-1 T, and a block type since trait-remainders, through its
-  cell export's `failed`, may offer a trait function that `fails`.) <!-- proof: test crates/db-tests/tests/freeze.rs::a_missing_function_is_asked_for_and_a_default_is_given; error P0425; error P0426; test crates/db-tests/tests/freeze.rs::a_default_uses_only_what_its_trait_promises; error P0435; test crates/db-tests/tests/freeze.rs::a_traits_function_cannot_wait; error P0818; test crates/db-tests/tests/review_sema_rules.rs::s8_a_trait_s_function_fails_as_the_trait_says; test crates/db-tests/tests/crossmod.rs::t_a_trait_function_that_fails_is_offered_and_its_failure_handled_through_the_thing; test e2e/manifold/tests/block_fails.rs::a_block_types_trait_function_that_fails_crosses_its_failure; ladder examples/scripts/09-freeze-spell/base__freezable.pta; test crates/db-tests/tests/proofs_d_crossmod.rs::a_trait_holds_no_state; error P0101; not-built the studio stubbing missing functions; test crates/db-tests/tests/audit_traits.rs::a_traits_default_cant_wait_offered_or_not; test crates/db-tests/tests/audit_traits.rs::a_traits_function_is_declared_once -->
-- A trait's function that may change the world is marked `acts`, in the trait and in each
-  type that offers it; every other one computes only, for a component and a block type
-  as for a struct (P0491 where an offerer's function breaks it), so a score, a condition
-  or a target may call it through a thing (H3, FL C16). base's `freeze`, `ignite` and
-  `power` say `acts` [provisional, trait-remainders, 2026-11-22; extends the owner's
-  2026-11-16 `acts` from struct functions to every offerer]. <!-- proof: test crates/db-tests/tests/quests_sema.rs::acts_is_as_the_trait_says; test crates/db-tests/tests/quests_sema.rs::acts_only_where_a_trait_acts; error P0444; test crates/db-tests/tests/creatures_check.rs::a_score_calls_a_trait_function_that_isnt_marked_acts; error P0491; test e2e/manifold/tests/base_traits.rs::a_game_lights_and_puts_out_what_any_mod_says_can_burn; ladder examples/scripts/09-freeze-spell/beltworks__conveyor.pta; test crates/db-tests/tests/proofs_d_crossmod.rs::a_block_offerers_quiet_function_computes_only -->
+- Components and blocks offer traits; the studio stubs a missing function [X3] (not
+  built yet: the studio; P0425 names what is missing). A component since crossmod-1 T, and
+  a block type since trait-remainders, through its cell export's `failed`, may offer a
+  trait function that `fails`. <!-- proof: test crates/db-tests/tests/freeze.rs::a_missing_function_is_asked_for_and_a_default_is_given; error P0425; error P0426; test crates/db-tests/tests/freeze.rs::a_default_uses_only_what_its_trait_promises; error P0435; test crates/db-tests/tests/freeze.rs::a_traits_function_cannot_wait; error P0818; test crates/db-tests/tests/review_sema_rules.rs::s8_a_trait_s_function_fails_as_the_trait_says; test crates/db-tests/tests/crossmod.rs::t_a_trait_function_that_fails_is_offered_and_its_failure_handled_through_the_thing; test e2e/manifold/tests/block_fails.rs::a_block_types_trait_function_that_fails_crosses_its_failure; ladder examples/scripts/09-freeze-spell/base__freezable.pta; test crates/db-tests/tests/proofs_d_crossmod.rs::a_trait_holds_no_state; error P0101; not-built the studio stubbing missing functions; test crates/db-tests/tests/audit_traits.rs::a_traits_default_cant_wait_offered_or_not; test crates/db-tests/tests/audit_traits.rs::a_traits_function_is_declared_once -->
 - A trait is used wherever a component works: queries, `with`, `entity.Freezable?`, as a
   type, and its events. Only what it promises can be called, plus `.position` and
   `.entity` / `.block` [X3]. (Built since trait-remainders: `with` a trait in an `if let`
@@ -3108,51 +2516,17 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   a trait's call or event (lists-seams S2; X4(b), the owner's decision 5 of 2026-12-04;
   it never did until then). Only a mod that keeps things, or whose own blocks offer a trait it searches, pays
   for the larger thing [decided under the owner's delegation, 2026-11-15 and 2026-11-16]. <!-- proof: test crates/db-tests/tests/blocks_backend.rs::a_mods_own_block_found_by_search_is_called_directly; test crates/db-tests/tests/blocks_backend.rs::a_found_block_kept_across_a_wait_is_called_by_its_cell; test crates/db-tests/tests/freeze_backend.rs::the_nova_freezes_what_any_mod_offers_nearest_first; test e2e/manifold/tests/beltworks.rs::the_nova_freezes_a_conveyor_block; test e2e/manifold/tests/kept.rs::an_entity_kept_across_a_wait_survives_a_restart; ladder examples/scripts/09-freeze-spell/frost_nova.pta; test crates/db-tests/tests/crossmod.rs::s2_things_cross_a_call; test e2e/manifold/tests/proofs_r7_b_blocks.rs::a_search_reaches_256_m_and_reads_only_chunks_holding_an_offering_block -->
-- A struct offering a trait has each function the trait promises with exactly its
-  parameters and result, unless the trait gives a default; a missing or different one
-  is an error at the struct naming the signature to write. A call on a struct value
-  goes straight to its type's function: static dispatch, no table [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/grapple.rs::structs_and_traits; test crates/db-tests/tests/review_sema_rules.rs::s8_a_trait_s_function_fails_as_the_trait_says; error P0426; test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait -->
-- Generics go as far as traits need, and no further in this compiler: a parameter whose
-  type is a trait (`motion: Motion`) takes any struct offering it, and the call is made
-  for the struct's type (the host's `entity.motion.start` gets the struct's name and its
-  value as bytes; each struct offering `Motion` gets its own step entry) [decided under
-  the owner's delegation, 2026-11-11]. A mod's own function taking one has a copy for
-  each struct type it is called with (`Board.add#Square`), and a trait call in a copy
-  goes straight to the struct's function, keeping the promise above. A trait value
-  whose struct isn't known where it is passed (a field's) calls the function itself,
-  which finds the struct by its name [per-type copies decided by the owner, 2026-11-20;
-  built 2026-11-20, lang-core-4 and generics per type]. A call through such a value works
-  out its struct once (its place among the offering structs, and its fields decoded) and
-  branches on the place; a data record of a kind the mod keeps holds its trait values
-  worked out already, once a revision, so a happening's call through each task's kind
-  neither compares names nor decodes [trait-values-in-data, 2026-11-21]. A unique struct isn't passed
-  where a trait is wanted (P0729): a trait parameter reads its value and takes none to
-  hand on, and a unique value crosses a call only into a parameter of its own type,
-  whose function must hand it on [generics per type, built 2026-11-20; decided by the
-  owner, 2026-11-20, accepting the provisional call. The alternative, moving it in and
-  holding each copy to the move rules, would make whether a call compiles depend on the
-  function's body, not its signature, and its errors would point inside a function the
-  caller didn't write for it]. A trait structs offer is a struct's field's or a map
-  value's type, holding any struct offering it (lang-core-4, below). A
-  trait as a `var`'s or a list's type, a thing kept, is built (below; 2026-11-19). <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait; test crates/db-tests/tests/lang_core_4.rs::a_copy_calls_copies; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_calls_the_generic_function_itself; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_in_bytes_is_worked_out_once_a_call; test crates/db-tests/tests/lang_core_4.rs::a_generic_function_takes_only_a_struct_offering_its_trait; error P0423; test crates/db-tests/tests/quests_data.rs::a_kept_kinds_trait_values_are_decoded_once_a_revision; test crates/db-tests/tests/lang_core_4.rs::a_unique_struct_isn_t_passed_as_a_trait; error P0729; test crates/db-tests/tests/grapple.rs::the_grapple_links_with_its_motion; test crates/db-tests/tests/lang_core_2.rs::a_thing_is_kept_in_a_var -->
-- `extend Motions { fn … }` adds functions to a type of the host's (or a struct) within
-  a mod: inside, the value is `self` and the type's functions are called bare
-  (`start(…)`), and outside they are called on a value like the type's own
-  (`entity.motion.pull(…)`). The base library writes its shortcuts this way [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/grapple.rs::the_grapple_links_with_its_motion; test crates/db-tests/tests/x4_calls.rs::a_dependencys_extend_function_runs_as_its_mod; ladder examples/scripts/08-grapple/grapple.pta -->
-- Within a mod, C3 and D5 stand. Across mods only `pub` things exist (components,
-  functions, events, settings, vars, traits, enums, structs); everything else is private.
-  Other mods read a `pub var` but never write it, calling a `pub fn` instead; `pub var`'s
-  C3 meaning applies only inside its own mod. Public signatures must be public all the
-  way down. Data keys stay addressable. The studio lists a mod's public surface [X4].
-  Another mod reads a `pub var` through a getter the compiler generates for each one, so
-  the var's layout stays its mod's own [decided by the owner, 2026-11-20 (base-lib-1's
-  K2b); built by base-lib-2, below].
-  Built for a dependency's components in rung 13: its `pub` components, their `pub fn`
-  signatures (each marked when it computes only) and its `pub amount` kinds are on its
-  published surface. `with C` and `p.C.f(…)` call them through the engine's mod calls, and
-  held amounts move across the call, with a use after the move a compile error
-  [decided under the owner's delegation, 2026-11-17]. A `pub let` is read as a `pub var`
-  is, and a `pub block` is on the surface with the traits it offers. The studio's listing of a mod's public surface is not built. <!-- proof: test crates/db-tests/tests/freeze.rs::a_mods_surface_is_what_it_declares_pub; test crates/db-tests/tests/blocks_check.rs::a_pub_block_is_on_the_surface; test crates/patina-syntax/tests/surface_syntax.rs::a_block_may_be_pub; test crates/db-tests/tests/freeze.rs::a_pub_signature_is_pub_all_the_way_down_and_crosses; error P0417; test crates/db-tests/tests/x4_calls.rs::a_dependencys_pub_var_is_read_through_its_function; test crates/db-tests/tests/x4_calls.rs::the_surface_carries_the_amount_and_the_purse; test crates/db-tests/tests/x4_calls.rs::what_is_handed_over_is_gone; test crates/db-tests/tests/surface.rs::another_mods_pub_var_is_changed_only_by_its_own_mod; test crates/db-tests/tests/surface.rs::another_mod_reads_pub_lets_and_vars_only; test crates/patina-syntax/tests/surface_syntax.rs::a_setting_may_be_pub; error P0231; not-built the studio listing a mod's public surface -->
+- A trait value crossing to the host goes as the struct's name and its value as bytes
+  (`entity.motion.start`; each struct offering `Motion` gets its own step entry) [decided
+  under the owner's delegation, 2026-11-11]. A data record of a kind the mod keeps holds its
+  trait values worked out already, once a revision, so a happening's call through each
+  task's kind neither compares names nor decodes [trait-values-in-data, 2026-11-21]. <!-- proof: test crates/db-tests/tests/lang_core_4.rs::a_mod_s_generic_function_takes_any_struct_offering_its_trait; test crates/db-tests/tests/lang_core_4.rs::a_copy_calls_copies; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_calls_the_generic_function_itself; test crates/db-tests/tests/lang_core_4.rs::a_trait_value_in_bytes_is_worked_out_once_a_call; test crates/db-tests/tests/lang_core_4.rs::a_generic_function_takes_only_a_struct_offering_its_trait; error P0423; test crates/db-tests/tests/quests_data.rs::a_kept_kinds_trait_values_are_decoded_once_a_revision; test crates/db-tests/tests/lang_core_4.rs::a_unique_struct_isn_t_passed_as_a_trait; error P0729; test crates/db-tests/tests/grapple.rs::the_grapple_links_with_its_motion; test crates/db-tests/tests/lang_core_2.rs::a_thing_is_kept_in_a_var -->
+- Built for a dependency's components in rung 13: its `pub` components, their `pub
+  fn` signatures and its `pub amount` kinds are on its published surface. `with C` and
+  `p.C.f(…)` call them through the engine's mod calls, and held amounts move across the
+  call [decided under the owner's delegation, 2026-11-17]. A `pub let` is read as a `pub
+  var` is, and a `pub block` is on the surface with the traits it offers. The studio lists
+  a mod's public surface (not built yet: the studio's listing). <!-- proof: test crates/db-tests/tests/freeze.rs::a_mods_surface_is_what_it_declares_pub; test crates/db-tests/tests/blocks_check.rs::a_pub_block_is_on_the_surface; test crates/patina-syntax/tests/surface_syntax.rs::a_block_may_be_pub; test crates/db-tests/tests/freeze.rs::a_pub_signature_is_pub_all_the_way_down_and_crosses; error P0417; test crates/db-tests/tests/x4_calls.rs::a_dependencys_pub_var_is_read_through_its_function; test crates/db-tests/tests/x4_calls.rs::the_surface_carries_the_amount_and_the_purse; test crates/db-tests/tests/x4_calls.rs::what_is_handed_over_is_gone; test crates/db-tests/tests/surface.rs::another_mods_pub_var_is_changed_only_by_its_own_mod; test crates/db-tests/tests/surface.rs::another_mod_reads_pub_lets_and_vars_only; test crates/patina-syntax/tests/surface_syntax.rs::a_setting_may_be_pub; error P0231; not-built the studio listing a mod's public surface -->
 - A call to another mod's `pub fn` runs as that mod: everything it does is that mod's
   doing, under its permissions. Unique values (amounts, stacks) pass across such calls
   freely. The call runs inside the caller's run and spends its fuel; a failure it reports
@@ -3207,39 +2581,18 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   (`thing.block?.Conveyor`) is one of its names; its surface names its type's key, and a
   name two dependencies' blocks share is P0609 written bare, as a component's is [the
   owner's decision, 2026-12-04]. <!-- proof: test crates/db-tests/tests/crossmod.rs::o_an_optional_dependencys_names_exist_only_inside_if_mod; error P0621; test crates/db-tests/tests/crossmod.rs::x5_a_dependencys_block_is_asked_of_a_found_block; test crates/db-tests/tests/crossmod.rs::x5_a_block_name_two_dependencies_share_says_which; test crates/db-tests/tests/crossmod.rs::x5_a_block_its_surface_names_no_key_for_is_refused; test crates/db-tests/tests/blocks_check.rs::a_pub_block_is_on_the_surface; test crates/patina-manifold/tests/sema_grade.rs::a_blocks_key_is_graded; test e2e/manifold/tests/crossmod.rs::an_if_mod_block_runs_only_when_the_mod_is_there; test e2e/manifold/tests/crossmod.rs::x5_an_optional_dependency_installed_outside_its_range_is_skipped; test e2e/manifold/tests/proofs_r7_c_load.rs::an_optional_dependency_loads_first_and_its_data_patch_applies_only_when_there; test e2e/manifold/tests/proofs_r9_answers.rs::an_optional_patch_of_a_dependency_outside_its_range_is_skipped; test e2e/manifold/tests/proofs_r9_answers.rs::a_required_patch_of_a_dependency_outside_its_range_is_a_load_error; test crates/db-tests/tests/audit_deps.rs::an_optional_dependencys_component_in_a_with_is_inside_if_mod_only -->
-- Each release publishes its interface (everything `pub` with its types, trait contracts,
-  event parameters and public data keys), written by the compiler. The studio grades
-  changes against the last release as breaking, compatible or internal, and publishing
-  refuses a version number that understates them. Servers check dependents at load and
-  refuse with a clear message (an optional dependency counts as absent), never failing
-  mid-game. `deprecated("…")` keeps old items working with a warning until the next
-  major version; renamed data keys can carry an alias [X6]. There is no overloading by
-  label: a name is one function, so a new form of it is a parameter with a default
-  (`fn reset(hard: bool = false)`), and a second function of the name is P0402 [the
-  owner's decision, 2026-12-04]. Adding a parameter with a default grades as breaking,
-  since a dependent's compiled call passes every argument, until the compiler keeps an
-  entry of the old arity [the owner's decision, 2026-12-04]. Below 1.0 each grade moves
-  down one place, as Cargo reads versions: a removal or a change needs a new minor
-  version, and an addition a new patch (`0.4.1` with a function added is `0.4.2`, with
-  one removed `0.5.0`); `patina publish` refuses a version that says less and names the
-  least one that says it [Q44; the owner's decision, 2026-12-05]. (Built since crossmod-1:
-  `patina publish` grades the release against the last one's interface and refuses a
-  version that understates it; `deprecated("…")` warns a dependent's use, P0449; public
-  data keys are in the graded interface, 2026-11-22; renamed data keys keep their old keys
-  as aliases (`was`, the engine's data stage, batch V); `deprecated` on a struct's field and
-  a trait's function, warned where a dependent reads or gives the field or calls the
-  function, 2026-12-01; a `pub type` alias graded by the type it spells out,
-  2026-12-04. The studio's grading is not built.) <!-- proof: test crates/patina/tests/publish_driver.rs::x6_a_release_whose_version_understates_its_change_is_refused; test crates/patina-manifold/tests/sema_grade.rs::a_version_that_understates_its_grade_is_refused; test crates/patina-manifold/tests/sema_grade.rs::below_one_an_addition_is_a_patch_and_a_break_a_minor_and_the_refusal_names_the_version; test crates/patina/tests/publish_driver.rs::q40_q44_a_release_says_what_each_fn_reads_and_changes_and_an_addition_is_a_patch; test crates/db-tests/tests/crossmod.rs::i_what_a_dependency_deprecates_is_on_its_surface_and_warned_where_used; error P0449; test crates/patina/tests/publish_driver.rs::x6_a_public_data_key_gone_is_graded_breaking; test crates/db-tests/tests/creatures_asks.rs::a_renamed_style_named_by_its_old_key_is_warned_and_built_as_its_key_now; test crates/db-tests/tests/crossmod.rs::x6_a_deprecated_field_and_trait_function_are_warned_where_used; test crates/db-tests/tests/no_overloading.rs::a_function_declared_twice_is_an_error; test crates/db-tests/tests/no_overloading.rs::a_new_form_is_a_parameter_with_a_default; test crates/patina-manifold/tests/sema_grade.rs::a_pub_type_added_is_compatible_and_one_gone_breaks; test crates/patina-manifold/tests/sema_grade.rs::a_pub_type_naming_another_type_breaks_and_one_written_another_way_does_not; ladder conformance/X6; test e2e/manifold/tests/proofs_r7_c_load.rs::a_dependent_is_checked_at_load_by_exactly_what_it_uses; test e2e/manifold/tests/proofs_r7_c_load.rs::a_dependent_of_an_absent_optional_dependency_loads; not-built the studio's grading -->
-- `internal fn` is one level between a component's own `fn` and `pub fn`: every
-  component of its mod calls it, and the engine, and no other mod. Its mod's surface
-  names it in a comment and doesn't declare it, so a dependent naming it is told why
-  (P0230) and a released `pub fn` made `internal` grades breaking. The engine holds the
-  limit on every route, a trait's included (a declared function's `callers`, empty for
-  its own mod; declarations v18, `internal_fns`), so a trait's function can't be one
-  (P0429). `internal` is a keyword only before `fn`, in `pub`'s place. On an engine
-  without `internal_fns` an `internal fn` isn't declared at all: no other mod reaches it,
-  nor the engine. Naming other mods it admits is past 1.0; the engine's list makes that
-  additive [the owner, 2026-11-21, decide-or-cut item 3]. <!-- proof: test crates/db-tests/tests/internal_fn.rs::its_own_mod_calls_it_and_the_surface_names_it_only; test crates/db-tests/tests/internal_fn.rs::a_dependent_that_names_it_is_p0230; error P0230; test crates/db-tests/tests/internal_fn.rs::a_traits_function_cant_be_internal; error P0429; test crates/db-tests/tests/internal_fn.rs::it_is_declared_with_its_own_mod_as_its_caller_where_the_engine_reads_callers; test crates/patina-manifold/tests/sema_grade.rs::a_pub_fn_made_internal_is_gone_and_an_internal_one_added_is_nothing; test e2e/manifold/tests/crossmod.rs::an_internal_fn_is_its_own_mods_and_the_engine_refuses_another -->
+- The studio grades a release's changes too (not built yet: the studio's grading).
+  Servers check dependents at load and refuse with a clear message (an optional dependency
+  counts as absent), never failing mid-game. Public data keys are in the graded interface,
+  and renamed data keys keep their old keys as aliases (`was`, the engine's data stage,
+  batch V). Adding a parameter with a default grades as breaking, since a dependent's
+  compiled call passes every argument, until the compiler keeps an entry of the old arity
+  [the owner's decision, 2026-12-04]. <!-- proof: test crates/patina/tests/publish_driver.rs::x6_a_release_whose_version_understates_its_change_is_refused; test crates/patina-manifold/tests/sema_grade.rs::a_version_that_understates_its_grade_is_refused; test crates/patina-manifold/tests/sema_grade.rs::below_one_an_addition_is_a_patch_and_a_break_a_minor_and_the_refusal_names_the_version; test crates/patina/tests/publish_driver.rs::q40_q44_a_release_says_what_each_fn_reads_and_changes_and_an_addition_is_a_patch; test crates/db-tests/tests/crossmod.rs::i_what_a_dependency_deprecates_is_on_its_surface_and_warned_where_used; error P0449; test crates/patina/tests/publish_driver.rs::x6_a_public_data_key_gone_is_graded_breaking; test crates/db-tests/tests/creatures_asks.rs::a_renamed_style_named_by_its_old_key_is_warned_and_built_as_its_key_now; test crates/db-tests/tests/crossmod.rs::x6_a_deprecated_field_and_trait_function_are_warned_where_used; test crates/db-tests/tests/no_overloading.rs::a_function_declared_twice_is_an_error; test crates/db-tests/tests/no_overloading.rs::a_new_form_is_a_parameter_with_a_default; test crates/patina-manifold/tests/sema_grade.rs::a_pub_type_added_is_compatible_and_one_gone_breaks; test crates/patina-manifold/tests/sema_grade.rs::a_pub_type_naming_another_type_breaks_and_one_written_another_way_does_not; ladder conformance/X6; test e2e/manifold/tests/proofs_r7_c_load.rs::a_dependent_is_checked_at_load_by_exactly_what_it_uses; test e2e/manifold/tests/proofs_r7_c_load.rs::a_dependent_of_an_absent_optional_dependency_loads; not-built the studio's grading -->
+- The engine holds the `internal fn` limit on every route, a trait's included (a
+  declared function's `callers`, empty for its own mod; declarations v18,
+  `internal_fns`). On an engine without `internal_fns` an `internal fn` isn't declared at
+  all: no other mod reaches it, nor the engine. Naming other mods it admits is past 1.0;
+  the engine's list makes that additive [the owner, 2026-11-21, decide-or-cut item 3]. <!-- proof: test crates/db-tests/tests/internal_fn.rs::its_own_mod_calls_it_and_the_surface_names_it_only; test crates/db-tests/tests/internal_fn.rs::a_dependent_that_names_it_is_p0230; error P0230; test crates/db-tests/tests/internal_fn.rs::a_traits_function_cant_be_internal; error P0429; test crates/db-tests/tests/internal_fn.rs::it_is_declared_with_its_own_mod_as_its_caller_where_the_engine_reads_callers; test crates/patina-manifold/tests/sema_grade.rs::a_pub_fn_made_internal_is_gone_and_an_internal_one_added_is_nothing; test e2e/manifold/tests/crossmod.rs::an_internal_fn_is_its_own_mods_and_the_engine_refuses_another -->
 - The interface also says what each `pub fn` does: what it reads and changes, whether it
   waits or fails, whether it computes only, and whether it is safe in predicted code (P3).
   A dependent's package lists what it uses from each provider, so the check at load is
@@ -3358,20 +2711,13 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   another mod. An offered function that crashes undoes the caller's whole run and the
   problem is the offerer's; a call the host refuses fails the run at the caller's line
   [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/freeze_backend.rs::the_mods_own_things_are_called_directly; test crates/db-tests/tests/freeze_backend.rs::a_trait_that_is_not_pub_is_never_offered_to_the_host; test crates/db-tests/tests/freeze_backend.rs::nothing_offered_is_nothing_found_and_a_refused_call_fails_the_run; test e2e/manifold/tests/freeze.rs::an_offerer_that_crashes_undoes_the_cast -->
-- What two mods must agree on comes from the trait's source, never from a position: a
-  function's id is the hash of `<trait's mod>::<Trait>::<fn>`, a trait's key is
-  `<trait's mod>::<Trait>`, and its shape is the id of its functions and events as
-  written, the structure of every type in its signatures included (adding a case to a
-  `pub` enum a function takes changes it). Each mod declares, for every trait other mods
-  can name, that it declares, offers (with which component) or uses it, with the shape
-  it was built against; that declaration is what "offers this trait in this shape"
-  means, and nothing hidden is offered (rung 8's `#is` and `#any` are gone). A mod built
-  against another shape is not found and is never called with bytes it cannot read, and
-  the engine tells the creator once, by name, when the mods load: "`beltworks:conveyor`
-  offers another version of `base` `Freezable`, so `frostcraft` won't find it. Rebuild
-  `beltworks` against the `base` it is installed with." The derivations are written out
-  in `docs/slice-8-report.md`, section 3, and `docs/slice-8-costs.md`, section 3, so a
-  mod written against the engine's SDK can offer or call a Patina trait [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/freeze_backend.rs::an_offerer_declares_what_it_offers; test crates/db-tests/tests/freeze_backend.rs::a_traits_shape_is_the_structure_of_what_its_functions_take; test crates/db-tests/tests/freeze_backend.rs::the_engines_call_reaches_an_offered_function_by_its_id; test e2e/manifold/tests/freeze.rs::mods_built_against_different_versions_of_a_trait_are_told -->
+- Each mod declares to the engine, for every trait other mods can name, that it
+  declares, offers (with which component) or uses it, with the shape it was built against;
+  nothing hidden is offered. The engine tells the creator once, by name, when the mods
+  load: "`beltworks:conveyor` offers another version of `base` `Freezable`, so `frostcraft`
+  won't find it. Rebuild `beltworks` against the `base` it is installed with." The
+  derivations are in `docs/slice-8-report.md`, section 3, and `docs/slice-8-costs.md`,
+  section 3 [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/freeze_backend.rs::an_offerer_declares_what_it_offers; test crates/db-tests/tests/freeze_backend.rs::a_traits_shape_is_the_structure_of_what_its_functions_take; test crates/db-tests/tests/freeze_backend.rs::the_engines_call_reaches_an_offered_function_by_its_id; test e2e/manifold/tests/freeze.rs::mods_built_against_different_versions_of_a_trait_are_told -->
 - Finding things by a trait is one question to the engine (`entity.offering`), by the
   trait's key and shape, or by the mod's own component types for a trait only it can
   name: one region query a cast, whatever the number of offering types [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/freeze_backend.rs::the_nova_freezes_what_any_mod_offers_nearest_first; test crates/db-tests/tests/freeze_backend.rs::the_mods_own_things_are_called_directly; test crates/db-tests/tests/freeze_backend.rs::what_one_nova_asks_of_the_host -->
@@ -3395,31 +2741,15 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   is done, or sooner when a rung needs one. A call onto each of 1,000 things across mods
   is 2.7 ms and picking by another entity's value 0.55 ms; for towers the pick and the
   find cost more than the call [decided by the owner, 2026-11-15; both built since, lists-seams S6 and S7]. <!-- proof: test crates/db-tests/tests/crossmod.rs::s6_a_loop_of_trait_calls_is_one_call_each; test crates/db-tests/tests/bulk_read.rs::a_closure_reading_one_var_reads_it_for_every_entity_at_once; test e2e/manifold/tests/bulk_read.rs::a_bulk_read_gives_what_reading_each_would -->
-- Values cross mods as postcard, in parameter order. Allowed in a `pub` trait's
-  signature: plain values and quantities, `bool`, `string`, places, `Entity`, and `pub`
-  enums and structs of those [decided under the owner's delegation, 2026-11-14]; and
-  lists, maps, things and trait values (X4(b), the owner's decision 5 of 2026-12-04). <!-- proof: test crates/db-tests/tests/x4_compound.rs::b_a_traits_calls_and_events_carry_lists_maps_things_and_trait_values; test crates/db-tests/tests/x4_compound.rs::b_what_still_cant_cross_is_refused_where_it_is_written; test crates/db-tests/tests/freeze_backend.rs::every_kind_of_value_crosses; test crates/db-tests/tests/freeze.rs::a_pub_signature_is_pub_all_the_way_down_and_crosses; error P0443 -->
-- A trait's default function is compiled into each offerer that leaves it out, as that
-  component's own function, and is checked once, in the trait, against the trait alone.
-  A trait's events are the offerer's own, heard inside the offerer's mod; through a
-  dependency's component a mod `needs`, it is heard (crossmod-1); and through the trait
-  from a mod that doesn't depend on the offerer, `on Freezable.thawed(thing: Freezable)`
-  (crossmod-unignore, on the engine's E1). A struct, a component (crossmod-1 T) and a
-  block type (trait-remainders, P0439 retired) may offer a trait function that `fails`
-  [decided under the owner's delegation, 2026-11-14; what is built corrected to the
-  compiler, 2026-11-20 and at batch L]. <!-- proof: test crates/db-tests/tests/freeze.rs::a_missing_function_is_asked_for_and_a_default_is_given; test e2e/manifold/tests/freeze.rs::the_default_answers_for_an_offerer_that_leaves_it_out; test crates/db-tests/tests/freeze.rs::a_default_uses_only_what_its_trait_promises; test crates/db-tests/tests/crossmod.rs::d0_a_dependencys_trait_event_is_heard_through_needs; test crates/db-tests/tests/crossmod.rs::e1_a_trait_event_is_heard_from_whatever_offers_it; test e2e/manifold/tests/crossmod.rs::a_trait_event_is_heard_from_a_mod_not_depended_on; test crates/db-tests/tests/blocks_backend.rs::a_block_types_offered_function_that_fails_answers_failed; test crates/db-tests/tests/crossmod.rs::t_a_trait_function_that_fails_is_offered_and_its_failure_handled_through_the_thing; test crates/db-tests/tests/audit_traits.rs::a_default_nothing_offers_is_checked; test crates/db-tests/tests/audit_traits.rs::a_default_nothing_offers_calls_the_traits_own_functions; test crates/db-tests/tests/audit_traits.rs::a_right_default_builds_offered_or_not -->
-- A mod is built against the `pub` surface of each mod it lists under `[deps]` and nothing
-  else of it. The surface is one value (the mod's `pub` enums, structs' fields and traits,
-  defaults included), made from the dependency's scripts, or, for a dependency given as a
-  built component's folder (`mod.toml` and the component, no `scripts/`), from the
-  component's `patina:interface` section (crossmod-1 P), or from its published package
-  (`--with pumps.mod`, read as the folder it was packed from). `[deps]` decides what exists: a mod not listed gives nothing, and
-  naming its type is "frostcraft doesn't depend on beltworks." `mod.Type` names a
-  dependency's type (built since: freeze). A mod's own names win over a dependency's; a
-  name two dependencies share is an error where it is used. A match on another mod's enum
-  needs `else`, since its mod may add a case. A data pack may hold a script that only
-  declares (a trait), read for its surface [decided under the owner's delegation,
-  2026-11-14]. <!-- proof: test crates/db-tests/tests/freeze.rs::a_mod_that_is_no_dependency_is_unknown_wherever_a_type_is_written; error P0608; ladder examples/scripts/09-freeze-spell/mistakes/r1.pta; test crates/patina/tests/crossmod_driver.rs::p_a_dependency_with_no_scripts_is_read_from_its_component; test crates/patina/tests/crossmod_driver.rs::p_a_dependency_given_as_its_published_package_is_built_against; test crates/db-tests/tests/freeze.rs::a_dependencys_type_may_be_named_by_its_mod; test crates/db-tests/tests/freeze.rs::own_names_win_and_a_name_two_dependencies_share_is_an_error_where_used; error P0609; test crates/db-tests/tests/freeze.rs::a_match_on_another_mods_enum_needs_else; error P0715; test crates/db-tests/tests/freeze.rs::a_dependencys_type_may_be_named_by_its_mod; test crates/patina/tests/freeze_driver.rs::a_dependencys_pub_surface_is_in_scope -->
+- A trait's event is heard through a dependency's component a mod `needs`
+  (crossmod-1), and through the trait from a mod that doesn't depend on the offerer, `on
+  Freezable.thawed(thing: Freezable)` (crossmod-unignore, on the engine's E1). A block type
+  may offer a trait function that `fails` (trait-remainders, P0439 retired). <!-- proof: test crates/db-tests/tests/freeze.rs::a_missing_function_is_asked_for_and_a_default_is_given; test e2e/manifold/tests/freeze.rs::the_default_answers_for_an_offerer_that_leaves_it_out; test crates/db-tests/tests/freeze.rs::a_default_uses_only_what_its_trait_promises; test crates/db-tests/tests/crossmod.rs::d0_a_dependencys_trait_event_is_heard_through_needs; test crates/db-tests/tests/crossmod.rs::e1_a_trait_event_is_heard_from_whatever_offers_it; test e2e/manifold/tests/crossmod.rs::a_trait_event_is_heard_from_a_mod_not_depended_on; test crates/db-tests/tests/blocks_backend.rs::a_block_types_offered_function_that_fails_answers_failed; test crates/db-tests/tests/crossmod.rs::t_a_trait_function_that_fails_is_offered_and_its_failure_handled_through_the_thing; test crates/db-tests/tests/audit_traits.rs::a_default_nothing_offers_is_checked; test crates/db-tests/tests/audit_traits.rs::a_default_nothing_offers_calls_the_traits_own_functions; test crates/db-tests/tests/audit_traits.rs::a_right_default_builds_offered_or_not -->
+- A dependency given as a built component's folder (`mod.toml` and the component, no
+  `scripts/`) is read from the component's `patina:interface` section (crossmod-1 P), and
+  one given as a published package (`--with pumps.mod`) as the folder it was packed from.
+  A data pack may hold a script that only declares (a trait), read for its surface
+  [decided under the owner's delegation, 2026-11-14]. <!-- proof: test crates/db-tests/tests/freeze.rs::a_mod_that_is_no_dependency_is_unknown_wherever_a_type_is_written; error P0608; ladder examples/scripts/09-freeze-spell/mistakes/r1.pta; test crates/patina/tests/crossmod_driver.rs::p_a_dependency_with_no_scripts_is_read_from_its_component; test crates/patina/tests/crossmod_driver.rs::p_a_dependency_given_as_its_published_package_is_built_against; test crates/db-tests/tests/freeze.rs::a_dependencys_type_may_be_named_by_its_mod; test crates/db-tests/tests/freeze.rs::own_names_win_and_a_name_two_dependencies_share_is_an_error_where_used; error P0609; test crates/db-tests/tests/freeze.rs::a_match_on_another_mods_enum_needs_else; error P0715; test crates/db-tests/tests/freeze.rs::a_dependencys_type_may_be_named_by_its_mod; test crates/patina/tests/freeze_driver.rs::a_dependencys_pub_surface_is_in_scope -->
 - Predicted code may not ask the world (`world.all` goes in `server { }`) or call
   through a trait, a call the mod's own switch would settle included, in this compiler
   [decided under the owner's delegation, 2026-11-14]. Inside `server { }` both are the
@@ -3429,18 +2759,6 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
 How crossmod-1 built mods working together [built 2026-11-20 and 21, against the slice;
 each call below decided under the owner's delegation, with its alternative; the engine
 asks E1-E6 in the crossmod-1 engine asks]:
-- **The surface says more** (D0): a function that waits is marked `// waits`, a type's
-  offered traits (`: Traits`) and `optional` stay on it, and `extend T: Trait` is read.
-  A `pub event` handler is checked against `[deps]` (D). Lists and maps of what crosses
-  cross a call to a `pub fn` (V). <!-- proof: test crates/db-tests/tests/crossmod.rs::d0_the_surface_marks_what_waits_and_says_what_a_component_offers; test crates/db-tests/tests/crossmod.rs::d_a_mod_not_under_deps_gives_no_event_to_hear; test crates/db-tests/tests/crossmod.rs::v_lists_and_maps_cross_a_call_both_ways; test crates/db-tests/tests/crossmod.rs::g_a_glue_mod_offers_a_dependencys_trait_for_another_dependencys_component -->
-- **A call between mods that can fail** (F): the callee answers the host's `failed` with
-  its error's value, so the host undoes that call alone and the caller handles it as its
-  own mod's (`?? return`, `match`, `try`); its error must cross. What it fails with is
-  part of the function's signature, so a provider built before F is refused at load until
-  rebuilt: base-items' `CoinPurse.withdraw` was (base `7141be0`, batch L). A component
-  built before the engine's bulk-16 is refused at boot too, since bulk-16 changed the
-  declarations in place (`item_scopes`): base `09117a2` rebuilds the four code packs
-  (batch M). <!-- proof: test crates/db-tests/tests/crossmod.rs::f_a_dependencys_function_that_fails_is_handled_as_a_mods_own; test crates/db-tests/tests/crossmod.rs::f_an_unhandled_failure_of_a_dependencys_function_is_p0703; error P0703; test crates/db-tests/tests/x4_calls.rs::a_dependencys_function_that_can_fail_is_called_and_its_failure_handled; test e2e/manifold/tests/crossmod.rs::a_call_between_mods_fails_carries_lists_and_its_trait_event_is_heard; test e2e/manifold/tests/proofs_r7_c_load.rs::a_provider_built_before_f_is_refused_until_rebuilt -->
 - **A failing trait function on a thing** (T) crosses as F's failure does, and a
   component may offer one (P0439 narrowed to block types, whose cell export then had no
   failure to answer; retired by trait-remainders, the export answering `failed`). The failing host call is its own function, emitted only by a mod
@@ -3465,15 +2783,6 @@ asks E1-E6 in the crossmod-1 engine asks]:
   events stay the component's to raise. The alternative: `self` as the entity, with
   `self.Pump.f()`, wordier, where `extend` gives `self` the extended type everywhere
   else. <!-- proof: test crates/db-tests/tests/crossmod.rs::g_a_glue_mod_offers_a_dependencys_trait_for_another_dependencys_component; test crates/db-tests/tests/crossmod.rs::g_a_glue_mod_names_a_dependencys_pub_component_and_writes_the_trait; test e2e/manifold/tests/crossmod.rs::a_glue_mod_offers_a_trait_for_another_mods_component -->
-- **`if mod x { … } else { … }` is an `if` whose condition is a dependency** (O), as
-  `if let` is, standing where a statement does: an optional dependency's names outside
-  its block are P0621 (a `needs` line included), a mod not in `[deps]` P0622, a required
-  one warns (P0623) and builds with its block always run, and an optional one stopped the
-  build at the `if mod` (P0624, retired by crossmod-unignore) until the engine said
-  whether a mod is loaded (E2). The
-  alternatives: the block compiled as never run until E2, which would ship code that
-  silently never runs (no stand-in probe, which would need the optional mod to export a
-  function); a member-level `if mod`, left out until a mod needs one. <!-- proof: test crates/db-tests/tests/crossmod.rs::o_an_optional_dependencys_names_exist_only_inside_if_mod; error P0621; error P0622; error P0623; test e2e/manifold/tests/crossmod.rs::an_if_mod_block_runs_only_when_the_mod_is_there -->
 - **The surface rides in the component** (P, `patina:interface`) only when the mod has a
   `pub` surface and the build is to ship (`--ship`, publish), so a development build
   keeps every byte pin; a dependency folder with no `scripts/` is read from its
@@ -3528,26 +2837,6 @@ asks E1-E6 in the crossmod-1 engine asks]:
   width; measured in `specs/s7-measure.md`: at 100 entities `max_by`'s own cost falls
   from 92 to 50 µs). Built since (X4 batch, 2026-12-01): a list or a map in an optional,
   or in a struct an enum's case holds, in a call to a `pub fn`. <!-- proof: test crates/db-tests/tests/crossmod.rs::s1_lists_of_entities_and_players_cross_a_call; test crates/db-tests/tests/crossmod.rs::s2_things_cross_a_call; test crates/db-tests/tests/crossmod.rs::s3_trait_values_cross_a_call; test crates/db-tests/tests/crossmod.rs::s6_a_loop_of_trait_calls_is_one_call_each; test crates/db-tests/tests/bulk_read.rs::a_closure_reading_one_var_reads_it_for_every_entity_at_once; test crates/db-tests/tests/x4_compound.rs::a_a_list_or_map_crosses_in_an_optional_or_an_enums_case; test crates/db-tests/tests/x4_compound.rs::b_a_traits_calls_and_events_carry_lists_maps_things_and_trait_values -->
-- **X4 (b): a trait's call and an event carry what a call to a `pub fn` carries** [the
-  owner's decision, 2026-12-04; widens the limit above, "a list or a map in an event's
-  values or a trait's call"]. A `pub` trait's functions take and give, and an event (a
-  component's own, and a trait's) carries, lists and maps (of what crosses, of players,
-  of things and of trait values), a thing found through a trait, alone or optional, and
-  a struct's trait value, each as the bytes a `pub fn`'s call gives it; the
-  callee calls a trait value's functions only for its own structs, as a `pub fn` does.
-  Built on `lang/traits`; P0443 and P0511 refuse only what is left.
-  - What stays refused is a unique value (an amount, an item stack, a list of stacks) in
-    an event or a trait's call: an event is heard by every handler and a trait's call
-    reaches whichever mod offers it, and a unique value is in one place at a time
-    [decided under the owner's delegation, 2026-12-04]. A `pub fn`'s call still moves
-    one. The alternative: a trait's call moving one as a `pub fn`'s does.
-  - A `text` stays out of an event's values (P0511) [decided under the owner's
-    delegation, 2026-12-04: X4 (b) names lists, maps, things and trait values, and an
-    event's text is C11's]. A trait's call carried a text already (X4 batch).
-  - A trait parameter's type in a trait's signature reads as a component function's
-    does: a trait some struct offers is a value of any struct offering it, any other a
-    thing [decided under the owner's delegation, 2026-12-04, as lang-core-4 decided it
-    for functions]. <!-- proof: test crates/db-tests/tests/x4_compound.rs::b_a_traits_calls_and_events_carry_lists_maps_things_and_trait_values; test crates/db-tests/tests/x4_compound.rs::b_the_offerer_reads_them_and_raises_its_event_with_its_values; test crates/db-tests/tests/x4_compound.rs::b_the_hearer_reads_a_trait_events_values; test crates/db-tests/tests/x4_compound.rs::b_a_components_own_event_carries_them; test crates/db-tests/tests/x4_compound.rs::b_what_still_cant_cross_is_refused_where_it_is_written; error P0443; error P0511; test crates/db-tests/tests/x4_compound.rs::c_a_pub_traits_function_takes_and_gives_a_text; test e2e/manifold/tests/crossmod.rs::a_trait_call_and_its_event_carry_lists_maps_and_things -->
 
 How crossmod-unignore built crossmod-1's engine-backed halves [built 2026-11-21 on the
 engine's bulk-16; each call below decided under the owner's delegation, with its
@@ -4226,15 +3515,6 @@ except where marked]:
 
 ## Saved state across versions
 
-- Component vars are saved by name. When a release changes a component, added vars start
-  at their starting value, removed vars are dropped (the studio warns), and safe widening
-  (`int` to `float`, `T` to `T?`, a wider range) converts automatically [O5]. <!-- proof: test e2e/manifold/tests/fields.rs::a_synced_var_added_mid_round; test crates/db-tests/tests/fields.rs::edits_a_running_game_cant_take_live_are_reported; test e2e/manifold/tests/reload_rules.rs::changed_types_keep_or_reset_as_the_check_says; error P0972; test crates/db-tests/tests/proofs_d_versions.rs::an_int_made_a_float_keeps_its_value; test crates/patina-db/tests/src/reload_test.rs::kinds_convert_as_the_engine_converts_them; test crates/db-tests/tests/proofs_d_versions.rs::a_wider_range_keeps_its_value -->
-- A rename is written `var load = 0.0 was items_on_belt`; the studio's Rename adds it.
-  Anything else can be handled in `upgrade(old) { … }`, which runs once per saved
-  component from an older release, reads old fields as maybe-nothing, only assigns
-  this component's vars and can't reach the world. Nothing is ever required: a var that
-  can't be converted and has no upgrade falls back to its starting value, with a warning
-  before publishing [O5]. <!-- proof: test e2e/manifold/tests/fields.rs::a_var_renamed_with_was; test e2e/manifold/tests/fields.rs::a_var_renamed_without_was_starts_again; test e2e/manifold/tests/fields.rs::a_type_changed_with_an_upgrade; test crates/db-tests/tests/fields.rs::upgrade_mistakes_give_their_diagnostics; test crates/db-tests/tests/fields.rs::a_was_name_must_be_free; test crates/patina/tests/lsp_rename.rs::a_var_and_a_component_renamed_follow_into_scripts_and_screens; error P0966; test crates/db-tests/tests/audit_upgrades.rs::an_upgrade_cant_read_the_world_or_its_seed; error P0971 -->
 - **The language server's rename** (C5's "renaming a var updates the screens"; built
   2026-12-04, compiler-fixes) renames a component or a component's var or function, from
   a script, a screen's binding, a brain file's or a data file's `Script("…")`, or an
@@ -4267,15 +3547,10 @@ except where marked]:
   this rename has no warning of its own; a rename can start from such a field. A
   setting's fields (`--settings`) follow its rename the same way (below) [the owner's
   decision, 2026-12-05]. <!-- proof: test crates/patina/tests/lsp_rename.rs::a_var_renamed_follows_into_the_archetype_values_that_set_it; test crates/patina-manifold/tests/src/assets_test.rs::an_archetypes_component_fields_are_its_values_names_and_a_patchs_path -->
-- **A setting has a `was`, and the rename follows it**: `let reach = 4m was range`
-  names a setting's old names, newest first, as a var's `was` does; they go in the
-  settings part's saved shape, so a placed thing's saved value of `range` loads into
-  `reach`. An old name is free (no member has it now, P0961) and given once across the
-  component's vars and settings (P0962). The language server's rename renames a setting
-  as it does a var: its uses, `was <old>` at the head of its list, and the archetypes'
-  fields of the settings part (`"game:lamp--settings": (reach: 6m)`, a patch's path
-  step after that part); a rename can start from such a field [A1; decided by the
-  owner, 2026-12-05]. <!-- proof: test crates/patina/tests/lsp_rename.rs::a_setting_renamed_gets_was_and_follows_into_the_archetype_values_that_set_it; test crates/db-tests/tests/fields.rs::a_settings_was_names_reach_the_settings_parts_declaration; test e2e/manifold/tests/fields.rs::a_setting_renamed_with_was_keeps_a_placed_things_value; error P0961; error P0962 -->
+- The language server's rename renames a setting as it does a var: its uses, `was
+  <old>` at the head of its list, and the archetypes' fields of the settings part
+  (`"game:lamp--settings": (reach: 6m)`, a patch's path step after that part); a rename can
+  start from such a field [A1; decided by the owner, 2026-12-05]. <!-- proof: test crates/patina/tests/lsp_rename.rs::a_setting_renamed_gets_was_and_follows_into_the_archetype_values_that_set_it; test crates/db-tests/tests/fields.rs::a_settings_was_names_reach_the_settings_parts_declaration; test e2e/manifold/tests/fields.rs::a_setting_renamed_with_was_keeps_a_placed_things_value; error P0961; error P0962 -->
 - **A function a data file's `Script("…")` names follows a rename**, as a brain file's
   names do: a quest's `Check(Script("world.Homes.has_bed"))`, or any data kind's
   `Script` field, takes the function's new name, and a renamed component's name where
@@ -4319,70 +3594,28 @@ except where marked]:
   2026-11-19]; only when that component carries a release's versions (a released part,
   or a draft past 1), since a mod never published has no ledger and its drafts of 1 are
   declared again [narrowed 2026-12-01, play kit finding 6]. <!-- proof: test crates/patina/tests/publish_driver.rs::d09_a_ledger_not_written_removes_the_archive_and_a_lost_one_is_refused; test crates/patina/tests/publish_driver.rs::q9_a_component_of_drafts_past_1_without_its_ledger_is_refused; test crates/patina/tests/review_driver_ledger.rs::r5_a_ledger_missing_beside_a_built_component_is_said; test crates/patina/tests/review_driver_ledger.rs::r5_a_never_published_mod_builds_again_without_a_warning -->
-- In `upgrade(old)`, `old.time_left` has the type the var had in the newest earlier
-  release that saved it (the shape ledger holds every released shape), and is
-  maybe-nothing: it is read only with `if let` (`if let t = old.time_left { … }`) or
-  `??`, since a copy from another older release may not have it. A copy whose saved
-  value is of another kind reads as missing. An upgrade sets vars a saved copy carries
-  as plain values (ints, floats, times, angles, bools and text) and enum cases; an
-  optional, a list, a `Task?` or a reference keeps its value by name or starts at its
-  starting value. It reads settings at their defaults (it has no world), and can't call
-  functions, emit, wait, start, fail or move amounts. One upgrade serves every part of
-  the component: it runs once per part, reads the old fields of every part the copy
-  saved (the engine merges them by name, this part's first), and answers that part's
-  vars [decided under the owner's delegation, 2026-11-11; enums and every part's fields
-  2026-11-22, versioning-2, on the engine's E1 and E2]. <!-- proof: test crates/db-tests/tests/fields.rs::upgrade_mistakes_give_their_diagnostics; test crates/patina/tests/review_driver_ledger.rs::d09_an_upgrade_is_typed_by_the_release_through_a_sessions_saves; test crates/db-tests/tests/versioning_upgrades.rs::an_upgrade_reads_a_saved_case_and_another_parts_var_and_sets_them; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles; error P0966 -->
-- An old enum var in `upgrade(old)` reads as the case its release saved. When the
-  enum's cases are the release's, `old.weather` is today's `Weather?`; when they
-  changed, it is the released enum, a type of its own named `Weather as saved`, whose
-  cases are compared with `==` (`if w == .drizzle { weather = .storm }`). A saved case
-  the release didn't have reads as missing. An upgrade sets an enum by its case's name,
-  which the engine reads into whichever form the part holds. The alternative, reading an
-  old case as today's enum, would have no case for one the release removed, which is
-  what an upgrade most often handles [O5; decided under the owner's delegation,
-  2026-11-22, versioning-2]. <!-- proof: test crates/db-tests/tests/versioning_upgrades.rs::an_enum_whose_cases_didnt_change_is_read_as_itself; test crates/db-tests/tests/versioning_upgrades.rs::a_saved_case_isnt_todays_type_when_the_cases_changed; test crates/db-tests/tests/versioning_upgrades.rs::a_case_the_release_didnt_have_reads_as_missing; test e2e/manifold/tests/fields.rs::an_enum_case_removed_is_carried_by_the_upgrade -->
+- `old.time_left` has the type the var had in the newest earlier release that saved
+  it (the shape ledger holds every released shape). An upgrade sets vars a saved copy
+  carries as plain values and enum cases, reads settings at their defaults, and can't move
+  amounts. One upgrade serves every part of the component: it runs once per part, reads
+  the old fields of every part the copy saved (the engine merges them by name, this part's
+  first), and answers that part's vars [decided under the owner's delegation, 2026-11-22,
+  versioning-2, on the engine's E1 and E2]. <!-- proof: test crates/db-tests/tests/fields.rs::upgrade_mistakes_give_their_diagnostics; test crates/patina/tests/review_driver_ledger.rs::d09_an_upgrade_is_typed_by_the_release_through_a_sessions_saves; test crates/db-tests/tests/versioning_upgrades.rs::an_upgrade_reads_a_saved_case_and_another_parts_var_and_sets_them; test crates/db-tests/tests/reference.rs::every_example_in_the_reference_compiles; error P0966 -->
 - An upgrade that reads an enum is declared to read the engine's `Variant` values
   (`wire: Variants`); the others keep the default, so their components are the bytes
   they were. A var that moved audience isn't warned about (P0971) when the upgrade sets
   it and the part it moved into was saved before: a new part has no saved copy to
   upgrade, so its vars start at their starting values [O5; decided under the owner's
   delegation, 2026-11-22, versioning-2]. <!-- proof: test crates/db-tests/tests/versioning_upgrades.rs::an_upgrade_that_reads_an_enum_is_declared_to_read_variant; test crates/db-tests/tests/versioning_upgrades.rs::a_moved_var_the_upgrade_doesnt_set_starts_again_and_says_how_to_carry_it; test crates/db-tests/tests/versioning_upgrades.rs::values_it_doesnt_read_are_passed_over_a_variants_values_too -->
-- An enum case renamed is written `rain was drizzle`. Several old names, newest first, go
-  in brackets (`storm was [gale, squall]`), since commas separate cases; a case with
-  values puts `was` after them (`fired(at: Vec3) was shot`). Each part that holds the
-  enum declares the rename at each place it holds it (a var, a list's item, a map's key
-  or value, an optional, a struct's field), and the engine loads a saved old case as the
-  new one, with its values. An old name can't be a case the enum
-  has now (P0976) or be given twice (P0977). The alternative, a comma list as a var's
-  `was` has, can't be told from the next case [O5; decided under the owner's delegation,
-  2026-11-21, versioning-1]. <!-- proof: test crates/db-tests/tests/versioning.rs::a_renamed_case_reaches_every_place_a_part_holds_its_enum; test crates/db-tests/tests/versioning.rs::an_old_case_name_is_no_case_now_and_is_given_once; test e2e/manifold/tests/fields.rs::an_enum_case_renamed_with_was; error P0976; error P0977 -->
-- A struct renamed is written `struct Gather: QuestTask was Collect`, after its traits,
-  old names newest first. No saved state holds a trait value (a var can't, P0407; data
-  is read by today's names), so a struct's name is saved only as text a script kept
-  (`"{x}"` in a `string`). `x.names` is a trait value's struct names, today's first, for
-  code that compares such text. An old name can't be the name of one of the mod's own
-  structs now (P0976), a dependency's may be, or be given twice, in one struct or two
-  (P0977). The alternative, a decoder that reads a
-  value saved under an old name as the renamed struct, has nothing to read until a var
-  may hold a trait value: it is the shape to build then. A rename changes no persist
-  version: a part's shape names no struct [Q7; decided under the owner's delegation,
-  2026-11-21, versioning-1]. The ledger's shape column spells a var's type as written
-  (`last:Collect?`), so a build reads a struct a row names by an old name as the struct
-  now: a ledger written before the rename keeps reading, and its rows keep the old
-  spelling [built 2026-12-05]. <!-- proof: test crates/db-tests/tests/versioning.rs::names_lists_a_structs_names_todays_first; test crates/db-tests/tests/versioning.rs::an_old_struct_name_is_no_struct_now_and_is_given_once; test crates/db-tests/tests/surface.rs::a_was_name_may_be_a_dependencys_struct; test crates/db-tests/tests/questbook_run.rs::a_task_struct_renamed_with_was_keeps_every_count; error P0976; error P0977; test crates/db-tests/tests/versions_struct_rename.rs::a_struct_renamed_with_was_keeps_its_parts_version; test crates/db-tests/tests/versions_struct_rename.rs::a_ledger_written_before_the_rename_keeps_reading; test crates/db-tests/tests/versions_struct_rename.rs::a_struct_renamed_without_was_is_a_draft; test crates/db-tests/tests/versions_struct_rename.rs::a_shape_reads_old_struct_names_as_todays -->
 - Old names are not aliases in data files: the engine checks data against today's
   names and cases. An old case or struct name in data is an error (P0611, P0614) that
   names it now, with a fix. The alternative, the engine's data stage reading old names,
   would keep a data file's old spelling forever [decided under the owner's delegation,
   2026-11-21, versioning-1]. <!-- proof: test crates/db-tests/tests/quests_data.rs::an_old_case_in_data_names_the_case_now; test crates/db-tests/tests/quests_data.rs::an_old_struct_name_in_data_names_the_struct_now; error P0611; error P0614 -->
-- A save that a running game can't take live still compiles and is written; the
-  compiler says so at the line, as a warning, before the engine refuses it: a new
-  component, a component's first synced var or first setting (each adds a part), a
-  change to the mod's permissions and a new amount type need a restart; a var that
-  changes audience, a type change that doesn't widen with no `upgrade`, and a removed
-  var lose values on every copy. It compares with the last build of the session (what
-  `patina watch` and the studio hold), else with the shape ledger
-  [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/fields.rs::edits_a_running_game_cant_take_live_are_reported; error P0970; error P0971; error P0972 -->
+- In Manifold a new component, a component's first synced var or first setting (each
+  adds a part), a change to the mod's permissions and a new amount type need a restart; a
+  var that changes audience, a type change that doesn't widen with no `upgrade`, and a
+  removed var lose values on every copy. <!-- proof: test crates/db-tests/tests/fields.rs::edits_a_running_game_cant_take_live_are_reported; error P0970; error P0971; error P0972 -->
 - A session that has built nothing yet compares a save with the build the folder's
   component is: a built component carries its own shape. A changed var keeps its value
   when the engine's own conversion carries it, and the check says so when the type
@@ -4535,13 +3768,9 @@ except where marked]:
 
 ## Debugging
 
-- `print(…)` writes a line to the script log (the studio's console and the engine's script
-  feed), with its file and line; `print.warn(…)` and `print.error(…)` write at those
-  levels. In predicted code `print` runs on both machines, and the presser's copy shows
-  only in that player's own log. Lines from an undone run still show, marked undone (A2)
-  [agreed with the script-diagnostics engine spec, 2026-11-09]. <!-- proof: test crates/patina-ir/tests/print.rs::print_writes_a_line_at_its_level; test crates/db-tests/tests/proofs_d_debugging.rs::a_printed_line_names_its_file_and_line; test crates/db-tests/tests/proofs_d_debugging.rs::a_print_in_predicted_code_runs_on_the_pressers_machine; test e2e/manifold/tests/proofs_d_debugging.rs::a_print_says_its_line_an_undone_runs_print_is_marked_and_a_fault_names_its_entity -->
-- A fault while running, such as a value that must be there and isn't, fails the run
-  (A2) and is reported with its line and the entity it was about. <!-- proof: test e2e/manifold/tests/coin.rs::a_refused_op_fails_the_run_at_the_call; test e2e/manifold/tests/freeze.rs::a_shipped_build_fails_with_its_lines; test e2e/manifold/tests/proofs_d_debugging.rs::a_print_says_its_line_an_undone_runs_print_is_marked_and_a_fault_names_its_entity -->
+- `print` writes to the studio's console and the engine's script feed. In predicted
+  code `print` runs on both machines, and the presser's copy shows only in that player's
+  own log [agreed with the script-diagnostics engine spec, 2026-11-09]. <!-- proof: test crates/patina-ir/tests/print.rs::print_writes_a_line_at_its_level; test crates/db-tests/tests/proofs_d_debugging.rs::a_printed_line_names_its_file_and_line; test crates/db-tests/tests/proofs_d_debugging.rs::a_print_in_predicted_code_runs_on_the_pressers_machine; test e2e/manifold/tests/proofs_d_debugging.rs::a_print_says_its_line_an_undone_runs_print_is_marked_and_a_fault_names_its_entity -->
 - In a development session, `/scripts hold` holds the world between ticks,
   `/scripts step [n]` runs n ticks (one by default) and holds again, `/scripts resume`
   lets it run, and `/scripts break on` holds after any tick in which a run failed. They

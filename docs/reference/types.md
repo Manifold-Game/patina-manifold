@@ -7,27 +7,14 @@ page. This page covers what Manifold adds: its types, the clocks, the text catal
 lists and maps of entities and stacks, things, entities, players and teams, places,
 assets and unique values.
 
-Every value has a type, known when the code is written. A local, a setting or a var
-takes its type from its starting value (`let reach = 20m` is a `distance`), or from a type
-written after its name (`var target: Entity? = none`). Once known, a type is enforced: no
-value turns into another type unless a rule below says so.
+Manifold's types, beside the core's:
 
 | Type | Values | Written |
 |---|---|---|
-| `int` | whole numbers, 64-bit | `3`, `-1`, `3_600` |
-| `float` | numbers, 64-bit | `0.5`, `-2.25` |
-| `bool` | `true`, `false` | |
-| `time`, `angle`, `distance`, `speed`, `acceleration`, `spin`, `rate` | quantities | `2s`, `90deg`, `20m`, `18m/s`, `9.8m/s/s`, `180deg/s`, `2/s` |
 | `Moment` | a point in real-world time | `now()` |
 | `TimeOfDay` | a time of the world's day | `20:00` |
-| `string` | internal text, never translated | `"key"` |
-| `text` | words for players | `"Hello"` |
-| `T?` | a `T` or `none` | |
-| `[T]` | a list | `[1, 2, 3]` |
-| `[K: V]` | a map | `[1: "a"]`, `[:]` |
 | `Entity`, `Player`, `Team` | things in the world, by their lasting id | |
-| `Task` | a call running alongside | `start f()` |
-| structs, enums, traits, amounts | declared by a mod ([Items](items.md)) | |
+| amounts | conserved amounts a mod declares ([Items](items.md)) | `pub amount Coins` |
 | the host's types | `Vec3`, `BlockPos`, `Item`, `Sound`, `Marker`… | |
 
 The host's types, functions and events (everything a script can ask of Manifold) are
@@ -48,62 +35,11 @@ fields. Only the language's own words (`int`, `Entity`, `Player`…) can't be ta
 
 ## Quantities
 
-A quantity is a number with a unit ([Lexical structure](lexical.md#quantities)). Units
-carry through arithmetic:
-
-- a quantity times or over a plain number keeps its unit (`8min / 2` is `4min`);
-- a quantity over the same kind is a plain `float` (`30s / 10s` is `3.0`);
-- a distance over a time is a `speed`, and a speed for a time is a `distance`;
-- a speed over a time is an `acceleration`, and an acceleration for a time is a `speed`;
-- an angle over a time is a `spin` (`180deg/s`), a spin for a time is an `angle`, and an
-  angle over a spin is a `time`; text shows a spin once it is a plain number
-  (`{round(s / 1deg/s)}`);
-- a number over a time is a `rate` (`2/s`), a number over a rate is a `time`, and a rate
-  times a time is a plain number;
-- a quantity times its own kind is that kind squared (`dx * dx`, a squared distance,
-  m²): squared quantities of one kind add, compare and scale as their kind does, over
-  their kind are that kind again, and `sqrt` of one is its kind. No type is written for
-  a squared quantity: a local holds it;
-- adding or comparing two quantities needs the same kind, and a plain number is not a
-  quantity, except `0`.
-
-A quantity becomes plain by dividing by its unit: `round(t / 1s)` is the whole seconds
-in `t`.
-
-`sin(a)` is the sine of an angle, a plain `float`: `sin(30deg)` is `0.5`. It takes an
-angle, not a plain number (`sin(x * 1rad)` reads a number as radians). The maths
-functions are these:
-
-| Function | Takes | Gives |
-|---|---|---|
-| `sin(a)`, `cos(a)`, `tan(a)` | an angle | a `float` |
-| `asin(x)`, `acos(x)`, `atan(x)` | a `float` | an angle |
-| `atan2(y, x)` | two values of one unit, or two `float`s | the angle of the point (x, y) from the x axis, -180° to 180° |
-| `sqrt(x)` | a `float`, or a squared quantity | a `float`, or the quantity's kind |
-| `exp(x)`, `ln(x)` | a `float` | a `float` |
-| `pow(x, y)` | two `float`s | `x` to the `y` |
-
-A whole number is taken as a float (`sqrt(n)`). `atan2` takes two values of the same
-unit, whatever it is (`atan2(dz, dx)` of two distances), and a bare `0` takes the
-other's. `sqrt` of a squared quantity is its kind: `sqrt(dx * dx + dz * dz)` of two
-distances is a distance. Any other quantity is made plain first, by dividing by its
-unit (`exp(t / 1s)`, `ln(d / 1m)`). Each is the engine's deterministic version, the
-same bits on every machine, so predicted code may use them ([Predicted
-handlers](events.md#predicted-handlers)).
-
-```patina
-component Runner {
-    let speed = 6m/s
-    let lap = 400m
-    var laps = 0
-
-    on use(by: Player) {
-        let lap_time = lap / speed          // a time
-        let per_minute = 1min / lap_time    // a float
-        laps = floor(per_minute)
-    }
-}
-```
+Quantities, their arithmetic and the maths functions are the core's
+([Quantities](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#quantities)). Each maths function is the engine's deterministic
+version, the same bits on every machine, so predicted code may use them ([Predicted
+handlers](events.md#predicted-handlers)), and text shows a spin once it is a plain
+number (`{round(s / 1deg/s)}`).
 
 ```patina
 component Compass {
@@ -189,56 +125,13 @@ internal: keys, ids, names in data. A literal is `text` or `string` by where it 
 An enum's `.name` is its case as players read it (`in_out` is "In out"), a message of
 the catalog, so it is translated too.
 
-A `string` has `length`, `trimmed`, `lowercased` and `uppercased` (ASCII letters only),
-`starts_with(s)`, `ends_with(s)`, `contains(s)`, `after(prefix)` and `before(suffix)`
-(each `none` when it doesn't apply), `first(n)` and `last(n)` (clamped to the string),
-and `split(by:)`, a list. Lengths count Unicode scalar values. `s[i]` is the character
-at place `i`, counted from 0 in those same characters, as a one-character `string?`:
-`"Zoë"[2]` is `"ë"`, and a place outside the string gives `none`. A string isn't
-sliced by place: `first(n)` and `last(n)` take characters from either end.
-
-```patina
-component Nameplate {
-    let label: string = "  Tower-7  "
-    var code: string = ""
-
-    on use(by: Player) {
-        let clean = label.trimmed.lowercased
-        code = clean.after("tower-") ?? clean
-        let initial = clean[0] ?? "?"
-        by.tell("Tower {code} has {clean.length} letters, from {initial}.")
-    }
-}
-```
+A `string`'s functions are the core's ([Strings and text](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#strings-and-text)).
 
 ## Lists
 
-`[T]` is a list of `T`s, written `[5, 8, 12]`. An empty list is the one place its type
-must be written: `var queue: [Player] = []`. A list is a value: copying one copies it
-(cheaply, copy-on-write), so two names never share a list.
-
-| | |
-|---|---|
-| `xs.count` | the number of items |
-| `xs.first`, `xs.last`, `xs[i]` | an item, or `none`; `xs[i]` counts from 0 |
-| `xs.contains(x)` | whether an item `==` `x` is in it |
-| `xs.any(f)`, `xs.filter(f)`, `xs.map(f)` | with a closure |
-| `xs.max_by(f)`, `xs.min_by(f)` | the item with the largest or smallest key, or `none`; a tie keeps the earlier |
-| `xs.sort_by(f)` | a new list, least key first; equal keys keep their order |
-| `xs.add(v)`, `xs.insert(v, at: i)` | add at the end, or at `i` (0 to `count`) |
-| `xs.remove(at: i)` | take the item out: the item, or `none` |
-| `xs[i] = v`, `xs[i] += v` | replace an item |
-
-Writing or inserting at a place outside the list fails the run at that line. There is
-no `remove(v)` by value, `clear` or `reversed`: `xs = xs.filter(…)` and `xs = []` do the
-first two. A `sort_by` key is a number, a quantity, a moment or a string; a `bool` or
-an enum key is refused. Two lists are `==` when they have as many items and each is
-`==` to the other's at its place, so a list compares when its items do (a list of
-`Vec3`s, of `int?`s or of maps doesn't, P0903).
-
-A list is kept in a `var`, across a `wait` and handed to a task; a kept list holds at
-most 65,536 items. An entity in a kept list that is gone drops out when a run reads the
-list.
+Lists are the core's ([Lists](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#lists)). A kept list may hold entities and players:
+an entity in a kept list that is gone drops out when a run reads the list, and a
+`sync var` list is sent whole when it changes.
 
 A list of item stacks, `[ItemStack]`, is what `Loot.roll(@table)` gives. It is unique as a
 whole (see [unique values](#amounts-and-unique-values)): kept in a local, given to a
@@ -289,24 +182,10 @@ component Queue {
 
 ## Maps
 
-`[K: V]` maps keys to values, written out with its entries (`[1: "a", 2: "b"]`), or `[:]`
-empty with its type (`var scores: [int: int] = [:]`). A map keeps the order its keys were
-added in, so loops, saves and replays match. Keys are `int`s, `string`s, players,
-entities, teams and enum cases; an entity key whose entity is gone drops out when the
-map is read from its var. Struct, `float`, `text` and `bool` keys are refused.
-
-| | |
-|---|---|
-| `m[k]` | the value, or `none` |
-| `m[k, or: d]` | the value, or `d`; also a place: `m[k, or: 0] += 1` |
-| `m[k] = v` | add or replace; a replaced key keeps its place |
-| `m.remove(k)` | take the value out: the value, or `none` |
-| `m.contains(k)`, `m.count`, `m.keys`, `m.values` | |
-
-`for k, v in m` loops over both. A map is a value like a list: kept in a local, passed,
-in a struct's field or another map's value, and across a `wait`. `==` on a map, or on a
-struct holding one, is refused. A `sync var` map sends players only the entries that
-changed.
+Maps are the core's ([Maps](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#maps)). Manifold's map keys add players, entities and
+teams to the core's ints, strings and enum cases: a player key is kept while the player
+is offline, and an entity key whose entity is gone drops out when the map is read from
+its var. A `sync var` map sends players only the entries that changed.
 
 A run whose maps, lists or text grow past the memory a run may have fails at the line
 it was on, and its words say so: in a mod with a map, that its maps hold too much to
@@ -329,19 +208,10 @@ component Tally {
 
 ## Structs, enums and traits
 
-A **struct** is plain data with named fields; an **enum** is one of a fixed set of
-cases, which may carry values; a **trait** is a set of functions and events that
-structs, components and blocks offer. All three are declared in [Items](items.md).
+Structs, enums and traits are the core's
+([Structs, enums and traits](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#structs-enums-and-traits)), declared in
+[Items](items.md). What Manifold adds:
 
-- A struct is a value: copied when assigned, compared field by field with `==`, saved and
-  synced as part of whatever holds it. A struct can't hold itself. `==` compares a
-  struct whose every field compares; one with a field `==` doesn't compare (a `Vec3`,
-  an `int?`, a map) is refused, and the error names the field (P0903).
-- An enum case is written `.case` where its type is known, and `Enum.case` where it
-  isn't. A case's values are given like a call's arguments: `.too_poor(need: 5)`. Cases
-  without values compare with `==`, also in an enum whose other cases carry values
-  (`reason == .gone`); two values of such an enum, or a case with its values, don't
-  (P0903): take them apart with `match`.
 - A component var may hold an enum whose cases carry values (`sync var phase =
   Phase.idle`): saved and synced as its case and that case's values, which are what a
   saved struct's field may be or a block's place (P0407). It starts at the case written
@@ -359,16 +229,10 @@ structs, components and blocks offer. All three are declared in [Items](items.md
   field of a `pub` trait that a `pub data` kind's records hold, which a mod that depends
   on this one offers with a struct of its own though no struct of this mod does. Any
   other trait a kind of data holds is P0632: no data file can write a thing.
-- A parameter whose type is a trait that structs offer takes any struct offering it
-  (`fn add(s: Shape)` called with a `Square` or a `Rect`): inside, only what the trait
-  promises is called on it, and each call is its struct's own function. The function
-  has a copy for each struct type it is called with, so a call on the parameter goes
-  straight to that struct's function, as a call on a struct value does. A trait value
-  whose struct isn't known where it is passed (a field's) is found by its struct's name
-  instead, once a call. A data record's trait value is found once a revision: a kind the
-  mod keeps holds its trait values decoded, so a call through one costs neither a name
-  compare nor a decode. A trait no struct offers is a thing there. Another mod can't call such a
-  function.
+- A data record's trait value is found once a revision: a kind the mod keeps holds its
+  trait values decoded, so a call through one costs neither a name compare nor a
+  decode. A trait no struct offers is a thing as a parameter's type. Another mod can't
+  call a function that takes a trait value structs offer.
 - A trait value that structs offer is its struct's name in a `string` (`"{shape}"` is
   `"Square"`), and `shape.names` is its struct's names, today's first, then the ones it
   had before (a struct's `was`, [Saved state](components-and-data.md#saved-state-across-versions)).
@@ -532,13 +396,5 @@ after handing it over is an error. See [Components and data](components-and-data
 
 ## Conversions
 
-A value becomes another type only where the language says so:
-
-| From | To | Where |
-|---|---|---|
-| `int` | `float` | wherever a float is wanted |
-| `T` | `T?` | wherever an optional is wanted |
-| `Player` | `Entity` | wherever an entity is wanted: the body |
-| `0` | any quantity | wherever a quantity is wanted |
-| a number | `int` | `round`, `floor`, `ceil` |
-| a quantity | `float` | dividing by a quantity of its kind |
+The core's conversions hold ([Conversions](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#conversions)), and a `Player` is an
+`Entity` wherever an entity is wanted: the body.

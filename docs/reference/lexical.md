@@ -8,25 +8,17 @@ adds, ticks, the time of day and assets.
 
 ## Files
 
-A script is a UTF-8 text file ending in `.pta`, under a mod's `scripts/` folder. A
-byte-order mark at the start of a file is ignored. All of a mod's scripts make one
-namespace: a name declared in one file is used bare in every other
-([Mods and dependencies](mods.md)).
+A mod's scripts are `.pta` files under its `scripts/` folder, and all of them make one
+namespace ([Mods and dependencies](mods.md)).
 
 ## Names
 
-A name is a letter or `_`, then letters, digits and `_`, in ASCII. Case is part of the
-rule, and the compiler enforces it:
+Names follow the core's rules ([Names](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/lexical.md#names)). Manifold's kinds are
+Capitalized with the types:
 
 | Capitalized (`KingOfTheHill`) | lowercase (`time_left`) |
 |---|---|
 | types, structs, enums, traits, amounts, components, blocks, items, brushes, data kinds | settings, vars, locals, parameters, functions, fields, enum cases, `needs` names, events |
-
-A name that code reads bare (a local, a setting, a var, a function, a `needs` name, an
-event, a type) can't be one of the language's words below. A parameter, a field and an
-enum case may be any word, because they are written as a label (`for: 2s`) or after a
-`.` (`.in`). A parameter whose label is a word of the language gives its body a second
-name to read ([Items](items.md#functions)).
 
 ### Words of the language
 
@@ -52,24 +44,12 @@ are names the language and the host give ([Expressions](expressions.md#names)).
 
 ### Quantities
 
-A number glued to a unit is a **quantity**: its type is the unit's kind, and it is kept in
-the kind's base unit.
+Quantities are the core's ([Quantities](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/lexical.md#quantities)). Manifold adds the
+tick, `t`, a `time`.
 
-| Kind | Units | Kept in |
-|---|---|---|
-| `time` | `ms`, `s`, `min`, `h`, `d`, `t` (ticks) | seconds |
-| `angle` | `deg`, `rad`, `turn` | radians |
-| `distance` | `m`, `cm` | metres |
-| `speed` | a distance unit over a time unit: `18m/s`, `5m/min` | metres a second |
-| `acceleration` | a speed over a time unit: `9.8m/s/s`, `60m/s/min` | metres a second, a second |
-| `spin` | an angle unit over a time unit: `180deg/s`, `0.5turn/s` | radians a second |
-| `rate` | a bare number over a time unit: `2/s`, `30/min`, `1/d` | times a second |
-
-The unit is glued: `8min`, never `8 min`. `2 / s` divides by something named `s`, and
-`2/min(a, b)` divides by a call. Ticks count only a block timer's interval
-(`on every 20t`); a rate over ticks (`2/t`) and a tick anywhere else are refused (P0902). A bare `0` is a
-quantity of any kind, so `time_left > 0` reads as you'd expect. There is no percent unit:
-a fraction is a decimal (`0.05`), and `%` is the remainder.
+Ticks count only a block timer's interval (`on every 20t`); a rate over ticks (`2/t`)
+and a tick anywhere else are refused (P0902), since how long a tick lasts is the
+world's.
 
 ```patina
 component Turret {

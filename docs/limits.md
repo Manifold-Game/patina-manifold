@@ -411,20 +411,15 @@ Limits are for each mod, each tick:
 
 ## Ranges and loops
 
-- `for i in a..b` counts whole numbers, both ends in; `a until b` leaves the end out,
-  `a down_to b` counts down, and `… step s` skips (`s` above 0, or the run fails at the
-  line). A range is a value a local holds (`let waves = 15..20`), asked `in` (`if wave
-  in waves`) and drawn from with `random(in:)` (`random(in: 1s..3s)`). No type is
-  written for one, so it is not a parameter, a field or a component's `var`. A range of
-  floats or quantities is `a..b` or `a until b`, and `for` counts only ints.
-- A `while` that nothing inside it can end is an error when the checker can see that;
-  it says nothing when it cannot tell.
+- Ranges and loops are the core's
+  ([Ranges](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#ranges), [Loops](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/statements.md#loops)). A range is no
+  component's `var`, and `for` counts only ints.
 
 ## Nesting
 
-- Code may nest 256 levels: each expression, block and `else` branch around a piece of
-  code is a level, so `a + b + c` is two. Deeper code is P0102 at the place it goes too
-  deep; split it with a `let` or a function.
+- Code may nest 256 levels, as the core's
+  [Nesting](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/lexical.md#nesting) says; deeper code is P0102 at the place it goes too
+  deep.
 - The compiler runs on 16 MiB of stack wherever it runs, and the deepest code the
   language allows needs at most a quarter of that in any one stage. The compiler's wasm
   build (`crates/patina-web`) is linked with that stack (`-zstack-size=16777216`).
@@ -905,39 +900,11 @@ Limits are for each mod, each tick:
 
 A `string` is for keys and ids; `text` is for players, and has none of these.
 
-- **Read as values:**
-  - `length`: how many characters;
-  - `trimmed`: without white space at either end (Unicode's 25 white-space
-    characters: tab to carriage return, space, no-break space and the other spaces);
-  - `lowercased` and `uppercased`: **only `A` to `Z` and `a` to `z` change**. `"É"`
-    stays `"É"`.
-- **Called:**
-  - `starts_with(x)` and `ends_with(x)`;
-  - `after(x)`: the rest after `x` when the string starts with it, else `none`
-    (`if let who = key.after("{quest}/")`);
-  - `before(x)`, its mirror: the rest before `x` when the string **ends** with it, else
-    `none`. It isn't "before the first `x`": for that, write
-    `key.split(by: "/").first`;
-  - `contains(x)`;
-  - `first(n)` and `last(n)`: the first or last `n` characters. They clamp: `n` past the
-    end gives the whole string, and `n` of zero or less gives `""`;
-  - `split(by: x)`: a `[string]` of the pieces between each `x`, empty pieces kept
-    (`"a,,b"` gives `["a", "", "b"]`, `""` gives `[""]`). An empty `x` gives each
-    character on its own, and `[]` for `""`. The list follows the list rules: it can be
-    looped over, counted, asked `first`, `last`, `contains` and the closure functions,
-    kept in a `let` and returned, but not indexed, kept across a `wait`, handed to a
-    task, or kept in a `var`.
-- **Indexed:** `s[i]` is a `string?`, the one character at place `i` counted from 0, and
-  `none` when `i` is below 0 or past the last (`"Zoë"[2]` is `"ë"`). It is read, never
-  set, and walks the string up to `i`.
-- **Characters are Unicode scalar values** (`"Zoë".length` is 3, `"😀".length` is 1),
-  not bytes and not what a reader sees as one letter: `"é"` written as `e` and a
-  combining accent is 2. No count or slice ever cuts a character in half. Searches
-  (`contains`, `split`, the prefixes and suffixes) compare the bytes.
-- **Nothing here fails a run.** A count clamps, a place outside the string gives
-  `none`, and what may not be there is a `?`. Every string a script holds is UTF-8: a request's, the one
-  kind that comes from a client's bytes, is checked before its handler runs (see
-  Requests). Each operation would still read bytes that aren't UTF-8 without failing.
+- **The functions and their rules** are the core's
+  ([Strings and text](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#strings-and-text)): characters are Unicode scalar
+  values, and nothing fails a run. Every string a script holds is UTF-8: a request's,
+  the one kind that comes from a client's bytes, is checked before its handler runs (see
+  Requests).
 - **Costs**, in fuel per operation, measured at release
   (`e2e/manifold/tests/probes_server.rs`, `the_cost_of_each_string_operation`, gated at a
   tenth over). Most walk the string, so the cost grows with its length; the inputs here
@@ -956,8 +923,7 @@ A `string` is for keys and ids; `text` is for players, and has none of these.
 - **Memory.** `trimmed`, `first`, `last`, `before`, `after` and the pieces of `split`
   share the string's bytes. `lowercased` and `uppercased` make a new string, and `split`'s
   list takes 16 bytes a piece, all in the run's 64 MiB.
-- Not built: indexing or slicing by position (`s[2]`; a language index base isn't
-  decided), `replacing`, `joined(by:)`, a number from a string, Unicode case mapping,
+- Not built: slicing by position, `replacing`, `joined(by:)`, a number from a string, Unicode case mapping,
   padding.
 - A mod that uses none of these carries none of their code: each is in the module only
   when called.

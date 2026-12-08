@@ -6,7 +6,8 @@ the database, PIR, code generation and the host bundle, is the core's
 [compiler architecture](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/compiler-architecture.md), in the patina-lang repository; this page is the half of
 it about Manifold, which moved here at the cut (2026-12-06).
 
-The language itself is in [decisions](decisions.md); the host surface is in
+The language itself is in [the core's decisions](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/decisions.md), Manifold's part in
+[decisions](decisions.md); the host surface is in
 [the host API page](host-api.md); the speed and iteration targets are in
 [performance goals](performance-goals.md).
 

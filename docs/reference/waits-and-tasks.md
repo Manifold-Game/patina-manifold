@@ -7,38 +7,25 @@ page. This page covers them as Manifold runs them: play time, waiting for the en
 events, tasks that keep their player, and paused calls through saves, edits and `on
 load`.
 
-Code that has to wait says so where it stands: `wait 7s`. Only that code pauses; the rest
-of the world runs on, and nothing else runs between two of its lines, so there are no
-races. There is no `async`: a function that waits is an ordinary function, and the
-studio marks it.
-
 ## `wait`
 
-| Form | Pauses until | Gives |
-|---|---|---|
-| `wait 7s`, `wait 500ms` | that much play time has passed | nothing |
-| `wait until condition` | the condition holds | nothing |
-| `wait until condition, at_most: 2min` | the condition holds, or the time is up | `true` if it held |
-| `wait opened`, `wait door.moved` | the event is raised | its values |
-| `wait door.moved, at_most: 5s` | the event is raised, or the time is up | its values, or `none` |
-| `wait first { arms }` | the first arm happens | the winning arm's value |
-| `wait f()` (a call) | the function returns | its result |
-| `wait world.fill(area, with: @kind)` | the fill is done | the count of cells changed, or its failure |
+The forms are the core's ([`wait`](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/waits-and-tasks.md#wait)). In Manifold, waits count
+play time: they stop while the game is paused, the server is off, or a development
+session holds the world. `wait 0s` pauses for one round of the task system, so other
+tasks run before the code goes on; a `0s` arm of a `wait first`, by contrast, already
+holds when the race starts, and wins at once.
 
-Waits count play time: they stop while the game is paused, the server is off, or a
-development session holds the world. `t` counts ticks. `wait 0s` pauses for one round of
-the task system, so other tasks run before the code goes on; a `0s` arm of a
-`wait first`, by contrast, already holds when the race starts, and wins at once.
+Manifold adds one form: `wait world.fill(area, with: @kind)` pauses until the fill is
+done, and gives the count of cells changed, or its failure.
 
-`wait until c` checks `c` first and doesn't pause when it already holds. When `c` reads
-only its component's own vars and settings (with locals, parameters and constants, which
-can't change while it waits), it is checked again only when one of those vars changes. A
-var's change counts for every var saved with it, so a wait over `aboard` may also wake,
-look again and pause again when a var kept beside it changes. Any other read (a call, the
-clock, the world, another entity, a block, data, an amount or an item stack) makes `c`
-checked once a tick at a fixed point in the tick, as is a `c` that reads nothing that can
-change, and every `wait until` in a race. Against an engine without
-`task_watch_same_tick`, every `wait until` is checked once a tick.
+`wait until c` is checked again only when one of the vars it reads changes, when `c`
+reads only its component's own vars and settings (with locals, parameters and constants,
+which can't change while it waits). A var's change counts for every var saved with it,
+so a wait over `aboard` may also wake, look again and pause again when a var kept beside
+it changes. Any other read (a call, the clock, the world, another entity, a block, data,
+an amount or an item stack) makes `c` checked once a tick at a fixed point in the tick,
+as is a `c` that reads nothing that can change, and every `wait until` in a race. Against
+an engine without `task_watch_same_tick`, every `wait until` is checked once a tick.
 
 ```patina
 component Ferry {
@@ -119,49 +106,18 @@ doesn't build.
 
 ## `wait first`
 
-`wait first { … }` waits for whichever arm happens first. An arm is `until condition =>`,
-a time (`10s =>`), an event (`yielded =>`, `door.opened =>`), or a call to a function
-that waits (`run() =>`), each followed by a value or a block. The winning arm gives the
-value, as a `match` does; the others are cancelled, so their `defer`s run. An arm that
-already holds when the wait is reached wins at once, and costs no tick; ties go to the
-first arm listed. An event arm wins when its event comes, and hands the arm none of the
-event's values: `let m = wait door.moved` reads them. A race over a call
-that waits for an event is looked at every tick.
-
-```patina
-component Duel {
-    var hits = 0
-    var winner = 0
-    event yielded
-
-    on use(by: Player) {
-        let result = wait first {
-            until hits >= 3 => 1
-            yielded => 3
-            30s => 2
-        }
-        winner = result
-    }
-}
-```
+`wait first` is the core's ([`wait first`](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/waits-and-tasks.md#wait-first)); its event
+arms wait for the events listed above. A race over a call that waits for an event is
+looked at every tick.
 
 ## Where a wait may stand
 
-A wait stands on a line of its own: a statement, or the value of a `let`, an assignment
-or a `return`; also at the top of an arm of a `match` or `wait first` that is itself such
-a line. It can't be inside an operand, an argument, a condition, a loop's list, a
-struct literal, a branch of an `if` used as a value, or the way out of a `??`.
+Where a wait may stand is the core's
+([Where a wait may stand](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/waits-and-tasks.md#where-a-wait-may-stand)). In Manifold
+these can't wait either:
 
-These can't wait at all:
-
-- a function that can fail (`fails E`), so its half-done state is never seen;
-- a `defer` block;
-- a closure, a struct's function, a trait's function, or code that computes only;
-- a started call's arguments (`start ring(count_ropes())`), worked out before its task
-  starts;
 - predicted, client and editor code, and a block's timer (not built yet);
-- code holding a unique value: a wait ends the run, so a coin or stack the run holds
-  must be put somewhere first.
+- a brain's task, by its hook rule (P0492).
 
 ## Calling a function that waits
 
@@ -176,48 +132,10 @@ calling another mod.
 
 ## `start` and `Task`
 
-`start f()` runs a function that waits **alongside** the code that started it, and gives
-a `Task`. Its first lines run when the task system next runs, in the same tick or the
-next, in a run of their own. Starting a function that doesn't wait is an error, since
-it would be the same as calling it.
-
+`start` and `Task` are the core's ([`start` and `Task`](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/waits-and-tasks.md#start-and-task)).
 A task belongs to the component it was started in, on that entity: it stops when the
 component or the entity goes away. `task.cancel()` stops it at its current wait; its
 `defer`s run. Keep a task in a `var` to stop it later.
-
-```patina
-enum Phase { waiting, playing }
-
-component Round {
-    sync var phase = Phase.waiting
-    var timer: Task? = none
-    var ticks = 0
-
-    on use(by: Player) {
-        match phase {
-            .waiting => {
-                phase = .playing
-                timer = start run()
-            }
-            .playing => {
-                timer?.cancel()
-                phase = .waiting
-            }
-        }
-    }
-
-    fn run() {
-        defer { phase = .waiting }
-        while phase == .playing {
-            wait 1s
-            ticks += 1
-        }
-    }
-}
-```
-
-A handler or a timer whose code waits runs that code as a task its event starts, in the
-same way: its first lines run in the task system, not inside the event's run.
 
 A task started in a run a player caused (a use, a request, or a call one of those
 started) keeps that player: its edits (`world.set_block`, a fill) act as them, however

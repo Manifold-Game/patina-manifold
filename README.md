@@ -27,7 +27,7 @@ on by git (the commit `Cargo.toml` pins).
 > suite, with every error code explained in its
 > [catalogue](docs/reference/errors/README.md); what a script meets at the compiler's and
 > the engine's limits is [limits](docs/limits.md). The design record, with the reasons, is
-> [decisions](docs/decisions.md); the [example corpus](examples/README.md) holds every
+> the language's [decisions](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/decisions.md) and Manifold's [decisions](docs/decisions.md); the [example corpus](examples/README.md) holds every
 > script and expected error from the design, generated from the sketchbook
 > (`design/sketchbook.html`). [The host API page](docs/host-api.md) says how Patina
 > compiles onto Manifold's host, and this repository's half of the compiler's

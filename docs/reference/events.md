@@ -4,22 +4,17 @@ The language's events, `emit`, `on` and `on every` are in the core reference's
 [Events and handlers](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/events.md) page. This page covers them with Manifold's events,
 timers, requests, input, and predicted and client code.
 
-There is one event concept: `event` declares one, `emit` raises it, and `on` reacts to it.
 The engine's events (`use`, `touch`, `player_joined`) are ordinary events, and so are
 timers (`on every 2s`).
 
 ## Declaring and raising
 
-`event opened` declares an event; `event hit(by: Entity, damage: int)` one with values.
-`emit opened` raises it, and `emit hit(foe, damage: 5)` gives its values as a call's
-arguments. An event carries what a call between mods carries: numbers, quantities,
-bools, strings, enums, places, entities, players, assets, things found through a trait,
-a struct's trait value, lists and maps of them, structs of them and any of them that may
-be missing; not a `text` or a unique value, an amount or an item stack (P0511).
-
-`emit` never runs handlers inside the emitting code. They run after the run that
-emitted, later in the same tick or in the next, each as a run of its own. A run that
-fails raises nothing: its events are dropped with the rest of it.
+Declaring, raising and when handlers run are the core's
+([Declaring and raising](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/events.md#declaring-and-raising)). An event carries what a
+call between mods carries: numbers, quantities, bools, strings, enums, places, entities,
+players, assets, things found through a trait, a struct's trait value, lists and maps of
+them, structs of them and any of them that may be missing; not a `text` or a unique
+value, an amount or an item stack (P0511).
 
 An event reaches handlers in its own mod: the component's own (`on opened`) and those of
 components that need it (`on hinge.opened`). It reaches other mods only when it is a
@@ -45,16 +40,14 @@ raises in one tick at 4,096 events and 1 MiB.
   power_changed(state)`), and a handler is given the thing, then the values
   (`on Powered.power_changed(thing: Powered, state: bool)`). Only server code hears one.
 
-A handler's values are matched by position; their names are the handler's own. On an
-engine event, a type on one filters: `on use(by: Player)` runs only when a player used
-the thing, and `on touch(other: Player with Purse)` only for players carrying a `Purse`.
-A mod's own events filter the same way: where `died` gives `by: Entity`, `on
-health.died(by: Player)` runs only when `by` is a player's body, and is given the
-player. So does a trait's event: `on Alarm.rang(thing, by: Player, loud)`. Client code
-hears only `sync` events, which never carry an entity, so there is nothing there to
-narrow. When several handlers of a component hear one event, the most specific runs,
-and none runs if none fits. A handler has no `where`: a condition on values is its first line
-(`if … { return }`).
+A handler's values are matched by position, and a type on one filters
+([Handlers](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/events.md#handlers)). On an engine event, `on use(by: Player)` runs only
+when a player used the thing, and `on touch(other: Player with Purse)` only for players
+carrying a `Purse`. A mod's own events filter the same way: where `died` gives `by:
+Entity`, `on health.died(by: Player)` runs only when `by` is a player's body, and is given
+the player. So does a trait's event: `on Alarm.rang(thing, by: Player, loud)`. Client
+code hears only `sync` events, which never carry an entity, so there is nothing there to
+narrow.
 
 ```patina
 component Hinge {
@@ -81,10 +74,6 @@ component Porch {
     }
 }
 ```
-
-A handler can't fail, and a handler whose code waits runs that code as a task its event
-starts ([Waits and tasks](waits-and-tasks.md)). A function can't be named like an event
-its component handles.
 
 ## The engine's events
 
@@ -117,20 +106,15 @@ order: `on placed` and `on placed(by: Player?)` both hear a block placed.
 
 ## Timers
 
-`on every interval { … }` runs its code on a repeating timer for as long as the component
-exists. `on tick { … }` is a timer of one tick.
+`on every` and `on tick` are the core's ([Timers](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/events.md#timers)). In Manifold a
+timer runs for as long as its component exists, and:
 
-- The interval is a `time`, and may come from settings: `on every 1 / fire_rate` (one over
-  a rate is a time). It is read once each run, before the code, so a changed setting is
-  felt at the next run.
-- An interval that isn't a time above zero means the code doesn't run; a warning says so
-  where the interval is written, and the timer looks again a second later.
-- Each timer's first run lands at a seeded point in its first interval, so things built
-  together don't fire together.
-- A run that fails is undone; the timer runs again a whole interval later.
-- A timer whose code waits runs it as a task; while the task waits, the timer's runs are
-  skipped.
-- A timer is named by its interval as written: a live edit of its body keeps its time;
+- an interval that isn't a time above zero means the code doesn't run; a warning says so
+  where the interval is written, and the timer looks again a second later;
+- each timer's first run lands at a seeded point in its first interval, so things built
+  together don't fire together;
+- a run that fails is undone, and the timer runs again a whole interval later;
+- a timer is named by its interval as written: a live edit of its body keeps its time;
   rewriting the interval makes a new timer.
 
 ```patina

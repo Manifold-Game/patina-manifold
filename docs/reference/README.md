@@ -8,7 +8,8 @@ with its [error codes](https://github.com/Manifold-Game/patina-lang/blob/HEAD/do
 These pages are Manifold's: the words its host adds (components, blocks, items, brushes,
 `sync`, prediction, client code, screens, data files, mods) and how the language's
 constructs behave in the engine. The design record, with the reasons and the options
-turned down, is [decisions.md](../decisions.md); the syntax alone is
+turned down, is the language's [decisions.md](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/decisions.md) and Manifold's
+[decisions.md](../decisions.md); the syntax alone is
 [grammar.md](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/grammar.md); what a script meets at the compiler's and the engine's limits
 is [limits.md](../limits.md).
 

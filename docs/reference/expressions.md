@@ -26,24 +26,14 @@ globals. The language gives these values:
 
 ## Comparison and logic
 
-`==` and `!=` compare values of one type: numbers and quantities by value, text by its
-characters, structs field by field, lists item by item (as many items, each the same at
-its place), enum cases (without values), entities by lasting id,
-assets by key, block places axis by axis, and areas by the cells they hold (a box
-written either corner first is the same box). `<`, `<=`, `>`, `>=` order numbers, quantities, moments and times of
-day. `x in range` asks whether a range holds `x`. `!`, `&&` and `||` take `bool`s, and
-`&&` and `||` stop as soon as the answer is known.
+Comparison is the core's ([Comparison and logic](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/expressions.md#comparison-and-logic)).
+Manifold's values compare too: entities by lasting id, assets by key, block places axis
+by axis, and areas by the cells they hold (a box written either corner first is the same
+box). `<` and the rest order moments and times of day as well.
 
 ## Optionals
 
-`a ?? b` is `a` when it is there, else `b`; `b` may be `return`, `continue`, `break` or
-`fail …`. `a?.name` reads through an optional, giving `none` when it is missing: an
-optional chain gives an optional (`party?.players` is a `[Player]?`), not wrapped again
-when the member is optional itself. The members and calls after a `?.` go on in the
-chain, so `foes.first?.Health.current` reads `.current` only when there is a first foe;
-a chain in parentheses ends there. `x?.f()` of a function that gives nothing does
-nothing when `x` is missing.
-
+`??` and `?.` are the core's ([Optionals](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/expressions.md#optionals)).
 `x.Name?` asks entity `x` for its component `Name` (the mod's or a dependency's), or for
 the thing on it that offers a `pub` trait `Name`, giving `none` when it has none; so do
 `x.Name?.f()` and `if let c = x.Name { … }`.
@@ -71,14 +61,9 @@ component Fountain {
 
 ## Calls
 
-A call's first argument is bare and the rest are labelled with their parameters' names:
-`hinge.turn(axis, to: 90deg, over: 0.4s)`. Any word can be a label (`for: 5s`). The first
-argument may say its parameter's name when that reads better
-(`aim.trace(within: 20m, hits: .blocks)`); any other label on it is an error. Labelled
-arguments are given in order. A parameter with a default may be left out, a host
-function's (`edit.place(tree, at: spot)`) or a mod's (`fn ready_for(user: Entity,
-in_group: string = "")`, called `recharge.ready_for(caster)`); a default is a value written
-out. A function that takes `..T` takes its arguments bare: `min(3, 8, 1)`.
+Calls are the core's ([Calls](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/expressions.md#calls)): the first argument bare, the
+rest labelled. A host function's parameter may have a default too
+(`edit.place(tree, at: spot)`).
 
 A function of the component is called bare (`flip()`); a `needs` name's, through it
 (`hinge.toggle()`); another entity's component's, through the entity
@@ -86,19 +71,17 @@ A function of the component is called bare (`flip()`); a `needs` name's, through
 
 ## Members and indexing
 
-`v.name` reads a field, a property or a host member. `v.Component` is a component on an
-entity that says it carries one; `v.Component?` is one it may not carry. `xs[i]` and `m[k]` give an item or `none`; `m[k, or: d]` gives `d` for a missing
-key.
+`v.Component` is a component on an entity that says it carries one; `v.Component?` is
+one it may not carry.
 
 ## Randomness
 
-`random(in: a..b)` gives a whole number (both ends in) or a quantity in a range, and
-`random(from: list)` an item. Draws are seeded by the world, the run and the call's place,
-so replays match. In predicted code (a `predicted` handler and the functions it calls) a
-draw is the press's instead: seeded from the world's prediction salt, the player, the
-press's input tick and the handler, so the player's machine and the server draw the same
-and the prediction stands. A draw inside its `server { }` is the world's, as in server
-code. Code that computes only (a score, a closure, a struct's function) can't draw.
+`random` is the core's ([Randomness](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/expressions.md#randomness)). In Manifold a draw
+is seeded by the world, the run and the call's place, so replays match. In predicted code
+(a `predicted` handler and the functions it calls) a draw is the press's instead: seeded
+from the world's prediction salt, the player, the press's input tick and the handler, so
+the player's machine and the server draw the same and the prediction stands. A draw
+inside its `server { }` is the world's, as in server code.
 
 ```patina
 component Staff {

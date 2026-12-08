@@ -126,22 +126,15 @@ players' machines. See [Events](events.md).
 (pub | internal)? fn name(parameters) -> Result => expression
 ```
 
-- **Parameters** are `name: Type`. A call gives its first argument bare and labels the
-  rest with their parameters' names ([Expressions](expressions.md#calls)).
-- A parameter whose name is a word of the language takes a second name, the one its
-  body reads: `fn hold(for length: time)` is called `hold(for: 2s)`, and its body reads
-  `length`.
-- `name: ..T` takes any number of `T`s, given bare, as a list: `fn min(values: ..int)`.
+Functions are the core's ([Functions](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/items.md#functions)): parameters, labels,
+`..T`, `-> T`, `fails` and one-line bodies. What Manifold adds:
+
 - A parameter's type may be one of the mod's own components, `fn take(d: Door)` or `d:
   Door?`: it takes the component on an entity (`take(by.Door)`, `take(self)`, a `var
   kept: Door?`), and the body uses it as `entity.Door` is used: its `pub fn`s called, its
   vars read, its `pub var`s changed, and handed on where a trait it offers is wanted, as
   the thing of it. A dependency's component isn't one (P0201): take the entity that
   carries it, `e: Entity with Gauge`, and reach it as `e.Gauge`.
-- `-> T` gives a value: every way out of the body is a `return` of one, or a `fail`.
-- `fails E` says the function can fail with a case of the enum `E`
-  ([Statements](statements.md#fail)).
-- `=> expression` is a one-line body whose value is the result.
 - `pub fn` can be called by other components, other mods and the wiring panel; a plain
   `fn` only from its own component.
 - `internal fn` can be called by every component of its own mod and by the engine, and
@@ -164,54 +157,16 @@ pub component Happenings {
 }
 ```
 
-```patina
-enum BuyError { too_poor, sold_out }
-
-component Stall {
-    let price = 5
-    var stock = 3
-
-    pub fn in_stock() -> bool => stock > 0
-
-    fn total(each: int, count: int) -> int {
-        return each * count
-    }
-
-    fn sell(count: int) -> int fails BuyError {
-        if stock < count { fail .sold_out }
-        stock -= count
-        return total(price, count: count)
-    }
-
-    fn hold(for length: time) -> time => length * 2
-
-    on use(by: Player) {
-        let paid = sell(1) ?? 0
-        let wait_for = hold(for: 2s)
-        if paid > 0 && in_stock() {
-            by.tell("Sold for {paid}.")
-        }
-    }
-}
-```
-
-A function that waits makes its caller wait ([Waits and tasks](waits-and-tasks.md)); a
-function that can fail can't wait.
-
 ## Traits
 
-A trait lists functions (each a signature, or with a default body) and events, and no
-state. Components, blocks and structs offer it with `: Trait`, and must have each
-function it promises with exactly its parameters and result, unless the trait gives a
-default. A default uses only the trait's own functions. Trait functions can't wait.
-
-A trait function that may change the world is marked `acts`, in the trait and in each
-type that offers it (`fn freeze(duration: time) acts`); every other one computes only,
-whatever offers it: a struct's, a component's or a block type's function offering it
-changes nothing (P0491). So a score, a condition or a target may call one that isn't
-marked through a thing that offers the trait. The documentation comment of a trait's
-function is its rule's words: when code that computes only breaks it, the first
-sentence is the error's reason.
+Traits are the core's ([Traits](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/items.md#traits)). In Manifold, components and
+blocks offer them as structs do (`component Heater: Freezable`), and a trait function
+that may change the world is marked `acts` (`fn freeze(duration: time) acts`); every
+other one computes only, whatever offers it: a struct's, a component's or a block type's
+function offering it changes nothing (P0491). So a score, a condition or a target may
+call one that isn't marked through a thing that offers the trait. The documentation
+comment of a trait's function is its rule's words: when code that computes only breaks
+it, the first sentence is the error's reason.
 
 ```patina
 pub trait Scored {
@@ -300,8 +255,10 @@ through other aliases or through a struct that holds it (P0201):
 
 ## Functions and constants at the top of a file
 
-A file may declare `fn` and `let` at its top. Any of the mod's code, in any of its files,
-calls the function and reads the constant by its bare name.
+Top-level functions and constants are the core's
+([Functions and constants at the top of a file](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/items.md#functions-and-constants-at-the-top-of-a-file)).
+In Manifold a top-level function has no `entity` either, and a value a creator changes
+is a component's setting, not a constant.
 
 ```patina
 let base_cost = 40
@@ -316,11 +273,3 @@ component Tower {
     }
 }
 ```
-
-- A function there only computes: it has no `self` and no `entity`, and it can't wait.
-- A constant is a value written out: a number (with its unit), a word, a yes or no, an
-  asset or an enum case. A value a creator changes is a component's setting.
-- The closest name wins: a component's own function or setting before the top of a file.
-- A name is declared once in the mod, and not as one of the language's own functions
-  (`min`, `max`, `random`, `print`, …).
-- Neither is offered to other mods: `pub` is refused.

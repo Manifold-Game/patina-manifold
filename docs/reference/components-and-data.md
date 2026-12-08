@@ -560,24 +560,20 @@ offered by items.
 
 ## Things that can't be copied
 
-An `ItemStack` and a conserved amount are **unique**: they can't be copied, only handed
-over, and using one after handing it over is an error. A struct holding one is unique
-too, and so is a struct marked `unique struct` (`unique struct Ticket { seat: int }`).
-A unique value can't vanish either: it must be given, stored, merged, mailed or
-burned, and leaving one unspent is an error at the first line after its last use, with a
-quick fix that inserts the hand-over. A value given away in only one branch "might be
-gone" after it. A unique value the run holds can't be held across a `wait`.
+Unique values and conserved amounts are the core's
+([Unique values](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/unique.md)): handed over, never copied, never left to vanish, and
+not held across a `wait`. In Manifold an `ItemStack` and a conserved amount are unique,
+a struct holding one is unique too, and so is a `unique struct` (`unique struct Ticket
+{ seat: int }`). A unique value may also be mailed.
 
 A list of stacks (`let drops = Loot.roll(@game:chest_loot)`) is unique as a whole: it is
 given to a function that takes it, returned, or spent by a `for` over it, each turn
 handing its stack on. Reading an item (`drops[0]`, `drops.first`) gives a look, and
 `drops.remove(at: 0)` takes one out to hand on (see [Lists](types.md#lists)).
 
-`ticket.destroy()` spends a `unique struct`'s value on purpose. One that holds an item
-stack or coins isn't destroyed (P0727): the engine keeps count of those, so burn the
-coins or hand the stack on, and what is left then ends with nothing to keep. A `unique
-struct` is kept in flight, in a map (`var seats: [int: Ticket] = [:]`, taken out with
-`remove`), not in a plain `var`: nothing would take it out of one.
+`ticket.destroy()` spends a `unique struct`'s value on purpose; one that holds an item
+stack or coins isn't destroyed (P0727), since the engine keeps count of those: burn the
+coins or hand the stack on first.
 
 ```patina
 unique struct Ticket {
@@ -598,12 +594,10 @@ component Booth {
 }
 ```
 
-`amount Coins` declares a conserved amount. Each one has `Coins.mint(n, reason:)`,
-`burn(reason)`, `split(n)`, `merge(other)`, `value` and `Coins.zero`. Amounts are whole
-numbers, compare with plain numbers, and never do arithmetic. `split` of a value the run
-holds gives the new value, and asking for more than it holds fails the run; `split` of a
-`var` can fail with `AmountError` (`.not_enough`, or `.busy` while another run holds the
-amount). A run's amount and item moves are drafted and apply together when it succeeds.
+`amount Coins` declares a conserved amount ([Conserved amounts](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/unique.md#conserved-amounts)).
+`split` of a `var` can fail with `AmountError` (`.not_enough`, or `.busy` while another
+run holds the amount). A run's amount and item moves are drafted and apply together
+when it succeeds.
 
 Items: `ItemStack.mint(kind, count:, reason:)` makes a stack under a fixed reason,
 `player.receive(stack)` puts it in the player's bag (the rest at their feet, or kept for
