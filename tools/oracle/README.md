@@ -7,14 +7,14 @@ diagnostics and the same output. This tool checks that promise mechanically. It 
 what it says and writes. A later compiler must reproduce the record exactly.
 
 ```sh
-export PATINA_MANIFOLD_ENGINE=E:/manifold-worktrees/hit-region
+export PATINA_MANIFOLD_ENGINE=E:/manifold-worktrees/engine-names
 export PATINA_MANIFOLD_BASE=E:/manifold-worktrees/base-combined-r2
 
 # Record what a binary does (about two minutes at 12 jobs).
 python tools/oracle/oracle.py capture --patina target/release/patina.exe --out target/oracle/now.json
 
 # Compare with the baseline: prints the differences by case; exits 1 on any.
-python tools/oracle/oracle.py compare tools/oracle/baseline-ad91db50.json target/oracle/now.json
+python tools/oracle/oracle.py compare tools/oracle/baseline-7f714520.json target/oracle/now.json
 
 # The cases, and what each is built with.
 python tools/oracle/oracle.py list
@@ -25,7 +25,22 @@ python tools/oracle/oracle.py list
 `--work <folder>` (where the work folder goes; default `target/oracle`) and `--keep` (keep
 the work folder to look at).
 
-The baseline, `baseline-ad91db50.json`, was captured with this repository's CLI built
+The baseline, `baseline-7f714520.json`, was captured with this repository's CLI built
+on core 7f714520 (the agnostic core's stage 16: the core's own words in what it writes),
+against engine `exp/agnostic-names` 9cd936e4c6, whose `host.json` says the core's words
+(`types`, `rollback`, `assets_rollback`, `reload_adds_units`; its WIT is the stage 15
+baseline engine's, byte for byte), and the base checkout the record's `inputs` names.
+Against the stage 15 baseline it differs in 196 of 261 cases, each a
+`*.component.wasm` and nothing else (diagnostics, notes and every other file
+identical), and in the six test mods whose ledgers gained their kinds column (an input,
+not an output). Every differing component was compared with the one the binary before
+the stage writes (on the stage 15 engine), printed as text: with the renamed entries
+(`patina.task.start`, `patina.query.unit.`) and the reload shape's words
+(`patina-reload-shape 3`, `conserved`, `unit`, `load_form`, `authority`) read back as
+they were, all 196 are identical, so the code built is the same. The core proposal's
+"Stage 16" log has the classification.
+
+The stage 15 baseline, `baseline-ad91db50.json`, was captured with this repository's CLI built
 on core ad91db50 (the agnostic core's stage 15, interface format v2), against the
 engine and base checkouts the record's `inputs` names. Compare against the same engine
 and base: `compare` treats a different engine or base commit as a difference.
