@@ -23,7 +23,7 @@ use patina_link::codec::{VARINT_WRITE, read_varint, read_varint32};
 
 pub const SYSTEM_TASKS: &str = "patina_tasks";
 pub const SYSTEM_WORLD: &str = "world_events";
-pub const SPAWN: &str = "patina.task.spawn";
+pub const SPAWN: &str = patina_ir::lower::START_TASK;
 pub const TASK_CANCEL: &str = "patina.host.task.cancel";
 pub const WORLD_TELL: &str = "patina.host.world.tell";
 /// `team.tell(text, as:, for:)` [M7].

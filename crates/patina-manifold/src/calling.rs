@@ -799,7 +799,7 @@ impl Glue<'_> {
         )
     }
 
-    /// `patina.query.component.<Component>`: the entities carrying a component of
+    /// `patina.query.unit.<Component>`: the entities carrying a component of
     /// the mod, by its type id.
     pub fn query_component_fn(m: &mut Module, name: &str, component: u64) -> Function {
         let types = Self::type_list(m, &[component]);
@@ -1216,7 +1216,7 @@ impl Glue<'_> {
         Ok(b.finish())
     }
 
-    /// `patina.item_trait.<Trait>.<fn>(params…)`: function `method` of trait `t`,
+    /// `patina.own_handle_trait.<Trait>.<fn>(params…)`: function `method` of trait `t`,
     /// on the item run's own stack (the record at the item global), through the
     /// one item component of its kind that offers it: `calls.call-on-item` by the
     /// stack's place and `method_id` [items-1, R12.5]. `missing` (an empty slot,

@@ -72,7 +72,7 @@ const TRAIT_PREFIXES: [&str; 4] = [
     "patina.each.",
     "patina.trait.",
     "patina.guard.trait.",
-    "patina.item_trait.",
+    "patina.own_handle_trait.",
 ];
 
 /// Whether a mod's code calls another mod's functions: then its runs' player is

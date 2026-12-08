@@ -497,18 +497,12 @@ fn edits_a_running_game_cant_take_live_are_reported() {
         "component Referee {\n",
         "component Referee {\n    sync var balanced = 0\n",
     );
-    if backend
-        .bundle
-        .description
-        .features
-        .get("reload_adds_components")
-        == Some(&true)
-    {
+    if backend.bundle.description.features.get("reload_adds_units") == Some(&true) {
         let b = Watch::new(&backend).save_referee(&balanced);
         assert!(b.diagnostics.is_empty(), "{:?}", b.diagnostics);
     }
     // ...and an older one needs a restart.
-    let older = without(&["reload_adds_components"]).expect("an engine");
+    let older = without(&["reload_adds_units"]).expect("an engine");
     let mut w = Watch::new(&older);
     let b = w.save_referee(&balanced);
     let d = &b.diagnostics[0];

@@ -1802,7 +1802,7 @@ impl Backend {
                 m.functions.push(f);
             }
             for c in 0..frames.len() {
-                for kind in ["sync", "owner", "settings"] {
+                for kind in ["replicated", "owner", "settings"] {
                     let name = patina_ir::remote_part_name(c as u16, kind);
                     if any(&m, &name) {
                         let f = glue.remote_part_fn(&mut m, c, kind, &frames)?;
@@ -2245,7 +2245,7 @@ impl Backend {
         let mut method_calls: Vec<u64> = thunks.iter().filter_map(|t| t.id).collect();
         // The trait functions the mod's items call on their own stacks, through
         // `calls.call-on-item` [items-1, R12.5].
-        for name in scan::called_with_prefix(&m, "patina.item_trait.") {
+        for name in scan::called_with_prefix(&m, "patina.own_handle_trait.") {
             // The trait's name may hold a `.` (`two.Glow`, held by its mod's name),
             // its function's never [X1].
             let found = name.rsplit_once('.').and_then(|(tname, fname)| {
@@ -2443,7 +2443,7 @@ impl Backend {
         // mods' declarations say offers it, in the shape this mod was built
         // against), by a trait only this mod can name (its own offering
         // components), or by a component. One host function finds each.
-        let component_queries = scan::called_with_prefix(&m, "patina.query.component.");
+        let component_queries = scan::called_with_prefix(&m, "patina.query.unit.");
         // The entity search, unless every search is for a trait in a region that
         // `offering-near` answers.
         if !component_queries.is_empty()

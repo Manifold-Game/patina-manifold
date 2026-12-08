@@ -112,7 +112,7 @@ component Spawner {
     // Held: a test of whether the entity is still to come, and the held function
     // started as a task then; the call as written otherwise.
     assert_eq!(
-        arm.matches("call patina.task.spawn(").count(),
+        arm.matches("call patina.task.start(").count(),
         1,
         "the call is held when the entity is still to come:\n{arm}"
     );
@@ -122,7 +122,7 @@ component Spawner {
         "a call that answers is not held:\n{arm}"
     );
     assert!(
-        arm.find("call patina.task.spawn(") < arm.find("call patina.remote.Target.mark("),
+        arm.find("call patina.task.start(") < arm.find("call patina.remote.Target.mark("),
         "the held start comes first, in the entity's test:\n{arm}"
     );
 }

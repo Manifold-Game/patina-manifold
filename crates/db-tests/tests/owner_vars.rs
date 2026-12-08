@@ -282,7 +282,7 @@ fn vars(run: &mut Run<'_>, entity: u64) -> Vec<u8> {
     run.host().parts[&(entity, part("builder--client"))].clone()
 }
 
-const OWNERS_FN: &str = "patina.client.owners.0";
+const OWNERS_FN: &str = "patina.local.owners.0";
 
 const M4: [f64; 3] = [1.0, 2.0, 3.0];
 const G4: [f64; 3] = [10.0, 20.0, 30.0];

@@ -86,7 +86,7 @@ fn the_minigame_checks_and_links_with_its_waits() {
         "KingOfTheHill.show_results",
         "patina.sys.tasks",
         "patina.sys.world",
-        "patina.task.spawn",
+        "patina.task.start",
         "patina.task.next_frame",
     ] {
         assert!(linked.pir.function(name).is_some(), "{name} missing");

@@ -399,10 +399,7 @@ component Nova {{
     // A component of the mod: entities, sixteen bytes each, and the loop's name
     // is known to carry it.
     let pir = c.pir("Nova.own");
-    assert!(
-        pir.contains("call patina.query.component.Ice(1i32, "),
-        "{pir}"
-    );
+    assert!(pir.contains("call patina.query.unit.Ice(1i32, "), "{pir}");
     assert!(
         pir.contains("24i32") && pir.contains("call patina.remote.Ice.freeze("),
         "{pir}"

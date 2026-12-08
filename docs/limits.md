@@ -374,7 +374,7 @@ Limits are for each mod, each tick:
   players' machines, and each reads it as its own entity, `none` when it has none
   (the engine's E1).
 - A save whose reload the engine refuses (a change of who a part is sent to, and on
-  an engine without `reload_adds_components` or `reload_reapproves_uses` a new
+  an engine without `reload_adds_units` or `reload_reapproves_uses` a new
   component or part or a `uses` change: P0970) leaves the game running the code it
   had, and `patina watch` compares the next save with that: the same edit warns
   again, and taking it back says nothing. Two cases still compare with the refused

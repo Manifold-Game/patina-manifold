@@ -113,7 +113,7 @@ fn listed(engine: &Path) -> BTreeSet<Func> {
         .expect("the engine's host.json");
     let d: serde_json::Value = serde_json::from_str(&text).expect("host.json");
     let mut out = BTreeSet::new();
-    for kind in d["kinds"].as_object().expect("kinds").values() {
+    for kind in d["types"].as_object().expect("types").values() {
         for member in kind["members"].as_object().expect("members").values() {
             if let Some((iface, func)) = member["function"].as_str().and_then(|f| f.split_once('#'))
             {

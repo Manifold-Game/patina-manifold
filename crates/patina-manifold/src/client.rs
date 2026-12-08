@@ -2548,7 +2548,7 @@ impl Glue<'_> {
     }
 
     /// [`patina_ir::REMOTE_PART`]`<c>.<kind>(handle) -> frame`: component `c`'s part
-    /// `kind` (`sync`, `owner` or `settings`) on another entity, as this machine
+    /// `kind` (`replicated`, `owner` or `settings`) on another entity, as this machine
     /// holds it, decoded into a fresh frame of `c` [D3]. Not held (out of view,
     /// without the component, another player's owner's part): the run ends
     /// quietly, as `me` before a body.

@@ -99,7 +99,7 @@
         "kept_note": "by id, with its region"
       },
       "stack": {
-        "name": "Stack", "flat": ["i32", "i32", "i32", "i64"], "unique": true,
+        "name": "Stack", "flat": ["i32", "i32", "i32", "i64"], "unique": true, "counts": "items",
         "wire": ["handle", "text", "int"]
       },
       "blockpos": {

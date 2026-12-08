@@ -48,7 +48,7 @@ fn counter(backend: &Arc<Backend>) -> Rc<MemDisk> {
 const COUNTER: &str = "mod/scripts/counter.pta";
 
 /// What the engine's development reload takes live, beyond code: an edit it takes is
-/// no restart (`reload_adds_components`, `reload_reapproves_uses`).
+/// no restart (`reload_adds_units`, `reload_reapproves_uses`).
 fn live(backend: &Arc<Backend>) -> Live {
     Live::of(&backend.bundle.description.features)
 }
@@ -158,7 +158,7 @@ fn r8_the_component_carries_the_shape_it_is_compared_by() {
     let shape = ReloadShape::from_component(&component).expect("the section");
     assert_eq!(
         shape.to_text(),
-        "patina-reload-shape 2\nuses \namounts \ncomponent counter Counter scripts/counter.pta\npart counter server 1\npart counter--public replicated 1\nfield clicks int I64\n"
+        "patina-reload-shape 3\nuses \nconserved \nunit counter Counter scripts/counter.pta\npart counter authority 1\npart counter--public replicated 1\nfield clicks int I64\n"
     );
     // With no component in the folder nothing runs: nothing is compared, whatever
     // the ledger remembers.
