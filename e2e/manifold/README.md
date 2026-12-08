@@ -99,6 +99,15 @@ once: fetch it from a local engine checkout that has the revision with
 GIT_CONFIG_KEY_0=url.<checkout>.insteadOf
 GIT_CONFIG_VALUE_0=https://github.com/Manifold-Game/manifold` on that one build.
 
+`tests/horde_port.rs` is the real-mod port (`docs/proposals/2026-12-08-real-mod-port.md`):
+the engine's own `test-horde-spawner` data pack and its Patina port
+(`tests/mods/patina-horde`), each driven through the same scenarios on the canary's
+session (canary-station's crew, test-horde-stress's walkers, both from the linked
+engine's `tools/test-mods`): a ring filling to 30 by at most 8 a second between 10 and
+28 blocks out, nothing spawned in view (the port's is ignored, finding F1), a death
+refilled, the walkers gone when their player leaves, a ring per player, and a refill
+after a restart.
+
 `tests/support` is shared by all of them: a test mod's sources copied to a temp folder
 and built there by the real driver (`patina::driver`, with verify mode on), readers of
 engine state (a part's bytes on the server, what a client was sent, the script

@@ -1,0 +1,15 @@
+// The canary's crew carries the horde's ring, and, as in the original
+// (horde-spawner's crew.update.ron), a 110-degree view cone: the engine's
+// spawning reads the cone; the ring would read it too if a script could (the
+// port's friction list, F1), and the crew keeps it so the two sessions differ only
+// in who spawns.
+[
+    Patch(target: "canary-station:crew", ops: [
+        Merge(path: ["components"], value: {
+            "manifold-ai:view-cone": (degrees: 110.0),
+            "patina-horde:horde_ring": (),
+            "patina-horde:horde_ring--public": (),
+            "patina-horde:horde_ring--settings": (),
+        }),
+    ]),
+]

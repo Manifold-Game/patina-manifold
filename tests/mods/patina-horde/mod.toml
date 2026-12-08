@@ -1,0 +1,36 @@
+# The real-mod port (docs/proposals/2026-12-08-real-mod-port.md): the engine's
+# `test-horde-spawner` (engine tools/test-mods/horde-spawner), a data pack that keeps
+# up to 30 of test-horde-stress's walkers in a 10-28 block ring around every player,
+# written as a modder would write it in Patina instead of the engine's spawner data.
+#
+# The original's four files are one `PlayerAnchored` spawner, its spawn category and
+# rule, and a patch that gives the canary's crew a view cone. Here the ring is a
+# component on each player's body (scripts/horde_ring.pta), put there by the same
+# patch (data/archetypes/crew.update.ron), and each walker it spawns carries a
+# `HordeWalker` naming its ring (scripts/horde_walker.pta).
+#
+# It is checked against the original in e2e/manifold/tests/horde_port.rs: the same
+# canary session, the original or the port loaded, the same scenarios.
+[package]
+id = "patina-horde"
+name = "patina-horde"
+display_name = "Patina Horde"
+version = "0.1.0"
+sdk = "0.2"
+side = "both"
+kind = "game-module"
+wasm = "patina_horde.component.wasm"
+data_format = 1
+
+# The walkers are test-horde-stress's, as the original's are. Like the original, it
+# patches the canary's crew without depending on canary-station.
+[deps]
+test-horde-stress = "^0.1"
+
+# The ring spawns the walkers.
+[permissions]
+uses = ["entity.spawn"]
+
+# Patina modules keep nothing in their own memory between calls.
+[runtime]
+memory = "scratch"
