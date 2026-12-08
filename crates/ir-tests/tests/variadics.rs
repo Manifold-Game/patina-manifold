@@ -30,12 +30,12 @@ trait Counts {
     for w in [
         "3:18 P0319 only the last parameter takes any number of values",
         "4:18 P0319 a parameter that takes any number of values takes them one by one, and a list isn't one",
-        "6:16 P0319 only a function of one of the mod's own types takes any number of values",
+        "6:16 P0319 only a function of the mod's own takes any number of values",
         "7:18 P0320 `c` takes any number of `values`, given bare: no label",
         "8:18 P0301",
         "9:13 P0218 `min` takes two or more numbers: `min(a, b)`",
-        "11:27 P0319 only a function of one of the mod's own types takes any number of values",
-        "14:22 P0319 only a function of one of the mod's own types takes any number of values",
+        "11:27 P0319 only a function of the mod's own takes any number of values",
+        "14:22 P0319 only a function of the mod's own takes any number of values",
     ] {
         assert!(got.contains(w), "{w}\n--\n{got}");
     }

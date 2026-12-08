@@ -448,7 +448,7 @@ component Nova {{
     // thing or a list of them in a var since stage 6; a loop over a list of things
     // may not wait inside it.
     let want = [
-        "P0819 a loop over a list of entities can't `wait` inside it in this compiler yet: an entity gone while it waits would move the items after it.",
+        "P0819 a loop over a list of entities can't `wait` inside it: an entity gone while it waits would move the items after it.",
     ];
     for w in want {
         assert!(got.contains(w), "{w}\n--\n{got}");
