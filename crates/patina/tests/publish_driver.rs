@@ -604,8 +604,8 @@ fn q9_a_component_of_drafts_past_1_without_its_ledger_is_refused() {
     let (disk, mut s) = open(&backend, "patina-counter", &[]);
     disk.put(
         LEDGER,
-        "counter 1 old:int
-counter--public 1 old:int
+        "counter 1 old:int I64
+counter--public 1 old:int I64
 ",
     );
     assert!(s.build(true, false).unwrap().built);

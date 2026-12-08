@@ -588,7 +588,7 @@ fn p0962_two_vars_give_one_old_name() {
     );
 }
 
-const OVEN_LEDGER: &str = "oven 1 heat:int\n";
+const OVEN_LEDGER: &str = "oven 1 heat:int I64\n";
 
 #[test]
 fn p0963_old_asked_for_a_var_no_release_saved() {

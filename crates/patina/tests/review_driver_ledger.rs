@@ -30,7 +30,7 @@ fn r5_a_ledger_left_with_merge_markers_stops_the_build() {
     );
     disk.put(
         LEDGER,
-        "counter 1 \n<<<<<<< HEAD\ncounter--public 1 clicks:int\ncounter--public 2 clicks:int,top:int\n=======\ncounter--public 1 clicks:int\n>>>>>>> theirs\n",
+        "counter 1  -\n<<<<<<< HEAD\ncounter--public 1 clicks:int I64\ncounter--public 2 clicks:int,top:int I64;I64\n=======\ncounter--public 1 clicks:int I64\n>>>>>>> theirs\n",
     );
     let before = snapshot(&disk);
     let e = s.build(true, false).err().expect("the build stops");
@@ -48,7 +48,7 @@ fn r5_one_version_with_two_shapes_stops_the_build() {
     // A merge taken without its markers: both sides' version 2.
     disk.put(
         LEDGER,
-        "counter 1 \ncounter--public 1 clicks:int\ncounter--public 2 clicks:int,top:int\ncounter--public 2 clicks:int,best:int\n",
+        "counter 1  -\ncounter--public 1 clicks:int I64\ncounter--public 2 clicks:int,top:int I64;I64\ncounter--public 2 clicks:int,best:int I64;I64\n",
     );
     let e = s.build(true, false).err().expect("the build stops");
     assert_eq!(
@@ -58,7 +58,7 @@ fn r5_one_version_with_two_shapes_stops_the_build() {
     // The same row twice is one row.
     disk.put(
         LEDGER,
-        "counter 1 \ncounter--public 1 clicks:int\ncounter--public 1 clicks:int\n",
+        "counter 1  -\ncounter--public 1 clicks:int I64\ncounter--public 1 clicks:int I64\n",
     );
     assert!(s.build(true, false).unwrap().built);
     assert_eq!(declared(&disk, COUNTER, "counter--public"), (1, false));
@@ -95,7 +95,7 @@ fn r5_the_next_version_is_one_past_the_highest() {
     // A version was skipped (a write that failed after the ledger was written).
     disk.put(
         LEDGER,
-        "counter 1 \ncounter--public 1 clicks:int\ncounter--public 3 clicks:int,top:int\n",
+        "counter 1  -\ncounter--public 1 clicks:int I64\ncounter--public 3 clicks:int,top:int I64;I64\n",
     );
     let before = disk.get(LEDGER).unwrap();
     let out = s.build(true, false).unwrap();
@@ -109,7 +109,7 @@ fn r5_the_next_version_is_one_past_the_highest() {
     // Rows out of order are not put in order by guessing.
     disk.put(
         LEDGER,
-        "counter 1 \ncounter--public 2 clicks:int,top:int\ncounter--public 1 clicks:int\n",
+        "counter 1  -\ncounter--public 2 clicks:int,top:int I64;I64\ncounter--public 1 clicks:int I64\n",
     );
     let e = s.build(true, false).err().expect("the build stops");
     assert!(
@@ -191,8 +191,8 @@ fn r5_a_never_published_mod_builds_again_without_a_warning() {
     let (disk, mut s) = open(&backend, "patina-counter", &[]);
     disk.put(
         LEDGER,
-        "counter 1 old:int
-counter--public 1 old:int
+        "counter 1 old:int I64
+counter--public 1 old:int I64
 ",
     );
     assert!(s.build(true, false).unwrap().built);

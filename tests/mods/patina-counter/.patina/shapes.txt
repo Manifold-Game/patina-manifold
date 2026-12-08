@@ -1,2 +1,2 @@
-counter 1 
-counter--public 1 clicks:int
+counter 1  -
+counter--public 1 clicks:int I64

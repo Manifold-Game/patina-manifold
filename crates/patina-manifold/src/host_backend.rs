@@ -71,7 +71,7 @@ pub fn saved_parts(c: &UnitSig) -> Vec<Part> {
 
 /// Whether `part` of `c` is declared otherwise than its saved value: a synced
 /// optional of a niche, which is the engine's `Option` in a part a screen reads
-/// and which a row without kinds declared as its value [R9-4].
+/// and which an older release saved as its value [R9-4].
 fn retagged(c: &UnitSig, part: &Part) -> bool {
     part.screen_reads()
         && part
@@ -175,10 +175,7 @@ impl HostBackend for Backend {
             .into_iter()
             .find(|p| p.local_id == part.local_id)
         else {
-            return PartKinds {
-                kinds: Vec::new(),
-                kindless: patina_backend::KindlessRow::Adopt,
-            };
+            return PartKinds { kinds: Vec::new() };
         };
         // What the engine is told of the part: the declared kinds, from the
         // function the declarations are encoded from (call H).
@@ -193,11 +190,7 @@ impl HostBackend for Backend {
             .iter()
             .map(|(_, kind)| package::kind_text(kind))
             .collect();
-        let column = patina_backend::ledger::kinds_column(&kinds);
-        PartKinds {
-            kindless: package::kindless(&column, retagged(holder, &part)),
-            kinds,
-        }
+        PartKinds { kinds }
     }
 
     fn calls_in_read(&self) -> bool {

@@ -194,7 +194,7 @@ fn a_mod_last_built_when_a_timer_was_a_paused_call() {
     );
     let hidden = format!("beats:int,{}1299709:Task?", patina_sema::TIMER_VAR);
     let mut s = Session::new(&backend);
-    s.ledger = ShapeLedger::parse(&format!("beacon 1 {hidden}\n")).expect("a ledger");
+    s.ledger = ShapeLedger::parse(&format!("beacon 1 {hidden} I64;I64\n")).expect("a ledger");
     let (fields, timers, said) = saved(&mut s, &backend, &timed);
     assert_eq!(fields, ["beats"]);
     assert_eq!(timers.len(), 1);

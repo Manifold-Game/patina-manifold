@@ -1,6 +1,6 @@
-door_log 1 
-door_log--public 1 openings:int
-hinge 1 open:bool
-hinge--settings 1 pivot:Part,axis:Axis,open_angle:angle,duration:time,easing:Ease,sound:Sound
-locked_door 1 
-locked_door--settings 1 key:Item
+door_log 1  -
+door_log--public 1 openings:int I64
+hinge 1 open:bool Bool
+hinge--settings 1 pivot:Part,axis:Axis,open_angle:angle,duration:time,easing:Ease,sound:Sound String;Enum(yaw|pitch|roll);F64;F64;Enum(linear|in|out|in_out|out_back|out_bounce);AssetRef(manifold-audio:sound-event)
+locked_door 1  -
+locked_door--settings 1 key:Item AssetRef(manifold:item-kind)

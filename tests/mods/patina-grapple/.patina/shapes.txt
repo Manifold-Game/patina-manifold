@@ -1,7 +1,7 @@
-cooldown 1 
-cooldown--settings 1 length:time
-grapple 1 
-grapple--public 1 anchor:Vec3?
-grapple--settings 1 range:distance,speed:speed
-spotter 1 
-spotter--public 1 spotted:int,last_distance:distance
+cooldown 1  -
+cooldown--settings 1 length:time F64
+grapple 1  -
+grapple--public 1 anchor:Vec3? Option(Record(x:F64|y:F64|z:F64))
+grapple--settings 1 range:distance,speed:speed F64;F64
+spotter 1  -
+spotter--public 1 spotted:int,last_distance:distance I64;F64

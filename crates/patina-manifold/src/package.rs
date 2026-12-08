@@ -261,34 +261,6 @@ pub fn kinds_text(schema: &[(String, Value)]) -> String {
     patina_backend::ledger::kinds_column(&kinds)
 }
 
-/// Whether a part with these kinds was declared otherwise by the compiler that wrote
-/// rows without kinds: it declared an optional plain enum (`Mode?`) as `I64`, where
-/// this one declares `Option(Enum(a|b))`. Such a row is not adopted: the part's
-/// schema is not the one its version was given for.
-fn declared_otherwise_before(kinds: &str) -> bool {
-    const OPTIONAL_ENUM: &str = "Option(Enum(";
-    kinds.match_indices(OPTIONAL_ENUM).any(|(i, _)| {
-        // A plain enum's cases have no fields: its list closes before any bracket
-        // opens.
-        let cases = &kinds[i + OPTIONAL_ENUM.len()..];
-        cases.find(')') < cases.find('(').or(Some(usize::MAX))
-    })
-}
-
-/// How the shape ledger reads a part's rows from before kinds were recorded: as the
-/// part's release when its shape is the part's, unless the compiler that wrote them
-/// declared the part otherwise. It did for an optional plain enum
-/// ([`declared_otherwise_before`]), and for an optional of a niche in a part a screen
-/// reads (`retagged`: a synced `Task?`, which travels as the engine's `Option` now,
-/// and as its value then) [R9-4].
-pub fn kindless(kinds: &str, retagged: bool) -> patina_backend::KindlessRow {
-    if retagged || declared_otherwise_before(kinds) {
-        patina_backend::KindlessRow::Refuse
-    } else {
-        patina_backend::KindlessRow::Adopt
-    }
-}
-
 #[cfg(test)]
 #[path = "../tests/src/package_test.rs"]
 mod tests;

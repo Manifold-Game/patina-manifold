@@ -51,7 +51,7 @@ const COIN: &str = "# Written by `patina build`.\n*.component.wasm\ncontract.tom
 fn what_a_build_left_in_a_folder_is_no_source_of_it() {
     let clean = [
         (".gitignore", COIN),
-        (".patina/shapes.txt", "coin 1 \n"),
+        (".patina/shapes.txt", "coin 1  -\n"),
         ("data/archetypes/coin.ron", "Archetype()"),
         ("mod.toml", "[package]\n"),
         ("scripts/coin.pta", "component Coin {}\n"),

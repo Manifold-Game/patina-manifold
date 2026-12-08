@@ -220,74 +220,6 @@ fn an_edit_that_changes_no_field_keeps_every_version() {
     }
 }
 
-#[test]
-fn a_row_from_before_kinds_were_recorded_is_adopted_without_a_new_version() {
-    let Some(backend) = backend() else { return };
-    let mut s = Session::new(&backend, "patina-counter", Assets::default());
-    s.ledger = ShapeLedger::parse("counter 1 \ncounter--public 1 clicks:int,pair:Pair?\n").unwrap();
-    linked(&mut s, &inline(PAIR));
-    assert_eq!(
-        newest(&s.ledger, "counter--public"),
-        (
-            1,
-            "clicks:int,pair:Pair? I64;Option(Record(x:I64|y:I64))".into()
-        ),
-        "{}",
-        s.ledger.text()
-    );
-    assert_eq!(newest(&s.ledger, "counter"), (1, " -".into()));
-    // From here a struct's fields count.
-    linked(
-        &mut s,
-        &inline(&PAIR.replace("    y: int = 0\n", "    y: int = 0\n    z: int = 0\n")),
-    );
-    assert_eq!(newest(&s.ledger, "counter--public").0, 2);
-}
-
-/// D09: a row from before kinds were recorded is the release of the kinds the
-/// session first builds it with, which a build no longer writes into the ledger. A
-/// later save that changes only kinds (a struct's fields, under one name) is a draft.
-#[test]
-fn d09_a_row_without_kinds_is_read_once_a_session_and_a_change_of_kinds_is_a_draft() {
-    let Some(backend) = backend() else { return };
-    let mut s = Session::new(&backend, "patina-counter", Assets::default());
-    s.ledger = ShapeLedger::parse("counter 1 \ncounter--public 1 clicks:int,pair:Pair?\n").unwrap();
-    let before = s.ledger.text();
-    let b = s.save(&inline(PAIR));
-    assert_eq!(declared(&b, "counter--public"), (1, false), "the release");
-    let wider = PAIR.replace("    y: int = 0\n", "    y: int = 0\n    z: int = 0\n");
-    let b = s.save(&inline(&wider));
-    assert_eq!(
-        declared(&b, "counter--public"),
-        (2, true),
-        "a struct's field more"
-    );
-    let b = s.save(&inline(PAIR));
-    assert_eq!(
-        declared(&b, "counter--public"),
-        (1, false),
-        "back to the release"
-    );
-    assert_eq!(s.ledger.text(), before);
-}
-
-#[test]
-fn a_row_from_when_an_optional_enum_was_declared_as_a_number_is_not_adopted() {
-    // Until this review an `Enum?` var was declared `I64`; it is `Option(Enum)` now,
-    // so a part with one has another schema than the row's compiler gave it.
-    let Some(backend) = backend() else { return };
-    let mut s = Session::new(&backend, "patina-counter", Assets::default());
-    s.ledger = ShapeLedger::parse("counter 1 \ncounter--public 1 clicks:int,mode:Mode?\n").unwrap();
-    linked(&mut s, &inline(MODE));
-    assert_eq!(
-        newest(&s.ledger, "counter--public").0,
-        2,
-        "{}",
-        s.ledger.text()
-    );
-    assert_eq!(newest(&s.ledger, "counter").0, 1);
-}
-
 const NICHES: &str = "component Counter {
     sync var clicks = 0
     sync var t: Task? = none
@@ -329,22 +261,4 @@ counter--public 1 clicks:int,t:Task? I64;I64
         newest(&s.ledger, "counter--public"),
         (2, "clicks:int,t:Task? I64;Option(I64)".into())
     );
-}
-
-/// R9-4: a row from before kinds were recorded, of a part whose synced `Task?` the
-/// compiler that wrote it declared by its value, is not adopted; the server's part,
-/// declared as it was, is.
-#[test]
-fn a_row_from_when_a_synced_optional_of_a_niche_was_its_value_is_not_adopted() {
-    let Some(backend) = backend() else { return };
-    let mut s = Session::new(&backend, "patina-counter", Assets::default());
-    s.ledger = ShapeLedger::parse(
-        "counter 1 held:Task?
-counter--public 1 clicks:int,t:Task?
-",
-    )
-    .unwrap();
-    let b = s.save(&inline(NICHES));
-    assert_eq!(declared(&b, "counter--public"), (2, true));
-    assert_eq!(declared(&b, "counter"), (1, false));
 }

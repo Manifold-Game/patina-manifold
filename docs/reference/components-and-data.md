@@ -948,7 +948,7 @@ The example below is built against a ledger whose one release saved `items_on_be
 `speed`, both then `int`s:
 
 ```text mod=belt file=.patina/shapes.txt
-belt 1 items_on_belt:int,speed:int
+belt 1 items_on_belt:int,speed:int I64;I64
 ```
 
 ```patina mod=belt file=scripts/belt.pta

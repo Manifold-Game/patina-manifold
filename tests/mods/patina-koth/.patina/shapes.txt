@@ -9,13 +9,13 @@ guild 1 founded:int I64
 hinge 1 open:bool Bool
 king_of_the_hill 1 rounds:Task? I64
 king_of_the_hill--public 1 phase:Phase,time_left:time Enum(waiting|countdown|playing|results);F64
-king_of_the_hill--settings 1 hill:Zone,min_players:int,round_length:time,points_to_win:int
+king_of_the_hill--settings 1 hill:Zone,min_players:int,round_length:time,points_to_win:int I64;I64;F64;I64
 king_of_the_hill--settings 2 hill:Marker,min_players:int,round_length:time,points_to_win:int I64;I64;F64;I64
 king_of_the_hill--settings 3 hill:Marker,min_players:int,round_length:time,points_to_win:int EntityRef;I64;F64;I64
 party 1 founded:int I64
 referee 1 joins:int I64
 scoreboard 1  -
-scoreboard--public 1 red:int,blue:int
+scoreboard--public 1 red:int,blue:int I64;I64
 side 1 colour:SideColour Enum(red|blue)
 sides 1  -
 zone 1  -

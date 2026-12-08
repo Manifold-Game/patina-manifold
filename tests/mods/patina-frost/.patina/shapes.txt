@@ -1,7 +1,7 @@
-cooldown 1 
-cooldown--settings 1 length:time
-effects 1 
-effects--public 1 applied:int
-frost_staff 1 
-frost_staff--public 1 casts:int,frozen:bool
-frost_staff--settings 1 range:distance,slow:Effect,haste:Effect
+cooldown 1  -
+cooldown--settings 1 length:time F64
+effects 1  -
+effects--public 1 applied:int I64
+frost_staff 1  -
+frost_staff--public 1 casts:int,frozen:bool I64;Bool
+frost_staff--settings 1 range:distance,slow:Effect,haste:Effect F64;AssetRef(manifold:effect);AssetRef(manifold:effect)
