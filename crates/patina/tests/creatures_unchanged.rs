@@ -426,14 +426,23 @@ fn mods_without_creatures_are_what_main_builds() {
 /// component's name section two bytes longer. The towers and the auction, which keep a
 /// player across a wait, are 2 bytes larger (72,499 and 47,328); what ships, stripped
 /// of names, is byte for byte as it was.
+///
+/// The agnostic core's stage 16 (2026-12-07): the reload shape's section, which ships,
+/// says the core's words (`patina-reload-shape 3`: `conserved`, `unit`, `load_form`,
+/// `authority`), and the name section the core's entries (`patina.task.start`,
+/// `patina.query.unit.`). The code is unchanged (the oracle's classification); the
+/// nova is byte for byte as it was, the belt 4 bytes smaller (29,351 / 21,719 before),
+/// the grapple 2 (27,677 / 20,966), the towers 17 smaller and 3 larger shipped
+/// (72,499 / 59,139), the coin 2 larger (33,697 / 25,166), the auction 3 (47,328 /
+/// 36,715) and the beltworks 2 (35,528 / 27,019).
 const MAIN: [(&str, (usize, usize)); 7] = [
     ("patina-nova", (40_613, 31_008)),
-    ("patina-belt", (29_351, 21_719)),
-    ("patina-grapple", (27_677, 20_966)),
-    ("patina-towers", (72_499, 59_139)),
-    ("patina-coin", (33_697, 25_166)),
-    ("patina-auction", (47_328, 36_715)),
-    ("patina-beltworks", (35_528, 27_019)),
+    ("patina-belt", (29_347, 21_715)),
+    ("patina-grapple", (27_675, 20_964)),
+    ("patina-towers", (72_482, 59_142)),
+    ("patina-coin", (33_699, 25_168)),
+    ("patina-auction", (47_331, 36_718)),
+    ("patina-beltworks", (35_530, 27_021)),
 ];
 
 /// The mods gated rather than pinned: at most these bytes (component, shipped). Batch

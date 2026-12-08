@@ -442,9 +442,11 @@ fn the_cost_of_a_motion_in_code() {
     // the call's seed and a count of the run's draws in its state block, for `random`
     // there: 28 bytes, all of it core. r8 (2026-12-05): only a mod whose code draws
     // keeps them (rung 12); the grapple draws nothing, so the 28 are gone again.
+    // Stage 16 of the agnostic core (2026-12-07; 26,749 before): the reload shape's
+    // section, outside the core module, says the core's words: 2 bytes fewer.
     assert_eq!(
         (one.component.len(), one.core.len()),
-        (26_749, 15_663),
+        (26_747, 15_663),
         "the grapple"
     );
     let s1 = sizes(&one.core);

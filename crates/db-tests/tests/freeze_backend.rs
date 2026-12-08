@@ -1982,9 +1982,13 @@ fn what_a_mods_bytes_are() {
     // (`player-of`), each call carries them (`calls.carry-player`), and the entry other
     // mods call takes the player they carry (`calls.run-player`): 1,281 bytes, 978
     // shipped.
+    // Stage 16 of the agnostic core (2026-12-07; 42,089 and 32,066 before): the reload
+    // shape's section says the core's words (`patina-reload-shape 3`: `conserved`,
+    // `unit`, `load_form`, `authority`) and the names section the core's entries
+    // (`patina.task.start`, `patina.query.unit.`), one byte more.
     assert_eq!(
         (nova.component.len(), shipped(&nova)),
-        (42_089, 32_066),
+        (42_090, 32_067),
         "patina-nova"
     );
     // The belt likewise (31,034 and 23,484 before).
@@ -2020,9 +2024,11 @@ fn what_a_mods_bytes_are() {
     // lang/traits (29,450 and 21,825 before; a trait's event carries its values,
     // 2026-12-04): the trait's raise takes the bytes of the event's values, none for
     // `thawed`: 10 bytes, the same shipped.
+    // Stage 16 of the agnostic core (2026-12-07; 29,460 and 21,835 before): the reload
+    // shape's section says the core's words, 4 bytes fewer.
     assert_eq!(
         (belt.component.len(), shipped(&belt)),
-        (29_460, 21_835),
+        (29_456, 21_831),
         "patina-belt"
     );
     gate("patina-nova, shipped", shipped(&nova), 33_500);

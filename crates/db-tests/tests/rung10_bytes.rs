@@ -181,7 +181,12 @@ fn the_coin_mod_and_the_towers_are_as_they_were() {
     // runtime entry `patina.task.player_again` is `patina.task.narrowed_again`, a name
     // two bytes longer: the towers, which keep a player across a wait, 2 bytes more;
     // the coin keeps none.
-    assert_eq!((coin, towers), (33_791, 72_420));
+    // Stage 16 of the agnostic core (2026-12-07; 33,791 and 72,420 before): the reload
+    // shape's section says the core's words (`patina-reload-shape 3`: `conserved`,
+    // `unit`, `load_form`, `authority`) and the names section the core's entries
+    // (`patina.task.start`, `patina.query.unit.`): the coin 2 bytes more, the towers 17
+    // fewer.
+    assert_eq!((coin, towers), (33_793, 72_403));
 }
 
 /// E13 (feature `player_lookup`): a mod built against an engine that finds one
