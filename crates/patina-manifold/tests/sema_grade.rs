@@ -31,7 +31,7 @@ pub trait Watched {
 pub component Ledger: Watched {
     pub var stock = 3
     pub fn take(n: int) -> int fails Short
-    pub fn slow() // waits
+    @waits pub fn slow()
 }
 ";
 
@@ -57,8 +57,8 @@ fn additions_are_compatible() {
             "    fn seen() -> int => 0\n    fn rank() -> int => 1\n",
         ),
         (
-            "    pub fn slow() // waits\n",
-            "    pub fn slow() // waits\n    pub fn tally() -> int\n",
+            "    @waits pub fn slow()\n",
+            "    @waits pub fn slow()\n    pub fn tally() -> int\n",
         ),
     ] {
         let v2 = V1.replace(from, to);
@@ -73,16 +73,16 @@ fn additions_are_compatible() {
 fn a_function_gaining_a_mark_is_what_dependents_used() {
     for (from, to) in [
         (
-            "pub fn slow() // waits",
-            "pub fn slow() // waits // computes only",
+            "@waits pub fn slow()",
+            "@waits @computes_only pub fn slow()",
         ),
         (
             "pub fn take(n: int) -> int fails Short",
-            "pub fn take(n: int) -> int fails Short // predicted on its first",
+            "@predicted_on_its_first pub fn take(n: int) -> int fails Short",
         ),
         (
             "pub fn take(n: int) -> int fails Short",
-            "pub fn take(n: int) -> int fails Short // computes only // predicted",
+            "@computes_only @predicted pub fn take(n: int) -> int fails Short",
         ),
     ] {
         let v2 = V1.replace(from, to);
@@ -92,12 +92,12 @@ fn a_function_gaining_a_mark_is_what_dependents_used() {
     // Losing one, or one becoming the other, is a change.
     for (from, to) in [
         (
-            "pub fn take(n: int) -> int fails Short // predicted",
+            "@predicted pub fn take(n: int) -> int fails Short",
             "pub fn take(n: int) -> int fails Short",
         ),
         (
-            "pub fn take(n: int) -> int fails Short // predicted",
-            "pub fn take(n: int) -> int fails Short // predicted on its first",
+            "@predicted pub fn take(n: int) -> int fails Short",
+            "@predicted_on_its_first pub fn take(n: int) -> int fails Short",
         ),
     ] {
         let v1 = V1.replace("pub fn take(n: int) -> int fails Short", from);
@@ -123,7 +123,7 @@ fn what_a_dependent_used_changing_breaks() {
             "pub fn take(n: int) -> int fails Short",
             "pub fn take(n: int) -> int",
         ),
-        ("pub fn slow() // waits", "pub fn slow()"),
+        ("@waits pub fn slow()", "pub fn slow()"),
         ("pub var stock = 3", "pub var stock = 3.0"),
         ("pub component Ledger: Watched", "pub component Ledger"),
     ] {
@@ -149,8 +149,8 @@ fn a_pub_fn_made_internal_is_gone_and_an_internal_one_added_is_nothing() {
     assert_eq!(g.grade, Grade::Breaking, "{g:?}");
     assert!(g.why.is_some());
     let added = V1.replace(
-        "    pub fn slow() // waits\n",
-        "    pub fn slow() // waits\n    // internal fn tell\n",
+        "    @waits pub fn slow()\n",
+        "    @waits pub fn slow()\n    // internal fn tell\n",
     );
     assert_ne!(added, V1);
     assert_eq!(grade(V1, &added).grade, Grade::Internal);
@@ -269,9 +269,10 @@ fn below_one_an_addition_is_a_patch_and_a_break_a_minor_and_the_refusal_names_th
     );
 }
 
-/// Q40: the line a published interface says what each `pub fn` reads and changes on
-/// is a comment, so a function that comes to read or change something else grades
-/// internal, and one gone with its line still breaks.
+/// Q40: what a published interface says each `pub fn` reads and changes
+/// (`@reads(…) @changes(…)`) is not part of what it offers, so a function that
+/// comes to read or change something else grades internal, and one gone with its
+/// line still breaks.
 #[test]
 fn what_a_function_reads_and_changes_grades_internal() {
     let said = |line: &str| {
@@ -285,8 +286,8 @@ fn what_a_function_reads_and_changes_grades_internal() {
             ),
         )
     };
-    let old = said("// reads stock; changes stock");
-    let new = said("// reads stock, Entity.position; changes stock, event changed");
+    let old = said("@reads(stock) @changes(stock)");
+    let new = said("@reads(stock, Entity.position) @changes(stock, event changed)");
     assert_eq!(grade(&old, &new).grade, Grade::Internal);
     assert_eq!(grade(V1, &new).grade, Grade::Internal);
     let gone = new.replace(
@@ -495,7 +496,7 @@ pub component Keeper {
 /// surface written before keys were, is compatible [X5].
 #[test]
 fn a_blocks_key_is_graded() {
-    let keyed = |k: &str| format!("pub block Conveyor: Freezable {{\n    // key {k}\n}}\n");
+    let keyed = |k: &str| format!("@key({k}) pub block Conveyor: Freezable {{\n}}\n");
     let unkeyed = "pub block Conveyor: Freezable {\n}\n";
     let (a, b) = (keyed("belts:conveyor"), keyed("belts:belt"));
     assert_eq!(grade(&a, &a).grade, Grade::Internal);

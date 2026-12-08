@@ -120,7 +120,7 @@ pub fn hover(a: &Analysis, rel: &str, offset: u32) -> Option<Hover> {
             };
             let s = c.settings.iter().find(|s| s.name == name)?;
             let mut doc = format!("A setting of `block {}`.", c.name);
-            if let Some(d) = nav::setting_doc(c, s) {
+            if let Some(d) = nav::setting_doc(c, s, &a.prelude.surface) {
                 doc.push_str("\n\n");
                 doc.push_str(&d);
             }
@@ -356,7 +356,7 @@ fn block_completion(
                 .filter(|s| !def.settings.iter().any(|g| g.name == s.name))
                 .map(|s| {
                     Item::new(s.name.clone(), kind::FIELD, nav::setting_sig(s, &cx))
-                        .doc(nav::setting_doc(c, s))
+                        .doc(nav::setting_doc(c, s, &a.prelude.surface))
                 })
                 .collect()
         }

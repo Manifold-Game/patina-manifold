@@ -2038,7 +2038,7 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   keeps its key; remembering a tag the world's data doesn't declare fails the run. <!-- proof: test crates/db-tests/tests/creatures_asks.rs::a_tag_is_remembered_as_its_id_and_recalled_as_its_key; test crates/db-tests/tests/creatures_asks.rs::a_tag_this_world_lacks_fails_the_run_at_remember; test e2e/manifold/tests/magpie.rs::the_engine_asks_in_a_session; test e2e/manifold/tests/magpie.rs::a_tag_memory_keeps_its_key_across_a_restart -->
 - **A score, a condition or a target may call another entity's function that computes
   only**: the mod's own, as its body shows (one that changes something is P0491, saying
-  what it does), or another mod's, as its surface says (`// computes only`) when the
+  what it does), or another mod's, as its surface says (`@computes_only`) when the
   engine admits `call_on` in its read mode. Against an engine that doesn't, a call on
   another mod's entity counts as a change, while the mod's own needs nothing of the
   engine (its entry writes nothing back). A struct's function that doesn't act may make
@@ -2610,7 +2610,7 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   mod's function by that mod (reading when its surface says it computes only). The line
   is for the people who read the release: a dependent builds without it and grading
   ignores it, so a function that comes to read or change something else is internal,
-  unless it loses `// computes only`. `patina build` writes no `.patina/interface.pta`:
+  unless it loses `@computes_only`. `patina build` writes no `.patina/interface.pta`:
   it is the last release's record; a dependent beside the mod reads the surface from its
   scripts or its component's `patina:interface` section [Q40; the owner's decision,
   2026-12-05]. `patina watch <provider> --dependent <folder>` is the session: each

@@ -34,7 +34,10 @@ pub fn built(
         let p = e.path();
         if p.extension().is_some_and(|x| x == "pta") {
             let name = p.file_name().unwrap().to_string_lossy().to_string();
-            scripts.push((format!("scripts/{name}"), std::fs::read_to_string(&p).unwrap()));
+            scripts.push((
+                format!("scripts/{name}"),
+                std::fs::read_to_string(&p).unwrap(),
+            ));
         }
     }
     if scripts.is_empty() {
