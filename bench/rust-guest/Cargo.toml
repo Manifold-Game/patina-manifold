@@ -14,7 +14,7 @@ test = false
 crate-type = ["cdylib"]
 
 [dependencies]
-patina-bench-kernels = { git = "https://github.com/Manifold-Game/patina-lang", rev = "e9f3d6cca710ba9525ffbbe324cb5794cb277f4f" }
+patina-bench-kernels = { git = "https://github.com/Manifold-Game/patina-lang", rev = "a366c3a25388d2d0a0333c00fcbd7e6cfc11ce68" }
 # The one engine crate a mod depends on (the SDK facade).
 manifold-sdk = { path = "../../engine/crates/manifold-sdk" }
 serde = { version = "1", features = ["derive"] }
