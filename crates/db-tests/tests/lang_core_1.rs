@@ -396,7 +396,12 @@ fn an_upgrade_cant_read_an_optional_vars_older_copy() {
         .filter(|d| d.is_error())
         .map(|d| d.message.clone())
         .collect();
-    assert_eq!(errors, ["no earlier version of `Keep` saved a var `best`"]);
+    assert_eq!(
+        errors,
+        [
+            "an earlier version of `Keep` saved its var `best` as `int?`, which an upgrade can't read"
+        ]
+    );
     db.set_file(
         "scripts/keep.pta",
         "component Keep {\n    var best: int? = none\n    var name: string? = none\n    var total = 0\n    on use(other) { best = 1 }\n}\n".into(),

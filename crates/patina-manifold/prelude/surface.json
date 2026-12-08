@@ -121,10 +121,18 @@
       "t": "ticks"
     },
     "crossing": ["ItemId"],
+    "type_calls": ["Loot"],
     "lasting": { "ItemId": "session", "WorldSpace": "saved" },
     "traits": { "Motion": { "bytes": 64 } },
-    "script": { "name": "Script", "global": "world", "takes": "Player" }
+    "script": { "name": "Script", "takes": "Player" },
+    "roles": {
+      "place": "Vec3", "cell": "BlockPos", "cell_offset": "BlockOffset",
+      "conserved_error": "AmountError", "group": "Team", "marker": "Marker", "area": "Area"
+    }
   },
+  "globals": { "world": "world", "data": "data" },
+  "event_roles": { "settings_changed": "settings_changed" },
+  "part_waits": { "PathFollower.arrived": "Entity.path_done" },
   "reserved": ["component", "sync"],
   "host_forms": [
     "guest:client.request",
@@ -162,7 +170,8 @@
       "guest:pos.south": { "inline": { "step": [0, 0, 1] } },
       "guest:pos.east": { "inline": { "step": [1, 0, 0] } },
       "guest:pos.west": { "inline": { "step": [-1, 0, 0] } },
-      "guest:world.random_offset": { "inline": "random_offset" },
+      "guest:now": { "bare": true },
+      "guest:world.random_offset": { "inline": "random_offset", "bare": true },
       "guest:vec.up": { "inline": { "direction": [0, 1, 0] } },
       "guest:vec.down": { "inline": { "direction": [0, -1, 0] } },
       "guest:vec.north": { "inline": { "direction": [0, 0, -1] } },
