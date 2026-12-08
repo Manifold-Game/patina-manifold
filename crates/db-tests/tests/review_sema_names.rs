@@ -111,8 +111,9 @@ component C23 {
 }
 
 /// What stays reserved: the language's own words. Anything of the engine's may be a
-/// mod's type's name: an enum whose cases carry values (`enum Step`), a struct
-/// (`struct Body`) and a trait (`trait Motion`), as a plain enum may.
+/// mod's type's name: a handle type (`enum Entity`, the engine's then `engine.Entity`),
+/// an enum whose cases carry values (`enum Step`), a struct (`struct Body`) and a trait
+/// (`trait Motion`), as a plain enum may [the core's audit fixes, 2026-12-08, D28].
 #[test]
 fn s11_the_words_of_the_language_stay_reserved() {
     let Some(o) = probe(
@@ -127,11 +128,7 @@ component C24 {
     ) else {
         return;
     };
-    assert_eq!(seen(&o), [("P0404", 1, "Entity".to_string())]);
-    assert_eq!(
-        o.errors()[0].message,
-        "`Entity` is one of the language's own words, so a type can't take its name"
-    );
+    assert_eq!(seen(&o), []);
 }
 
 #[test]

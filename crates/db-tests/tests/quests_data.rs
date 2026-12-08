@@ -362,7 +362,7 @@ fn a_struct_from_data_is_not_written_in_code() {
     );
     assert_eq!(
         e.message,
-        "a `TaskEntry` comes from data in this compiler: code reads one, and can't write one"
+        "a `TaskEntry` is filled only by a data file: code reads one, and can't write one"
     );
 }
 

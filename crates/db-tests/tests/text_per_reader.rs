@@ -112,8 +112,8 @@ fn floats_and_times_are_written_for_the_reader() {
         errors(&line("let t = 3s\n        player.tell(\"{t} left\")")),
         Vec::<&str>::new()
     );
-    // A distance is its number and its unit (below); in a string it is words the
-    // same for every reader, so it is made a number first.
+    // A distance is its number and its unit (below); in a string the core writes it
+    // the same for every reader [the core's audit fixes, 2026-12-08, D9].
     assert_eq!(
         errors(&line("let d = 3m\n        player.tell(\"{d} away\")")),
         Vec::<&str>::new()
@@ -122,7 +122,7 @@ fn floats_and_times_are_written_for_the_reader() {
         errors(&line(
             "let d = 3m\n        let s: string = \"{d} away\"\n        print(s)"
         )),
-        ["P0328"]
+        Vec::<&str>::new()
     );
     // Text is each reader's words: it doesn't go into a string.
     assert_eq!(

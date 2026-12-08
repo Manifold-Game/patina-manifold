@@ -337,7 +337,7 @@ component Stall {
     );
     assert_eq!(
         e[0].3,
-        "a request's first value is the player who sent it: `on request a(player: Player, …)`"
+        "a request's first value is the Player who sent it: `on request a(player: Player, …)`"
     );
     assert_eq!(
         e[1].3,

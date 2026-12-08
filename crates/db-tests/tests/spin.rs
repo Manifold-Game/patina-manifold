@@ -91,7 +91,7 @@ fn a_spin_and_an_angle_do_not_add() {
 }
 
 #[test]
-fn a_spin_in_text_is_made_a_number_first() {
+fn a_spin_goes_in_a_string_in_its_unit() {
     let Some(backend) = backend() else { return };
     let b = build(
         &backend,
@@ -100,8 +100,13 @@ fn a_spin_in_text_is_made_a_number_first() {
             "component Bad {\n    var shown = \"\"\n    on use(other) {\n        let s = 90deg/s\n        shown = \"{s}\"\n    }\n}\n",
         )],
     );
-    let (code, _) = first_error(&b);
-    assert_eq!(code, "P0328");
+    // The core writes a quantity into a string in its own unit, the same on every
+    // host [the core's audit fixes, 2026-12-08, D9].
+    assert!(
+        b.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        b.diagnostics
+    );
 }
 
 /// `spin` is the type's written name: a var, a parameter, a result and a struct's field

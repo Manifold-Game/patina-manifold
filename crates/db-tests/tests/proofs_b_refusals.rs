@@ -98,7 +98,7 @@ fn a_closure_is_refused_as_a_return_value() {
 #[test]
 fn any_number_of_values_is_refused_on_a_request_an_enum_case_and_a_host_item() {
     let Some(_) = backend() else { return };
-    let words = "only a function of one of the mod's own types takes any number of values";
+    let words = "only a function of the mod's own takes any number of values";
     let got = errors(
         "component L {
     var n = 0

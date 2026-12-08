@@ -761,14 +761,15 @@ component Book {
                 5,
                 "float".to_string(),
                 "P0920",
-                "a map's keys are ints, strings, players, entities, enum cases, teams or item ids in this compiler, and this is a float"
+                "a map's keys are ints, strings, enum cases, `Team`s, `Marker`s, `Path`s, `WorldSpace`s, `Container`s, `Cue`s, `ItemId`s, `Entity`s or `Player`s, and this is a float"
                     .to_string()
             ),
             (
                 6,
                 "string".to_string(),
                 "P0920",
-                "a map that holds items or coins has int keys in this compiler".to_string()
+                "a map that holds items or coins has int keys: each entry is kept under its number"
+                    .to_string()
             ),
         ]
     );
@@ -869,7 +870,7 @@ fn only_a_components_own_mod_adds_it() {
 // ---- stage 6: `print` (debugging decisions, 2026-11-09) ------------------------------
 
 #[test]
-fn print_takes_one_text() {
+fn print_takes_one_string() {
     let Some(o) = probe(
         "component Q8 {
     var n = 0
@@ -894,12 +895,12 @@ fn print_takes_one_text() {
             (
                 5,
                 "P0221",
-                "`warn` takes one text to write: `print(\"{count} left\")`".to_string()
+                "`warn` takes one string to write: `print(\"{count} left\")`".to_string()
             ),
             (
                 6,
                 "P0221",
-                "`print` takes one text to write: `print(\"{count} left\")`".to_string()
+                "`print` takes one string to write: `print(\"{count} left\")`".to_string()
             ),
         ]
     );
@@ -939,7 +940,7 @@ component Book {{
         got,
         [(
             "P0328",
-            "a struct's name is no words for players: it goes in a `string`, not in text"
+            "a struct's name is no words to show: it goes in a `string`, not in text"
                 .to_string()
         )]
     );

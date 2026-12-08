@@ -288,7 +288,7 @@ fn p0328_says_what_text_takes_and_how_to_show_the_rest() {
     );
     assert_eq!(
         e[0].message,
-        "text shows ints, floats, times, distances, speeds, accelerations, rates, strings, text, enum cases, angles, moments, times of day and actions, but this is a bool"
+        "text shows ints, floats, quantities, strings, text, enum cases, angles, moments, times of day and actions, but this is a bool"
     );
 }
 
