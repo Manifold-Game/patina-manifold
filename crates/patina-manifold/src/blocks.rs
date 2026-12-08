@@ -118,7 +118,7 @@ pub const BLOCK_SPAWN: &str = "patina.block.spawn";
 pub const ENTER_CELL: &str = "patina.block.enter";
 
 /// The registry a block's type is an asset id in.
-const BLOCK_REGISTRY: &str = "manifold:block";
+pub(crate) const BLOCK_REGISTRY: &str = "manifold:block";
 
 /// The function the host runs for another mod's call of an offered function on
 /// a cell of one of the mod's block types.
@@ -1265,7 +1265,7 @@ impl Glue<'_> {
     /// parts are) in the run's world. Gives whether the cell was read (not
     /// unloaded, in an open world) and its value; any other refusal fails the
     /// run.
-    fn read_cell(
+    pub(crate) fn read_cell(
         &self,
         m: &mut Module,
         b: &mut FnBuilder,
@@ -1804,22 +1804,7 @@ impl Glue<'_> {
         let (some_po, _) = self
             .types
             .option_payload(&id_ok.ok_or("`entity.asset-id` gives nothing")?)?;
-        let edit = self.edit_if();
-        let (set_block, sig) = self.import(m, &edit, "set-block")?;
-        let ret = self.types.result_of(&edit, "set-block")?;
-        let (po, _, err) = self.types.result_payload(&ret)?;
-        let err = err.ok_or("`world-edit.set-block` gives no error")?;
-        let words_at = po + self.types.variant_payload(&err)?;
-        // The engine's cases the script names, as the script's `EditError` numbers
-        // them: unloaded 0, protected 1, busy 2.
-        let own: Vec<(u32, i32)> = [("unloaded", 0), ("protected", 1), ("busy", 2)]
-            .iter()
-            .map(|(name, k)| Ok((self.types.case(&err, name)?, *k)))
-            .collect::<Result<_, String>>()?;
-        let actor = self.types.param_of(&edit, "set-block", "actor")?;
-        let mod_self = self.types.case(&actor, "mod-self")?;
-        let player_case = self.types.case(&actor, "player")?;
-        let actor_flat = self.types.flat(&actor)?;
+        let set = self.set_value_call(m)?;
         let (reg, reg_len) = Self::text(m, BLOCK_REGISTRY);
         let (lacks, lacks_len) =
             Self::text(m, "the game has no block of the type `set_block` names");
@@ -1853,34 +1838,85 @@ impl Glue<'_> {
         let ty = b.load(MemTy::I32, l(ip), id_po + some_po);
         let (vp, vpo) = self.value_call(m, &mut b, "default-value", vec![l(ty)], "type")?;
         let value = b.load(MemTy::I32, l(vp), vpo);
-        let (hi, lo) = self.run_space(m, &mut b);
+        self.emit_set_value(m, &mut b, &set, place, value, "the block was not set")?;
+        Ok(b.finish())
+    }
+
+    /// `world-edit.set-block`, imported, with what [`Self::emit_set_value`] reads of
+    /// its answer and its actor.
+    pub(crate) fn set_value_call(&self, m: &mut Module) -> Result<SetValueCall, String> {
+        let edit = self.edit_if();
+        let (callee, sig) = self.import(m, &edit, "set-block")?;
+        let ret = self.types.result_of(&edit, "set-block")?;
+        let (po, _, err) = self.types.result_payload(&ret)?;
+        let err = err.ok_or("`world-edit.set-block` gives no error")?;
+        let words_at = po + self.types.variant_payload(&err)?;
+        // The engine's cases the script names, as the script's `EditError` numbers
+        // them: unloaded 0, protected 1, busy 2.
+        let own: Vec<(u32, i32)> = [("unloaded", 0), ("protected", 1), ("busy", 2)]
+            .iter()
+            .map(|(name, k)| Ok((self.types.case(&err, name)?, *k)))
+            .collect::<Result<_, String>>()?;
+        let actor = self.types.param_of(&edit, "set-block", "actor")?;
+        let mod_self = self.types.case(&actor, "mod-self")?;
+        let player_case = self.types.case(&actor, "player")?;
+        let actor_flat = self.types.flat(&actor)?;
+        Ok(SetValueCall {
+            callee,
+            sig,
+            ret,
+            po,
+            words_at,
+            own,
+            mod_self,
+            player_case,
+            actor_flat,
+        })
+    }
+
+    /// `value` set at the place in the run's world, checked at the call and drafted:
+    /// as the player who caused the run (a use; the mod then needs
+    /// `build.act-as-player`), else as the mod [B6]. The function returns
+    /// `(status, reason, len)`: `unloaded`, `protected(reason)` and `busy` are the
+    /// script's `EditError` (status 0, 1, 2), any other refusal fails the run saying
+    /// `what`, and -1 is done.
+    pub(crate) fn emit_set_value(
+        &self,
+        m: &mut Module,
+        b: &mut FnBuilder,
+        set: &SetValueCall,
+        place: [Local; 3],
+        value: Local,
+        what: &str,
+    ) -> Result<(), String> {
+        let (hi, lo) = self.run_space(m, b);
         // `actor`: the player who caused the run, else the mod.
-        let [who, peer, ph, pl] = self.run_actor(m, &mut b, mod_self, player_case);
-        let mut args = fill(vec![l(who), l(peer), l(ph), l(pl)], &actor_flat);
+        let [who, peer, ph, pl] = self.run_actor(m, b, set.mod_self, set.player_case);
+        let mut args = fill(vec![l(who), l(peer), l(ph), l(pl)], &set.actor_flat);
         args.extend([l(hi), l(lo)]);
         for v in place {
             args.push(l(b.un(UnOp::Wrap, ValTy::I64, l(v))));
         }
         args.push(l(value));
-        let rp = Self::alloc(&mut b, self.types.size(&ret).max(16), 8);
+        let rp = Self::alloc(b, self.types.size(&set.ret).max(16), 8);
         args.push(l(rp));
-        self.checked_read(&sig, &args, &b)?;
+        self.checked_read(&set.sig, &args, b)?;
         b.emit(Inst::Call {
-            callee: set_block,
+            callee: set.callee.clone(),
             args,
             results: vec![],
         });
         let failed = b.load(MemTy::U8, l(rp), 0);
         b.if_(l(failed), |b| {
-            let case = b.load(MemTy::U8, l(rp), po);
-            for (engine, k) in &own {
+            let case = b.load(MemTy::U8, l(rp), set.po);
+            for (engine, k) in &set.own {
                 let is = b.bin32(BinOp::Eq, l(case), i32c(*engine as i32));
                 b.if_(l(is), |b| {
                     // `protected` carries the engine's words; the others nothing.
                     let (p, n) = if *k == 1 {
                         (
-                            l(b.load(MemTy::I32, l(rp), words_at)),
-                            l(b.load(MemTy::I32, l(rp), words_at + 4)),
+                            l(b.load(MemTy::I32, l(rp), set.words_at)),
+                            l(b.load(MemTy::I32, l(rp), set.words_at + 4)),
                         )
                     } else {
                         (i32c(0), i32c(0))
@@ -1890,9 +1926,9 @@ impl Glue<'_> {
             }
         });
         let words = self.edit_words(m);
-        self.refuse_saying(&mut b, m, &ret, rp, "the block was not set", &[], words)?;
+        self.refuse_saying(b, m, &set.ret, rp, what, &[], words)?;
         b.ret(vec![i32c(-1), i32c(0), i32c(0)]);
-        Ok(b.finish())
+        Ok(())
     }
 
     /// Who the run's edits act as (`world-edit.actor`'s case and a player's
@@ -3900,4 +3936,19 @@ pub fn ron_text(c: &patina_sema::items::Const) -> String {
         Const::Str(s) | Const::Asset(s) => format!("{s:?}"),
         _ => String::new(),
     }
+}
+
+/// `world-edit.set-block` as [`Glue::emit_set_value`] calls it: the import, its
+/// answer's type and where its error and words are, the script's own `EditError`
+/// cases, and the actor's cases and flat form.
+pub(crate) struct SetValueCall {
+    callee: patina_ir::Callee,
+    sig: patina_wasm::abi::CoreSig,
+    ret: wit_parser::Type,
+    po: u32,
+    words_at: u32,
+    own: Vec<(u32, i32)>,
+    mod_self: u32,
+    player_case: u32,
+    actor_flat: Vec<ValTy>,
 }

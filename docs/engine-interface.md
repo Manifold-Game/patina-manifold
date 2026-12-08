@@ -77,7 +77,7 @@ as left out on purpose.
 | `manifold:entity/settings` | `submit`, `take-results` | 2 | Changing another entity's settings from code. |
 | `manifold:perms/permissions` | `actor-has`, `declared` | 2 | Whether the player behind a run may do something, and the permissions every mod declares. |
 | `manifold:world/block-read` | `get-block`, `read-region`, `chunk-states`, `registry-snapshot`, `registry-hash`, `tables-snapshot` | 2 | Reading many blocks at once, on either side. |
-| `manifold:world/block-transaction` | `submit`, `take-results`, `cancel`, `supports-op`, `hold-chunks`, `release-chunks`, `set-detail-focus` | 2 | Many block edits as one that lands whole or not at all. |
+| `manifold:world/block-transaction` | `submit`, `take-results`, `cancel`, `supports-op`, `set-detail-focus` | 2 | Many block edits as one that lands whole or not at all (holding chunks loaded is `world.hold_chunks`, batch 4). |
 | `manifold:world/props-view` | `kinds`, `kind`, `get`, `query-box`, `raycast` | 2 | Reading the props placed in the world. |
 | `manifold:world/plugin-edit-policy` | `decide` | 2 | Deciding or refusing each block edit a player asks for. |
 | `manifold:world/plugin-review` | `review-transaction` | 2 | Refusing another mod's or player's bulk edit. |

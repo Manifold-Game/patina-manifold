@@ -1052,6 +1052,11 @@ impl<'a> Glue<'a> {
                     used.fail = true;
                     self.body_fn(m, *call)?
                 }
+                // Light, chunks, facts, fluids and visibility [stage 30].
+                Lowering::WorldReach(call) => {
+                    used.fail = true;
+                    self.world_reach_fn(m, *call)?
+                }
                 // Effects and stats [stage 29].
                 Lowering::Vitals(call) => {
                     used.fail = true;
@@ -1787,6 +1792,10 @@ impl<'a> Glue<'a> {
                             out.push(call(&c.glue(), c.args(args), results));
                         }
                         Lowering::Body(c) => {
+                            needed.insert(binding);
+                            out.push(call(&c.glue(), c.args(args), results));
+                        }
+                        Lowering::WorldReach(c) => {
                             needed.insert(binding);
                             out.push(call(&c.glue(), c.args(args), results));
                         }

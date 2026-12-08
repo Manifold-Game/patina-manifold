@@ -2002,3 +2002,57 @@ host event effect_applied(effect: Effect, level: int, by: Entity?) = "Entity.eff
 // An effect on the entity ended: which, and why. A death's ends are heard after the
 // death.
 host event effect_ended(effect: Effect, why: EffectEnd) = "Entity.effect_ended"
+
+// ---- Light, chunks, a block's facts, fluids and who sees an entity [stage 30: mod
+// reach, batch 4] ----
+// (Last, so every binding above keeps its place.)
+// The sky light at a place, 0 to 15: 15 under open sky, 0 when a block that light
+// doesn't pass stands within 64 blocks above it. Darkness spawning reads the same.
+// None where it isn't loaded. The server keeps no other light: a lamp's glow is the
+// clients' alone. Server code's.
+host fn World.sky_light(at: BlockPos) -> int? = "World.sky_light"
+// Whether a place is loaded in this world, so reads and edits reach it.
+host fn World.is_loaded(at: BlockPos) -> bool = "guest:world.is_loaded"
+// Chunks this mod keeps loaded, which `release` lets go: kept in a var, it is the
+// same hold after a save.
+host type ChunkHold: handle
+// Keep the chunks of the box between two places loaded (loading them, and making
+// them if no one has been there), from when the run succeeds: they load over the next
+// ticks, and `is_loaded` says when they have. A failed run holds nothing. Server
+// code's.
+host fn World.hold_chunks(from: BlockPos, to: BlockPos) -> ChunkHold needs "build.load-chunks" = "World.hold_chunks"
+// Let the chunks go: they may unload once nothing else wants them. One already let
+// go changes nothing.
+host fn ChunkHold.release() = "World.release_chunks"
+// Whether a block of the type is solid: bodies stand on it and don't pass it.
+host let Block.solid: bool = "guest:block.solid"
+// Whether light and sight don't pass it.
+host let Block.opaque: bool = "guest:block.opaque"
+// The light it gives, 0 to 15: 0 for a block that doesn't glow.
+host let Block.light: int = "guest:block.light"
+// The fluid at a place, by its type (`@base:water`), whether a source or flowing
+// from one: none for no fluid, or where it isn't loaded.
+host fn World.fluid_at(at: BlockPos) -> Block? = "guest:world.fluid_at"
+// How full of fluid a place is, in eighths: 8 for a source or a falling column, 1 to
+// 7 for flowing fluid, 0 for none.
+host fn World.fluid_level(at: BlockPos) -> int = "guest:world.fluid_level"
+// Whether a place holds a fluid's source.
+host fn World.is_fluid_source(at: BlockPos) -> bool = "guest:world.is_fluid_source"
+// Put a fluid at a place, `level` eighths full: 8 is its source, 1 to 7 flowing. It is
+// checked and drafted as `set_block` is, and flows from there. A block that is no
+// fluid, or a level outside 1 to 8, fails the run.
+host fn World.set_fluid(at: BlockPos, fluid: Block, level: int = 8) fails EditError = "guest:world.set_fluid"
+// Show the entity only to these players, from when the run succeeds: the rest are
+// never sent it, and it disappears for anyone who could see it. A player always sees
+// their own body. It is saved with the entity. Each of these replaces the one before.
+// At most 256 players. Another mod's entity needs `entity.others`. Choosing who sees
+// what decides what each player can know, so an operator allows a mod that does it
+// when they install it. Server code's.
+host fn Entity.show_only_to(players: [Player]) = "guest:entity.show_only_to"
+// Show the entity to every player but these, as `show_only_to` does.
+host fn Entity.hide_from(players: [Player]) = "guest:entity.hide_from"
+// Show the entity to every player again.
+host fn Entity.show_to_everyone() = "guest:entity.show_to_everyone"
+// Whether the entity is shown to the player: what `show_only_to` and `hide_from` set,
+// not how far away the player is. Always for a player's own body. Server code's.
+host fn Entity.shown_to(player: Player) -> bool = "Entity.shows"

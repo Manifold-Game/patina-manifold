@@ -460,6 +460,9 @@ pub enum Lowering {
     /// Players' names, modes and flight; bodies' movement settings, stance,
     /// velocity and pushes [stage 28: mod reach, batch 2].
     Body(crate::reach_players::BodyCall),
+    /// Light, chunks, a block's facts, fluids and who sees an entity [stage 30: mod
+    /// reach, batch 4].
+    WorldReach(crate::reach_world::WorldCall),
     /// The effects in force on an entity, a stat's parts and a mod's own modifier
     /// [stage 29: mod reach, batch 3].
     Vitals(crate::reach_vitals::VitalsCall),
@@ -975,6 +978,11 @@ fn guest_reads(target: &str, read_mode: &dyn Fn(&str) -> bool) -> bool {
         t if crate::reach_players::BodyCall::of_target(t).is_some() => {
             crate::reach_players::BodyCall::of_target(t)
                 .expect("one of the players' and bodies' calls")
+                .reads(read_mode)
+        }
+        t if crate::reach_world::WorldCall::of_target(t).is_some() => {
+            crate::reach_world::WorldCall::of_target(t)
+                .expect("one of the world's batch 4 calls")
                 .reads(read_mode)
         }
         t if crate::reach_vitals::VitalsCall::of_target(t).is_some() => {
@@ -1524,6 +1532,12 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
                 crate::reach_players::BodyCall::of_target(t)
                     .expect("one of the players' and bodies' calls"),
             ),
+            Some(t) if crate::reach_world::WorldCall::of_target(t).is_some() => {
+                Lowering::WorldReach(
+                    crate::reach_world::WorldCall::of_target(t)
+                        .expect("one of the world's batch 4 calls"),
+                )
+            }
             Some(t) if crate::reach_vitals::VitalsCall::of_target(t).is_some() => Lowering::Vitals(
                 crate::reach_vitals::VitalsCall::of_target(t).expect("one of the vitals' reads"),
             ),

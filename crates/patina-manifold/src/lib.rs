@@ -54,6 +54,7 @@ pub mod reach_nav;
 pub mod reach_ops;
 pub mod reach_players;
 pub mod reach_vitals;
+pub mod reach_world;
 pub mod requests;
 pub mod ron;
 pub mod screens;
