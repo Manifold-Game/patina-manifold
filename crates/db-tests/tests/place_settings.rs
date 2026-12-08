@@ -277,3 +277,47 @@ client component Look {
         "{got:?}"
     );
 }
+
+// ---- A place built in code [real-mod port F2] --------------------------------------------
+
+const BUILT: &str = "component Ring {
+    var mm = [0, 0, 0]
+
+    fn at(turn: angle, far: distance) -> Vec3 {
+        let x = far * cos(turn)
+        return Vec3(x, y: 0m, z: far * sin(turn)) + Vec3(x: 0m, y: 1m, z: 0m)
+    }
+
+    on use(by) {
+        let p = at(0deg, far: 2.5m)
+        mm = [round(p.x / 1m * 1000.0), round(p.y / 1m * 1000.0), round(p.z / 1m * 1000.0)]
+    }
+}
+";
+
+/// Code builds a place by its type's name, one distance per axis, as a setting's
+/// default is written (the port's ring of spawns, `feet + far × (cos, 0, sin)`, F2).
+#[test]
+fn code_builds_a_place_from_three_distances() {
+    let Some(backend) = backend() else { return };
+    assert_eq!(errors_of_src(BUILT), []);
+    let linked = linked(build(&backend, &[("ring.pta", BUILT)]));
+    let mut h = Scripted::new();
+    h.parts
+        .insert((4, part("ring")), Bytes::default().uint(0).done());
+    let mut run = Run::new(&linked, h);
+    run.dispatch("Ring", "use", (4, 40), (5, 50)).unwrap();
+    assert_eq!(run.host().parts[&(4, part("ring"))], mm(2_500, 1_000, 0));
+    // An axis is a distance, as a setting's is (a bare `0` is any quantity's).
+    assert_eq!(
+        errors_of_src(&BUILT.replace("y: 0m, z: far", "y: 0, z: far")),
+        []
+    );
+    assert_eq!(
+        errors_of_src(&BUILT.replace("y: 0m, z: far", "y: 2s, z: far")),
+        [(
+            "P0301",
+            "`Vec3`'s `y` must be a distance, but this is a time".to_string()
+        )]
+    );
+}

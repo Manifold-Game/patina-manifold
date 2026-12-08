@@ -185,7 +185,7 @@ pub struct Glue<'a> {
     pub amount_owners: Vec<(usize, String)>,
     /// Every memory kind's value type, by key: a tick's and a list's memory is
     /// written as its kind declares [H6; creatures-1].
-    pub memory_types: BTreeMap<String, patina_sema::brains::MemoryType>,
+    pub memory_types: BTreeMap<String, crate::brains::MemoryType>,
     /// The events a brain hears, by component and event: the names the brain files
     /// write for each, which an `emit` of it raises on the brain too [H6].
     pub brain_events: BTreeMap<(String, String), Vec<String>>,

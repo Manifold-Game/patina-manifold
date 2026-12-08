@@ -186,9 +186,9 @@ same across releases so the studio, the language server and tests can name it.
 | [P0484](p04.md#p0484-a-brain-file-names-a-world-components-task-or-setting-or-hears-a-scripts-event) | error | A brain file names a world component's task or setting, or hears a script's event | `patina-manifold/brains.rs` |
 | [P0485](p04.md#p0485-a-score-returns-a-quantity) | error | A score returns a quantity | `patina-manifold/brains.rs` |
 | [P0486](p04.md#p0486-a-hook-takes-values-the-brain-doesnt-give) | error | A hook takes values the brain doesn't give | `patina-manifold/brains.rs` |
-| [P0487](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0487-a-script-uses-a-memory-its-creatures-brain-doesnt-list) | error | A script uses a memory its creature's brain doesn't list (core) | `patina-sema/check.rs` |
-| [P0488](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0488-a-memorys-type-cant-be-read-or-written-from-a-script) | error | A memory's type can't be read or written from a script (core) | `patina-sema/check.rs` |
-| [P0489](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p04c.md#p0489-a-memorys-kind-is-not-written-out) | error | A memory's kind is not written out (core) | `patina-sema/check.rs` |
+| [P0487](p04.md#p0487-a-script-uses-a-memory-its-creatures-brain-doesnt-list) | error | A script uses a memory its creature's brain doesn't list | `patina-manifold/memories.rs` |
+| [P0488](p04.md#p0488-a-memorys-type-cant-be-read-or-written-from-a-script) | error | A memory's type can't be read or written from a script | `patina-manifold/memories.rs` |
+| [P0489](p04.md#p0489-a-memorys-kind-is-not-written-out) | error | A memory's kind is not written out | `patina-manifold/memories.rs` |
 | [P0490](p04.md#p0490-a-script-removes-something-a-brain-file-names) | error | A script removes something a brain file names | `patina-manifold/brain_names.rs` |
 | [P0491](p04.md#p0491-code-that-only-works-things-out-changes-something) | error | Code that only works things out changes something | `patina-manifold/brains.rs`, `patina-manifold/hooks.rs`, `patina-sema/purity.rs` |
 | [P0492](p04.md#p0492-a-task-waits-until-something-is-true-or-starts-a-task) | error | A task waits until something is true, or starts a task | `patina-manifold/hooks.rs` |
@@ -248,7 +248,7 @@ same across releases so the studio, the language server and tests can name it.
 | [P0630](p06.md#p0630-a-script-removes-or-un-syncs-a-var-a-screen-shows) | error | A script removes or un-syncs a var a screen shows | `patina-manifold/screens.rs` |
 | [P0631](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0631-a-one-of-modifier-marks-a-field-that-isnt-a-list-of-refs) | error | A one-of modifier marks a field that isn't a list of refs (core) | `patina-sema/prelude.rs` |
 | [P0632](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p06.md#p0632-a-kind-of-data-holds-a-trait-no-struct-can-offer) | error | A kind of data holds a trait no struct can offer (core) | `patina-sema/data_traits.rs` |
-| [P0701](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p07a.md#p0701-an-amounts-var-doesnt-start-at-zero) | error | An amount's var doesn't start at zero (core) | `patina-sema/items.rs` |
+| [P0701](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p07a.md#p0701-an-amounts-var-doesnt-start-at-zero) | error | An amount's var doesn't start at zero (core) | `patina-sema/check.rs`, `patina-sema/items.rs` |
 | [P0702](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p07a.md#p0702-a-function-fails-with-something-other-than-an-enum) | error | A function fails with something other than an enum (core) | `patina-sema/items.rs` |
 | [P0703](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p07a.md#p0703-a-call-that-can-fail-isnt-handled) | error | A call that can fail isn't handled (core) | `patina-sema/check.rs` |
 | [P0704](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p07a.md#p0704-fail-in-a-function-that-doesnt-say-it-fails) | error | `fail` in a function that doesn't say it fails (core) | `patina-sema/check.rs` |

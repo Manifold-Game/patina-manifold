@@ -152,6 +152,18 @@
         summary: "A hook takes values the brain doesn't give",
     },
     CodeInfo {
+        code: "P0487",
+        summary: "A script uses a memory its creature's brain doesn't list",
+    },
+    CodeInfo {
+        code: "P0488",
+        summary: "A memory's type can't be read or written from a script",
+    },
+    CodeInfo {
+        code: "P0489",
+        summary: "A memory's kind is not written out",
+    },
+    CodeInfo {
         code: "P0490",
         summary: "A script removes something a brain file names",
     },

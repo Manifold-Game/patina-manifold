@@ -42,6 +42,7 @@ pub mod held;
 pub mod hooks;
 pub mod jobs;
 pub mod marks;
+pub mod memories;
 pub mod mint_grants;
 pub mod names;
 pub mod nodes;
@@ -57,8 +58,8 @@ use crate::block_rules::BlockAssets;
 use crate::kinds::ManifoldKinds;
 use patina_sema::dialect::{
     BodyApi, BodyHead, BodyStart, Dialect, DialectMemory, EffectAtom, HostCallStep, HostProfile,
-    ItemApi, ItemStep, MadeIn, ModBodies, ModOutputs, ModSigs, Offer, PlaceAnswer, Query,
-    Summaries, Verdict, WaitFor,
+    ItemApi, ItemStep, MadeIn, MarkedValue, MarksIn, ModBodies, ModOutputs, ModSigs, Offer,
+    PlaceAnswer, Query, Summaries, ValueMark, Verdict, WaitFor,
 };
 use patina_sema::{BodyRef, Diagnostic, TypedBody};
 use patina_syntax::TextRange;
@@ -170,6 +171,7 @@ impl Dialect for ManifoldDialect {
         block_props::place(cx, base, field, range, broken)
     }
 
+    /// A creature's memory, typed by its kind ([`memories::call_member`]) [H6]; and
     /// `world.block_at(p, as: @kind)`: the cell read as that block type, typed by
     /// its definition ([`block_props::call_member`]) [B6; blocks-1].
     #[inline(never)]
@@ -179,6 +181,7 @@ impl Dialect for ManifoldDialect {
         member: Box<patina_sema::prelude::HostMember>,
         args: &[patina_syntax::ast::Arg<'_>],
     ) -> Option<Box<patina_sema::prelude::HostMember>> {
+        let member = memories::call_member(cx, member, args)?;
         block_props::call_member(cx, member, args)
     }
 
@@ -213,6 +216,40 @@ impl Dialect for ManifoldDialect {
     /// or asset setting in a gizmo [E1 to E5] ([`editor_members::offers`]).
     fn offers(&self, code: Option<&patina_sema::UnitSig>, offer: Offer<'_>) -> bool {
         editor_members::offers(code, offer)
+    }
+
+    /// Every `Script("…")` of the mod's brains and state trees that names a member
+    /// (not an event's, whose name is the event's) [H2]: a rename follows into them
+    /// ([`crate::brains::data_refs`]).
+    fn data_refs(&self, assets: &patina_sema::items::Assets) -> Vec<patina_sema::dialect::DataRef> {
+        crate::brains::data_refs(assets)
+    }
+
+    /// A request's values from a player's screen, until compared with something
+    /// [A7] ([`screen_values::marks`]): what P0519 asks of them, shown in the editor.
+    fn value_marks(&self, m: &MarksIn<'_>) -> Vec<MarkedValue> {
+        let ins: Vec<screen_values::BodyIn<'_>> = m
+            .bodies
+            .iter()
+            .map(|b| screen_values::BodyIn {
+                component: b.unit,
+                which: match b.which {
+                    BodyRef::Handler(h) => screen_values::Which::Handler(h),
+                    BodyRef::Fn(f) => screen_values::Which::Fn(f),
+                    _ => screen_values::Which::Other,
+                },
+                body: b.body,
+                file: b.file,
+            })
+            .collect();
+        screen_values::marks(m.units, m.prelude, &ins)
+            .into_iter()
+            .map(|(file, range)| MarkedValue {
+                file,
+                range,
+                mark: ValueMark::Unchecked,
+            })
+            .collect()
     }
 
     /// What a block needs: kept on its cell, or the container its cell hosts

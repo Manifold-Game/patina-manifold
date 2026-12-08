@@ -7,6 +7,7 @@
 mod review_backend_support;
 
 use patina_db::{Build, Db};
+use patina_manifold::brains::BrainAssets;
 use patina_sema::Assets;
 use review_backend_support::*;
 

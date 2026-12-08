@@ -74,7 +74,7 @@ fn a_compound_assignment_from_a_call_that_waits_still_faults_on_overflow() {
     let mut w = World::new(&c);
     w.call("Drill.use", &PLAYER).unwrap();
     match w.run(100) {
-        Err(patina_interp::Trap::Fault { reason, line }) => {
+        Err(patina_interp::Trap::Fault { reason, line, .. }) => {
             assert!(reason.contains("`+` overflowed"), "{reason}");
             assert_eq!(line, 9);
         }

@@ -3,6 +3,7 @@
 //! ([`effect`]), the members only players have ([`player_only`]), and the body's end
 //! ([`finish`]: the timer's run, those members' errors, block properties in range).
 
+use crate::brains::BrainUnit;
 use patina_sema::BodyRef;
 use patina_sema::Diagnostic;
 use patina_sema::dialect::{BodyApi, BodyHead, BodyStart, EffectAtom, Verdict, WaitStage};
@@ -68,9 +69,9 @@ pub fn enter(head: &BodyHead<'_>) -> BodyStart {
         }
         // A function a brain names as a task [H4].
         BodyRef::Fn(i)
-            if unit.hooks.iter().any(|h| {
-                h.shape == patina_sema::brains::SlotShape::Task
-                    && h.member == patina_sema::brains::HookMember::Fn(i)
+            if unit.hooks().iter().any(|h| {
+                h.shape == crate::brains::SlotShape::Task
+                    && h.member == crate::brains::HookMember::Fn(i)
             }) =>
         {
             s.task = Some(unit.fns[i].name.clone());

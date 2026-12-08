@@ -133,13 +133,7 @@ pub fn check(
 ) -> Vec<Diagnostic> {
     let requests: Vec<&BodyIn<'_>> = bodies
         .iter()
-        .filter(|b| match b.which {
-            Which::Handler(h) => components
-                .get(b.component)
-                .and_then(|c| c.handlers.get(h))
-                .is_some_and(|h| h.call_name.is_some()),
-            _ => false,
-        })
+        .filter(|b| is_request(components, b))
         .collect();
     if requests.is_empty() {
         return Vec::new();
@@ -213,6 +207,47 @@ pub fn check(
     out
 }
 
+/// Where a request handler's values from a player's screen are written while they
+/// are not yet compared with anything, each with its file: the parameter where the
+/// handler names it, and each read of it, or of a local worked out of it, until a
+/// comparison checks it. An editor tints them (the language server's `unchecked`
+/// modifier), so what P0519 asks of a value can be seen before it is kept.
+pub fn marks(
+    components: &[UnitSig],
+    prelude: &HostPrelude,
+    bodies: &[BodyIn<'_>],
+) -> Vec<(String, TextRange)> {
+    let keeps = Keeps::new();
+    let mut out = Vec::new();
+    for b in bodies.iter().filter(|b| is_request(components, b)) {
+        let mut pass = Pass::new(&keeps, components);
+        pass.noted = marked_params(b.body, prelude, 1);
+        if pass.noted.is_empty() {
+            continue;
+        }
+        let named = pass
+            .noted
+            .keys()
+            .filter_map(|l| b.body.locals.get(l.0 as usize))
+            .map(|l| l.range);
+        out.extend(named.map(|r| (b.file.to_string(), r)));
+        pass.stmts(&b.body.stmts);
+        out.extend(pass.seen.into_iter().map(|r| (b.file.to_string(), r)));
+    }
+    out
+}
+
+/// Whether `b` is a request handler's body (`on request buy(player, price: int)`).
+fn is_request(components: &[UnitSig], b: &BodyIn<'_>) -> bool {
+    match b.which {
+        Which::Handler(h) => components
+            .get(b.component)
+            .and_then(|c| c.handlers.get(h))
+            .is_some_and(|h| h.call_name.is_some()),
+        _ => false,
+    }
+}
+
 struct Pass<'a> {
     keeps: &'a Keeps,
     components: &'a [UnitSig],
@@ -221,6 +256,8 @@ struct Pass<'a> {
     noted: BTreeMap<LocalId, (LocalId, usize)>,
     /// Each place a marked value is kept: the local read, where, its parameter, how.
     found: Vec<(LocalId, TextRange, (LocalId, usize), Kept)>,
+    /// Each place a local is read while it holds a marked value ([`marks`]).
+    seen: Vec<TextRange>,
 }
 
 impl<'a> Pass<'a> {
@@ -230,6 +267,7 @@ impl<'a> Pass<'a> {
             components,
             noted: BTreeMap::new(),
             found: Vec::new(),
+            seen: Vec::new(),
         }
     }
 
@@ -419,6 +457,11 @@ impl<'a> Pass<'a> {
     }
 
     fn expr(&mut self, e: &Expr) {
+        if let ExprKind::Local(id) = &e.kind
+            && self.noted.contains_key(id)
+        {
+            self.seen.push(e.range);
+        }
         match &e.kind {
             ExprKind::Binary(
                 BinOp::Eq

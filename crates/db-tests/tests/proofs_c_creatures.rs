@@ -5,6 +5,7 @@
 
 mod review_backend_support;
 
+use patina_manifold::brains::BrainAssets;
 use std::sync::Arc;
 
 use patina_db::Db;

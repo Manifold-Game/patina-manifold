@@ -147,8 +147,8 @@ pub fn shape_of(vals: &[ValTy]) -> &'static str {
 /// The shape of a memory whose kind declares `t`, when the values alone don't
 /// say it: a tick (`tick`: a time, as a number is) and a list of up to `n`
 /// entities (`list<n>`) [creatures-1].
-pub fn declared_shape(t: &patina_sema::brains::MemoryType) -> Option<String> {
-    use patina_sema::brains::MemoryType as M;
+pub fn declared_shape(t: &crate::brains::MemoryType) -> Option<String> {
+    use crate::brains::MemoryType as M;
     match t {
         M::Tick => Some("tick".to_string()),
         M::EntityList(n) => Some(format!("list{n}")),

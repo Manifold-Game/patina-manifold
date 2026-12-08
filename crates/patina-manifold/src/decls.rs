@@ -1013,7 +1013,7 @@ fn wait_site(w: &patina_ir::lower::WaitSite) -> Value {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BrainHookRow {
     pub name: String,
-    pub shape: patina_sema::brains::SlotShape,
+    pub shape: crate::brains::SlotShape,
     pub function: u64,
     pub resume: Option<u64>,
     pub stop: Option<u64>,
@@ -2208,7 +2208,7 @@ pub fn encode(bundle: &HostBundle, input: &DeclInput<'_>) -> Result<Vec<u8>, Str
                     (
                         "brain_hooks",
                         Value::list(input.brain_hooks.iter().map(|h| {
-                            use patina_sema::brains::SlotShape as S;
+                            use crate::brains::SlotShape as S;
                             let shape = match h.shape {
                                 S::Score => "Score",
                                 S::Condition => "Condition",

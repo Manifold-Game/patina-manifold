@@ -6,7 +6,7 @@
 //! A setting or `var` a brain names as a target gets a function the compiler makes
 //! ([`target_getters`]).
 
-use patina_sema::brains::*;
+use crate::brains::*;
 use patina_sema::diag::Diagnostic;
 use patina_sema::interface::DepFn;
 use patina_sema::items::{Assets, UnitSig, a_type, closest, type_name};
@@ -699,7 +699,7 @@ pub fn check_mod(
     // [H2; shared and parent brains checked per creature].
     let merged: Vec<MergedBrain<'_>> = brains
         .iter()
-        .filter_map(|b| patina_sema::brains::merged(assets, &b.key))
+        .filter_map(|b| crate::brains::merged(assets, &b.key))
         .collect();
     let running: Vec<Vec<String>> = merged
         .iter()
@@ -839,7 +839,7 @@ pub fn check_mod(
         }
     }
     for (ci, hook, brains) in found {
-        let c = &mut components[ci];
+        let c = components[ci].brain_use_mut();
         // A world component is the world's, not the creature's: its brains are
         // those of the creatures it is on.
         for b in brains.into_iter().filter(|_| !hook.world) {
@@ -850,18 +850,14 @@ pub fn check_mod(
         c.hooks.push(hook);
     }
     for (ci, ei, written, brains) in heard {
-        let c = &mut components[ci];
+        let c = components[ci].brain_use_mut();
         for b in brains {
             if !c.brains.contains(&b) {
                 c.brains.push(b);
             }
         }
-        if !c
-            .brain_events
-            .iter()
-            .any(|(e, w)| *e == ei && *w == written)
-        {
-            c.brain_events.push((ei, written));
+        if !c.events.iter().any(|(e, w)| *e == ei && *w == written) {
+            c.events.push((ei, written));
         }
     }
     out

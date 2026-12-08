@@ -242,3 +242,57 @@ fn the_auction_houses_requests_check_what_they_keep() {
     assert_eq!(seen.len(), 1, "{seen:#?}");
     assert_eq!(seen[0].1, "price");
 }
+
+/// What an editor tints of a request's values [A7; entry 415]: each value from the
+/// screen where the handler names it, and each read of it or of a local worked out
+/// of it, until a comparison checks it (`Analysis::value_marks`, the language
+/// server's `unchecked` modifier).
+#[test]
+fn a_value_from_the_screen_is_marked_for_the_editor_until_it_is_compared() {
+    use patina_sema::dialect::ValueMark;
+    let src = "component Stall {
+    var price = 0
+
+    on request set(player: Player, p: int, n: int) {
+        let doubled = p * 2
+        if n > 5 { return }
+        price = n + doubled
+    }
+}
+";
+    let Some(backend) = review_sema_support::backend() else {
+        return;
+    };
+    let mut db = patina_db::Db::new(backend);
+    db.set_assets(review_sema_support::assets());
+    db.set_keep_analysis(true);
+    db.set_file("scripts/p.pta", src.to_string());
+    let b = db.check("game", &Default::default());
+    assert!(!b.has_errors(), "{:#?}", b.diagnostics);
+    let a = db.analysis().expect("the analysis is kept");
+    let marked: Vec<(u32, &str, ValueMark)> = a
+        .value_marks("scripts/p.pta")
+        .iter()
+        .map(|m| {
+            let at = patina_syntax::LineIndex::new(src).line_col(m.range.start);
+            (
+                at.line,
+                &src[m.range.start as usize..m.range.end as usize],
+                m.mark,
+            )
+        })
+        .collect();
+    // `p` and `n` where the handler names them; `p` read into `doubled`; `n` in the
+    // comparison that checks it; `doubled`, never compared, where it is kept. The
+    // `n` kept after its check is not marked.
+    assert_eq!(
+        marked,
+        [
+            (4, "p", ValueMark::Unchecked),
+            (4, "n", ValueMark::Unchecked),
+            (5, "p", ValueMark::Unchecked),
+            (6, "n", ValueMark::Unchecked),
+            (7, "doubled", ValueMark::Unchecked),
+        ]
+    );
+}

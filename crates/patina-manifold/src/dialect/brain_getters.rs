@@ -2,7 +2,8 @@
 //! setting or a `var` named as a target, and a function that calls a world
 //! component's function on the world's carrier.
 
-use patina_sema::brains::HookMember;
+use crate::brains::BrainUnit;
+use crate::brains::HookMember;
 use patina_sema::items::UnitSig;
 use patina_sema::prelude::HostPrelude;
 use patina_sema::ty::Ty;
@@ -34,7 +35,7 @@ pub fn target_getters(
     let mut out = Vec::new();
     for (ci, c) in components.iter().enumerate() {
         let mut made: Vec<String> = Vec::new();
-        for h in &c.hooks {
+        for h in c.hooks() {
             let at = c.name_range;
             let body = |qualified: String, locals, params, ty, kind| TypedBody {
                 qualified,

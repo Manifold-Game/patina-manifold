@@ -16,6 +16,7 @@
 use patina_interp::Val;
 use patina_interp::front::{Checked, Compiled, render};
 use patina_interp::world::{Given, World};
+use patina_manifold::brains::BrainAssets;
 use patina_manifold_interp::creature::Creature;
 use patina_sema::{Assets, Diagnostic, Severity};
 

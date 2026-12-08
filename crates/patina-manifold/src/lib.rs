@@ -16,6 +16,7 @@ pub mod block_rules;
 pub mod blocks;
 pub mod body;
 pub mod brain_defs;
+pub mod brains;
 pub mod brushes;
 pub mod calling;
 pub mod carry;
@@ -61,6 +62,7 @@ pub mod xcalls;
 pub mod zones;
 
 use crate::block_rules::BlockUnit;
+use crate::brains::{BrainAssets, BrainUnit};
 use crate::kinds::ManifoldKinds;
 use patina_host::HostBundle;
 use patina_ir::{Module, frame, runtime};
@@ -119,7 +121,7 @@ pub struct Backend {
     /// host's table (E12).
     pub slots: brain_defs::Slots,
     /// The host's brain hook tables: its fail and exit codes (E10).
-    pub hooks: patina_host::description::BrainHooks,
+    pub hooks: crate::brains::BrainHooks,
 }
 
 /// The world every Patina mod targets: every import a game module may use, and the
@@ -611,7 +613,7 @@ impl Backend {
         if bundle.signatures.is_empty() {
             return Err("this engine's host bundle has no signature list (`signatures.txt`): Manifold's backend declares every host call by it".into());
         }
-        let hooks = bundle.description.brain_hooks.clone().ok_or(
+        let hooks = brains::BrainHooks::of(&bundle.description).ok_or(
             "this engine's host description lists no brain hook tables (`exports.brain_hooks`: E10, E12)",
         )?;
         let mut prelude = bindings::prelude(&hooks.fail_codes, &bundle.description.surface);
@@ -804,10 +806,10 @@ impl Backend {
             })
             .collect();
         glue.settings_read = input.settings_read.clone();
-        glue.memory_types = input.memory_types.clone();
+        glue.memory_types = input.assets.memory_types();
         // The events a brain hears, by the names its files write [H6].
         for c in input.units {
-            for (ei, written) in &c.brain_events {
+            for (ei, written) in c.brain_events() {
                 glue.brain_events
                     .entry((c.name.clone(), c.events[*ei].name.clone()))
                     .or_default()
@@ -1414,7 +1416,7 @@ impl Backend {
             // a function the host is told of: a `pub fn`, or an `internal fn` where
             // the engine reads its callers.
             || input.units.iter().any(|c| {
-                !c.hooks.is_empty()
+                !c.hooks().is_empty()
                     || (c.public
                         && c.fns
                             .iter()
@@ -2603,9 +2605,9 @@ impl Backend {
             // A brain task's frames are the engine's to keep in its task's slot
             // (E2): it is never a task of the task system unless code `start`s it.
             let fid = patina_ir::suspend::function_id(&f.qualified);
-            let brain_task = hooks.iter().any(|h| {
-                h.shape == patina_sema::brains::SlotShape::Task && h.qualified == f.qualified
-            });
+            let brain_task = hooks
+                .iter()
+                .any(|h| h.shape == crate::brains::SlotShape::Task && h.qualified == f.qualified);
             if brain_task && !starts(&m, fid) {
                 continue;
             }
@@ -2653,7 +2655,7 @@ impl Backend {
         // A brain task that waits needs the task runtime, not the task system.
         let brain_tasks_wait = hooks
             .iter()
-            .any(|h| h.shape == patina_sema::brains::SlotShape::Task && h.resumable);
+            .any(|h| h.shape == crate::brains::SlotShape::Task && h.resumable);
         if task_runs || spawns || brain_tasks_wait {
             for f in glue.task_runtime(&mut m, state)? {
                 glue::add_once(&mut m, f);
@@ -4545,7 +4547,7 @@ impl Backend {
                     callers: None,
                     // A score, a condition and a target compute only [H3]: they may
                     // look at the world, never change it. A task acts.
-                    domains: if h.shape == patina_sema::brains::SlotShape::Task {
+                    domains: if h.shape == crate::brains::SlotShape::Task {
                         decls::FnDomains::System
                     } else {
                         decls::FnDomains::Read
@@ -4558,15 +4560,15 @@ impl Backend {
                     shape: h.shape,
                     function: h.function_id(
                         input.mod_id,
-                        if h.shape == patina_sema::brains::SlotShape::Task {
+                        if h.shape == crate::brains::SlotShape::Task {
                             hooks::Part::Start
                         } else {
                             hooks::Part::Hook
                         },
                     ),
-                    resume: (h.shape == patina_sema::brains::SlotShape::Task)
+                    resume: (h.shape == crate::brains::SlotShape::Task)
                         .then(|| h.function_id(input.mod_id, hooks::Part::Resume)),
-                    stop: (h.shape == patina_sema::brains::SlotShape::Task)
+                    stop: (h.shape == crate::brains::SlotShape::Task)
                         .then(|| h.function_id(input.mod_id, hooks::Part::Stop)),
                     // Its component's base part, which an archetype carries when
                     // it has the component (D15).
@@ -4575,7 +4577,7 @@ impl Backend {
                         .first()
                         .filter(|_| !h.world)
                         .map_or(0, |base| decls::type_id(&base.key(input.key_ns))),
-                    sites: if h.shape == patina_sema::brains::SlotShape::Task {
+                    sites: if h.shape == crate::brains::SlotShape::Task {
                         hook_waits.clone()
                     } else {
                         Vec::new()

@@ -361,7 +361,9 @@ component Button {
 of their coordinates' products, and `v.without(along: w)` is `v` less its part along `w` (a
 swing round a rope's anchor that doesn't stretch it; all of `v` when `w` is zero). Places
 add and take away, and scale by a number or a quantity. `.up`, `.down`, `.north`, `.south`, `.east` and `.west` are
-places a metre that way from the origin. `BlockPos` is a block's cell, with `above`,
+places a metre that way from the origin. Any code makes one from three distances,
+`Vec3(x: far * cos(turn), y: 0m, z: far * sin(turn))`, each axis labelled as a struct's
+fields are, as a place setting's default is written. `BlockPos` is a block's cell, with `above`,
 `below`, `north` and the rest, and `+ offset`; any code makes one from its numbers,
 `BlockPos(x: 4, y: 64, z: -2)`, each labelled as a struct's fields are.
 

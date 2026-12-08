@@ -4,6 +4,7 @@
 //! components, each function against the shape of the place that names it.
 //! Without an engine it fails (`review_driver_support/engine.rs`).
 
+use patina_manifold::brains::BrainAssets;
 use std::sync::Arc;
 
 use patina_db::Db;

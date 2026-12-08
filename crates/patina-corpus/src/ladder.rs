@@ -47,6 +47,7 @@
 //! the comparisons.
 
 use patina_manifold::block_rules::BlockAssets;
+use patina_manifold::brains::BrainAssets;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

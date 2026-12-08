@@ -114,7 +114,7 @@ fn linked_pir(backend: &Backend, c: &Compiled) -> patina_ir::Module {
         access: Default::default(),
         wide_things: false,
         settings_read: Default::default(),
-        memory_types: Default::default(),
+        assets: &Default::default(),
         data_texts: &[],
         data: &Default::default(),
     };
@@ -147,7 +147,7 @@ fn link(backend: &Backend, c: &Compiled) {
         access: Default::default(),
         wide_things: false,
         settings_read: Default::default(),
-        memory_types: Default::default(),
+        assets: &Default::default(),
         data_texts: &[],
         data: &Default::default(),
     };

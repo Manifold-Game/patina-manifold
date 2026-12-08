@@ -7,6 +7,7 @@
 //! only its host description's tables: where a brain file may name script code,
 //! and the fail codes.
 
+use patina_manifold::brains::BrainAssets;
 use std::cell::RefCell;
 use std::rc::Rc;
 

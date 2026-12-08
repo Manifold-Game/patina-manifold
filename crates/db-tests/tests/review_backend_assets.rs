@@ -26,8 +26,8 @@ fn catalog(files: &[(&str, &str)]) -> Assets {
 fn bk5_the_order_files_are_read_in_does_not_matter() {
     let one = catalog(&[DESIGNATE, CREW]);
     let other = catalog(&[CREW, DESIGNATE]);
-    assert!(one.players_carry("Purse"));
-    assert!(other.players_carry("Purse"));
+    assert!(one.narrowed_carry("player_component", "Purse"));
+    assert!(other.narrowed_carry("player_component", "Purse"));
     let all = |a: &Assets| {
         a.iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
@@ -100,6 +100,6 @@ fn bk5_actions_tags_and_patches_are_read_as_ron() {
     assert!(a.has("g:cast", "action"));
     assert!(!a.has("g:old", "action"));
     assert!(a.has("t:tag/opens_doors", "tag"));
-    assert!(a.players_carry("Purse"));
+    assert!(a.narrowed_carry("player_component", "Purse"));
     assert!(!a.has("g:crew#g:ghost", "archetype_component"));
 }

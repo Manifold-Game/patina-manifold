@@ -33,6 +33,7 @@
 mod review_backend_support;
 
 use patina_manifold::block_rules::BlockAssets;
+use patina_manifold::brains::BrainAssets;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;

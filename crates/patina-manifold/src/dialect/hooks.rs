@@ -13,9 +13,10 @@
 //!   starts no task: a task belongs to the brain. Both are found through the calls
 //!   it makes too.
 
+use crate::brains::BrainUnit;
 use std::collections::{BTreeMap, BTreeSet};
 
-use patina_sema::brains::{Candidate, HookMember, SlotShape};
+use crate::brains::{Candidate, HookMember, SlotShape};
 use patina_sema::diag::Diagnostic;
 use patina_sema::items::UnitSig;
 use patina_sema::purity::{Act, Purity, changes, name_in, removal};
@@ -96,7 +97,7 @@ pub fn check(
     let task_bad = purity.closure(task_refuses);
     let mut told: BTreeSet<(usize, usize, Rule)> = BTreeSet::new();
     for (ci, c) in components.iter().enumerate() {
-        for hook in &c.hooks {
+        for hook in c.hooks() {
             let HookMember::Fn(fi) = hook.member else {
                 continue;
             };

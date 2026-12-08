@@ -12,6 +12,7 @@
 //! ([`Host::stamp`]).
 
 use patina_manifold::block_rules::BlockAssets;
+use patina_manifold::brains::BrainAssets;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{DefaultHasher, Hash, Hasher};

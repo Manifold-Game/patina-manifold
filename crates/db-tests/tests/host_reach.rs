@@ -261,10 +261,8 @@ fn still_reached(d: &HostDescription, src: &str, sort: Sort, name: &str) -> Resu
 
 /// Everything wrong with how `doc` accounts for `d`'s names, and the counts.
 fn audit(d: &HostDescription, doc: &str, src: &str) -> (Vec<String>, BTreeMap<String, [usize; 4]>) {
-    let fail_codes = d
-        .brain_hooks
-        .as_ref()
-        .map(|b| b.fail_codes.clone())
+    let fail_codes = patina_manifold::brains::BrainHooks::of(d)
+        .map(|b| b.fail_codes)
         .unwrap_or_default();
     let all = published(d);
     let mut wrong = Vec::new();

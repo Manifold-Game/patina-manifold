@@ -6,6 +6,7 @@
 //! bundle; without an engine it fails (`review_driver_support/engine.rs`).
 
 use patina_db::Db;
+use patina_manifold::brains::BrainAssets;
 use patina_sema::Assets;
 
 #[path = "review_driver_support/engine.rs"]

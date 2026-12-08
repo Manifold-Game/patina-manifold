@@ -39,11 +39,12 @@
 //!   time still fails the call in words, and that failure counts against that
 //!   creature alone (D14).
 
+use crate::brains::BrainUnit;
+use crate::brains::{HookMember, SlotShape};
 use patina_ir::build::{FnBuilder, i32c, i64c, l};
 use patina_ir::{
     BinOp, Expr, Function, GlobalId, Inst, Local, MemTy, Module, Operand, UnOp, ValTy,
 };
-use patina_sema::brains::{HookMember, SlotShape};
 use patina_sema::{HostPrelude, Repr, Ty, UnitSig};
 
 use crate::decls::type_id;
@@ -181,7 +182,7 @@ pub fn hooks<'a>(
         out.push(h);
     };
     for (ci, c) in components.iter().enumerate() {
-        for u in &c.hooks {
+        for u in c.hooks() {
             let brain = u
                 .brain
                 .as_deref()

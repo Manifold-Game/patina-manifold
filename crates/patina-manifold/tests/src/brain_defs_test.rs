@@ -22,7 +22,9 @@ fn slots() -> Option<Slots> {
         panic!("no engine at {}", path.display());
     };
     let d = patina_host::HostDescription::parse(&text).expect("host.json");
-    Some(Slots::of(&d.brain_hooks.expect("the brain hook tables")))
+    Some(Slots::of(
+        &crate::brains::BrainHooks::of(&d).expect("the brain hook tables"),
+    ))
 }
 
 fn read(file: &str, text: &str) -> BrainData {

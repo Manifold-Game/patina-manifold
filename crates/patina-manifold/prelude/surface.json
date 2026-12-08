@@ -132,6 +132,8 @@
   },
   "globals": { "world": "world", "data": "data" },
   "event_roles": { "settings_changed": "settings_changed" },
+  "asset_roles": { "narrowed_carries": "player_component" },
+  "saved_kinds": { "handle": "EntityRef", "asset": "AssetRef" },
   "part_waits": { "PathFollower.arrived": "Entity.path_done" },
   "reserved": ["component", "sync"],
   "host_forms": [

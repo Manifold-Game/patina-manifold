@@ -3,9 +3,10 @@
 //! script's error too, at its component (in `patina watch` and the studio, which
 //! hold the last build).
 
+use crate::brains::{BrainAssets, BrainUnit};
 use std::collections::BTreeMap;
 
-use patina_sema::brains::{HookMember, SlotShape};
+use crate::brains::{HookMember, SlotShape};
 use patina_sema::diag::Diagnostic;
 use patina_sema::items::{Assets, UnitSig};
 
@@ -66,7 +67,7 @@ impl BrainNames {
                     format!(
                         "`{}` is named by {} (line {}): removing it leaves {leaves}",
                         was.member,
-                        patina_sema::brains::file_name(file),
+                        crate::brains::file_name(file),
                         was.line
                     ),
                 )
@@ -76,7 +77,7 @@ impl BrainNames {
         }
         self.0.clear();
         for c in components.iter().filter(|c| c.is_attached()) {
-            for h in &c.hooks {
+            for h in c.hooks() {
                 let member = match h.member {
                     HookMember::Fn(i) => c.fns[i].name.clone(),
                     HookMember::Setting(i) => c.settings[i].name.clone(),

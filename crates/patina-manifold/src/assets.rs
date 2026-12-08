@@ -46,8 +46,8 @@ pub fn kind_of_folder(folder: &str) -> Option<&'static str> {
 const BOOKKEEPING: &[&str] = &[
     "player_archetype",
     "archetype_component",
-    patina_sema::brains::ARCHETYPE_BRAIN,
-    patina_sema::brains::ARCHETYPE_BRAIN_PATCH,
+    crate::brains::ARCHETYPE_BRAIN,
+    crate::brains::ARCHETYPE_BRAIN_PATCH,
     "player_component",
     "action_local",
     "action_button",
@@ -103,9 +103,9 @@ pub fn add_data_file(assets: &mut Assets, path: &str, text: &str) {
             // archetype that runs it carries [H2]. A patch's wins.
             if let Some(brain) = brain_of(&toks) {
                 let kind = if path.ends_with(".update.ron") {
-                    patina_sema::brains::ARCHETYPE_BRAIN_PATCH
+                    crate::brains::ARCHETYPE_BRAIN_PATCH
                 } else {
-                    patina_sema::brains::ARCHETYPE_BRAIN
+                    crate::brains::ARCHETYPE_BRAIN
                 };
                 assets.add(kind, format!("{owner}#{brain}"));
             }

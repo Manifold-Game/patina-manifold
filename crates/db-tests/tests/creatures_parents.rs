@@ -8,6 +8,7 @@
 //! (`review_driver_support/engine.rs`).
 
 use patina_db::Db;
+use patina_manifold::brains::BrainAssets;
 use patina_sema::{Assets, Diagnostic, Severity};
 
 #[path = "review_driver_support/engine.rs"]

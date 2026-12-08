@@ -119,8 +119,8 @@ fn labels_and_enum_values_are_their_own_tokens() {
     assert_eq!(
         legend,
         json!({
-            "tokenTypes": ["label", "enumMember", "keyword"],
-            "tokenModifiers": ["declaration"]
+            "tokenTypes": ["label", "enumMember", "keyword", "variable"],
+            "tokenModifiers": ["declaration", "spent", "unchecked"]
         })
     );
     assert_eq!(provider["full"], true);

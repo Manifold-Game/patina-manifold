@@ -19,7 +19,8 @@
 //! `Task.MoveTo.target`, `Cond.All`): [`Slots`]. The compiler keeps no list of its
 //! own.
 
-use patina_sema::brains::{
+use crate::brains::BrainAssets;
+use crate::brains::{
     ActivityDef, BrainData, BrainDef, MemoryKindDef, MemoryType, Slot, SlotShape, TargetSource,
     TreeDef,
 };
@@ -73,7 +74,7 @@ fn capitalized(s: &str) -> bool {
 
 impl Slots {
     /// The host's table. A place of a shape this compiler doesn't know is left out.
-    pub fn of(hooks: &patina_host::description::BrainHooks) -> Slots {
+    pub fn of(hooks: &crate::brains::BrainHooks) -> Slots {
         let places = hooks
             .slots
             .iter()
