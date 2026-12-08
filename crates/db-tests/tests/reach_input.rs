@@ -143,14 +143,16 @@ fn systems_of<'v>(decls: &'v Value, side: &str) -> Vec<&'v Value> {
 }
 
 /// What the scripted engine does and remembers: the keys pushed and popped, the
-/// reports made, whether the context is on, and how the next push is answered
-/// (`None`: ok; `Some(case)`: refused with the `context-error` case).
+/// reports made (their words, and the site each names), whether the context is on,
+/// and how the next push is answered (`None`: ok; `Some(case)`: refused with the
+/// `context-error` case).
 #[derive(Default)]
 struct Engine {
     pushed: Vec<String>,
     popped: Vec<String>,
     asked: Vec<String>,
     reported: Vec<String>,
+    report_sites: Vec<u32>,
     on: bool,
     refuse: Option<u8>,
 }
@@ -236,7 +238,9 @@ fn host(
     let e = Rc::clone(engine);
     h.on(REPORT, move |cx, args| {
         let said = String::from_utf8(cx.bytes(args[0], args[1])).unwrap();
-        e.borrow_mut().reported.push(said);
+        let mut e = e.borrow_mut();
+        e.reported.push(said);
+        e.report_sites.push(args[2].i32() as u32);
         Ok(vec![])
     });
     h
@@ -393,8 +397,9 @@ fn another_entitys_input_switches_this_machines_context() {
 }
 
 /// Each way the engine refuses a push: the reason in the script log, with the
-/// context's key and the engine's name for the case, and the handler ends at the
-/// call (`after` isn't counted). The next press runs as before.
+/// context's key and the engine's name for the case, at the refused call's line, and
+/// the handler ends at the call (`after` isn't counted). The next press runs as
+/// before.
 #[test]
 fn a_refused_push_says_why_and_ends_the_handler() {
     let Some(backend) = backend() else { return };
@@ -424,6 +429,11 @@ fn a_refused_push_says_why_and_ends_the_handler() {
     let mut run = Run::new(&linked, h);
     start(&mut run);
     system(&mut run, 0);
+    let enter_line = BUILDER
+        .lines()
+        .position(|l| l.contains("me.input.enter(@game:placing)"))
+        .map(|i| i as u32 + 1)
+        .unwrap();
     let mut n = 1;
     for (case, said) in refusals {
         engine.borrow_mut().refuse = Some(case_of(case));
@@ -432,6 +442,14 @@ fn a_refused_push_says_why_and_ends_the_handler() {
         let e = engine.borrow();
         assert_eq!(e.reported.last().map(String::as_str), Some(said), "{case}");
         assert_eq!(e.reported.len(), n as usize - 1, "one report a refusal");
+        // At the line of the refused call, in the script's file, as a client fault is.
+        let site = *e.report_sites.last().unwrap() as usize;
+        let pos = &linked.pir.sites[site].pos;
+        assert_eq!(
+            linked.pir.files[pos.file as usize].path, "scripts/builder.pta",
+            "{case}"
+        );
+        assert_eq!(pos.line, enter_line, "{case}: the refused call's line");
         drop(e);
         assert_eq!(
             counts(&mut run),

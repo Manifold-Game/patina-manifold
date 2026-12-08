@@ -940,8 +940,7 @@ component Book {{
         got,
         [(
             "P0328",
-            "a struct's name is no words to show: it goes in a `string`, not in text"
-                .to_string()
+            "a struct's name is no words to show: it goes in a `string`, not in text".to_string()
         )]
     );
 }

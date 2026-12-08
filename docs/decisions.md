@@ -257,7 +257,7 @@ not listed here is still open.
   archetype it names, with the patches other mods make to it) says which, so
   `caster.Effects.apply(…)` checks when the base library gives every player Effects.
   The base library's Cooldown and Effects stood in as Patina in the frost staff's test
-  mod until the base library came; those stand-ins are gone [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/review_backend_assets.rs::bk5_the_order_files_are_read_in_does_not_matter; ladder examples/scripts/12-frost-staff/frost_staff.pta -->
+  mod until the base library came; those stand-ins are gone [decided under the owner's delegation, 2026-11-11]. <!-- proof: test crates/db-tests/tests/proofs_a_rules.rs::a_component_every_players_body_carries_needs_no_with; test crates/db-tests/tests/review_backend_assets.rs::bk5_the_order_files_are_read_in_does_not_matter; ladder examples/scripts/12-frost-staff/frost_staff.pta -->
 - `world.spawn(…)` gives the new entity at once, so the run can keep it in a var or pass
   it on, but the entity exists from the next tick: reading its components before then
   gives nothing. A failed run spawns nothing. <!-- proof: test crates/db-tests/tests/tower_defense.rs::a_call_on_what_was_just_spawned_is_held; test e2e/manifold/tests/m3_waiting_calls.rs::a_read_of_a_just_spawned_entity_in_another_function_still_fails; test e2e/manifold/tests/hits_spawns.rs::a_spawn_gives_two_components_their_first_values; test e2e/manifold/tests/proofs_a_failed_runs.rs::a_failed_run_raises_spawns_and_tells_nothing -->
@@ -1089,7 +1089,7 @@ call below decided within the rules, owner to confirm, with its alternative]:
   2026-11-16; not verified: the editor's control for a list setting]. (Not built yet: the editor's control for a list setting.) <!-- proof: test crates/db-tests/tests/list_settings.rs::a_list_setting_reads_what_the_entity_holds; test crates/db-tests/tests/list_settings.rs::a_list_setting_the_entity_lacks_reads_its_declared_items; test crates/db-tests/tests/list_settings.rs::a_list_of_placed_things_or_entities_is_refused; test crates/db-tests/tests/list_settings.rs::a_var_list_is_kept; test crates/db-tests/tests/list_settings.rs::contains_takes_one_value_of_the_lists_items; error P0418; test crates/db-tests/tests/proofs_b_lists.rs::a_let_list_of_bools_is_a_setting; not-built the editor's control for a list setting -->
 - `entity.nearby(X, within: r)` is a list, nearest first, without the entity itself.
   A component function that takes one value may stand for a closure [decided under the
-  owner's delegation, 2026-11-14; widened 2026-11-19]. <!-- proof: test crates/db-tests/tests/tower_backend.rs::what_a_list_is_asked_runs; test crates/patina-ir/tests/lists_values.rs::sort_by_is_stable_and_matches_rust -->
+  owner's delegation, 2026-11-14; widened 2026-11-19]. <!-- proof: test crates/db-tests/tests/tower_backend.rs::what_a_list_is_asked_runs; test crates/db-tests/tests/tower_backend.rs::a_components_function_stands_for_a_closure; test crates/patina-ir/tests/lists_values.rs::sort_by_is_stable_and_matches_rust -->
 - A kept list in a component's `var` may be synced: the engine's `List`, sent whole
   when it changes. An entity in a kept list that is gone drops out as a run reads it, and
   a player is found again by who they are [built 2026-11-19, lang-core-2]. A `..T`

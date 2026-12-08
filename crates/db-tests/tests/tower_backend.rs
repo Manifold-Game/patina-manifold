@@ -233,6 +233,73 @@ fn what_a_list_is_asked_runs() {
     assert_eq!(marks(&mut run, 21), Some(Bytes::default().int(11).done()));
 }
 
+/// A component's own function that takes one value stands for a closure, named bare
+/// where a list function takes one (`foes.filter(weak)`), and runs as the closure
+/// written out would, the entity itself still left out of what is near [decided under
+/// the owner's delegation, 2026-11-14; widened 2026-11-19].
+#[test]
+fn a_components_function_stands_for_a_closure() {
+    let Some(backend) = backend() else { return };
+    let tower = "component Tower {
+    sync var named = 0
+    sync var written = 0
+    sync var strongest = 0
+    fn weak(foe: Entity with Enemy) -> bool {
+        return foe.Health.current <= 7
+    }
+    fn left(foe: Entity with Enemy) -> int {
+        return foe.Health.current
+    }
+    on use(by: Entity) {
+        let foes = entity.nearby(Enemy, within: 12m)
+        named = foes.filter(weak).count
+        written = foes.filter(foe => weak(foe)).count
+        if let f = foes.max_by(left) { strongest = left(f) }
+    }
+}
+";
+    let linked = linked(build(&backend, &[("w.pta", WORLD), ("t.pta", tower)]));
+    let decls = declared(&backend, &linked);
+    let mut h = Scripted::new();
+    h.server = true;
+    fresh(&mut h, &decls, TOWER.0, false);
+    let healths = [(21u64, 7i64), (22, 3), (23, 9)];
+    for (handle, left) in healths {
+        fresh(&mut h, &decls, handle, false);
+        h.parts.insert(
+            (handle, part("health--public")),
+            Bytes::default().int(left).done(),
+        );
+    }
+    h.on("manifold:entity/entity#read-entities", |cx, args| {
+        let rp = args[3].i32() as u32;
+        cx.list_at(rp, 0, 4, &rows(&[(TOWER.0, TOWER.1, [0.0, 64.0, 0.0])]));
+        Ok(vec![])
+    });
+    // The tower is among what was found (as if it carried `Enemy` too), with the
+    // most left of all: it is not near itself.
+    h.parts.insert(
+        (TOWER.0, part("health--public")),
+        Bytes::default().int(50).done(),
+    );
+    let mut found = vec![(TOWER.0, TOWER.1, part("enemy"))];
+    found.extend(healths.iter().map(|(h, _)| (*h, *h * 100, part("enemy"))));
+    finds(&mut h, found, Default::default());
+    let mut run = Run::new(&linked, h);
+    run.dispatch("Tower", "use", TOWER, (5, 50)).unwrap();
+    let seen = run
+        .host()
+        .written(TOWER.0, part("tower--public"))
+        .last()
+        .map(|w| w.bytes.clone())
+        .unwrap_or_default();
+    assert_eq!(
+        seen,
+        Bytes::default().int(2).int(2).int(9).done(),
+        "two weak by the bare name and by the closure; the strongest has 9 left"
+    );
+}
+
 /// A range's ends, each way they can stand: one pass, none, and the two ends of the
 /// ints, which overflow nothing.
 #[test]

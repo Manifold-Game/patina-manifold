@@ -273,6 +273,53 @@ StateTree(id: "m:take_tree", root: State(name: "go",
     }
 }
 
+/// A component every player's body carries needs no `with` on a `Player`: the
+/// experience's player archetype (`data/player/designate.ron` and the archetype it
+/// names) says which. A player reaches the archetype's component bare; without the
+/// designation, or for a component the archetype doesn't list, it is P0212 at the
+/// player, as for any entity [C2; decided under the owner's delegation, 2026-11-11].
+#[test]
+fn a_component_every_players_body_carries_needs_no_with() {
+    let backend = backend().expect("an engine");
+    let src = "component Satchel {
+    sync var coins = 0
+    pub fn add(n: int) { coins += n }
+}
+component Pouch {
+    sync var coins = 0
+    pub fn add(n: int) { coins += n }
+}
+component Till {
+    on use(by: Player) {
+        by.Satchel.add(1)
+    }
+}
+";
+    let designated = || {
+        let mut a = assets();
+        patina_manifold::assets::add_data_file(
+            &mut a,
+            "data/player/designate.ron",
+            "(archetype: \"game:crew\")\n",
+        );
+        patina_manifold::assets::add_data_file(
+            &mut a,
+            "data/archetypes/crew.ron",
+            "Archetype(id: \"game:crew\", components: {\"game:satchel\": ()})\n",
+        );
+        patina_manifold::assets::finish(&mut a);
+        a
+    };
+    linked(build_with(&backend, &[("till.pta", src)], designated()));
+    // No designation: a player is any entity, and may lack it.
+    let b = build_with(&backend, &[("till.pta", src)], assets());
+    assert_eq!(codes(&b), ["P0212"]);
+    // The archetype lists the satchel, not the pouch.
+    let pouch = src.replace("by.Satchel.add(1)", "by.Pouch.add(1)");
+    let b = build_with(&backend, &[("till.pta", &pouch)], designated());
+    assert_eq!(codes(&b), ["P0212"]);
+}
+
 // ---- Networking and UI ------------------------------------------------------------------
 
 /// Nothing in the language names an entity's usable volume: `use.volume` is no
