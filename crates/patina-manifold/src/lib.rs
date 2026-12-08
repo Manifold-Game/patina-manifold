@@ -53,6 +53,7 @@ pub mod reach;
 pub mod reach_nav;
 pub mod reach_ops;
 pub mod reach_players;
+pub mod reach_vitals;
 pub mod requests;
 pub mod ron;
 pub mod screens;
@@ -1020,6 +1021,15 @@ impl Backend {
                     }
                     None if self.resolved.mode_changed_event.map(|g| g.0) == Some(h.event_id) => {
                         DispatchEvent::ModeChanged
+                    }
+                    // A hit stopped, an effect put on or ended [stage 29: mod reach].
+                    None if let Some((event, ..)) = self
+                        .resolved
+                        .combat_events
+                        .iter()
+                        .find(|e| e.1 == h.event_id) =>
+                    {
+                        DispatchEvent::Combat(*event)
                     }
                     // The entity came back: its component's catch-up [B5;
                     // catchup-countdown].
@@ -3395,6 +3405,12 @@ impl Backend {
                         Some(g) => 1 << g.1,
                         None => 0,
                     },
+                    DispatchEvent::Combat(event) => self
+                        .resolved
+                        .combat_events
+                        .iter()
+                        .find(|e| e.0 == *event)
+                        .map_or(0, |e| 1 << e.2),
                     DispatchEvent::Script(key) | DispatchEvent::From(key, _) => {
                         let bit = self
                             .resolved

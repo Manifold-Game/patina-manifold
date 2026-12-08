@@ -1955,3 +1955,50 @@ host fn Entity.push(by: Vec3) needs "entity.movement" = "Entity.push"
 // player's body moves by `player.teleport`, and a thing that doesn't walk isn't placed.
 // Another mod's creature needs `entity.others`. Server code's.
 host fn Entity.place(at: Vec3, facing: angle? = none) = "Entity.place"
+
+// ---- Vitals, effects and stats [stage 29: mod reach, batch 3] ----
+// (Last, so every binding above keeps its place.)
+// Why an effect ended: its time ran out, another instance replaced it (its stacking
+// rule), its holder died, a cleanse took it, code removed it (`remove_effect`, a
+// command), or one of its own triggers ended it (or its charges ran out).
+enum EffectEnd { expired, replaced, death, cleansed, removed, trigger }
+// One effect in force on an entity: which, at what level (1 the first), its stacks,
+// the time it has left (none: until it is removed) and who applied it (none: the
+// world's doing).
+struct ActiveEffect {
+    effect: Effect
+    level: int
+    stacks: int
+    left: time?
+    by: Entity?
+}
+// The effects in force on the entity, oldest first: `for e in foe.effects { … }`. An
+// effect waiting behind a stronger one of its group isn't in force, and isn't listed.
+// Empty for an entity that is gone. Server code's.
+host let Entity.effects: [ActiveEffect] = "Entity.effects"
+// The entity's own value of a stat, before its modifiers and effects (what
+// `set_stat_base` sets; a resource stat's current value): none when the entity has no
+// such stat, or is gone. A key the game has no stat of fails the run. Server code's.
+host fn Entity.stat_base(of: Stat) -> float? = "guest:entity.stat_base"
+// How full a resource stat is, its current value over its maximum, 0 to 1 (1 for a
+// stat that isn't a resource): `foe.stat_fraction(@base:stat/health)`. None as
+// `stat_base`. Server code's.
+host fn Entity.stat_fraction(of: Stat) -> float? = "guest:entity.stat_fraction"
+// The value of the modifier this mod added to the entity's stat under `key` with
+// `change` (`add_stat_modifier`'s own), none when it has none there. A mod reads its
+// own modifiers only. Server code's.
+host fn Entity.stat_modifier(of: Stat, change: StatChange, key: string) -> float? = "Entity.stat_modifier"
+// A hit on it was stopped before it did damage (it was immune, invulnerable, the hit
+// was friendly, a hook cancelled it): the amount the hit carried, who dealt it (none
+// for the world), and why, by the cancelling tag (`@manifold:cancel.immune`).
+host event Vitals.damage_cancelled(amount: float, by: Entity?, why: Tag) = "Entity.damage_cancelled"
+// A hit this entity dealt was stopped: the target, the amount it carried and why.
+// Heard on the attacker's side, by the components of the entity whose hit it was.
+host event attack_cancelled(target: Entity, amount: float, why: Tag) = "Entity.attack_cancelled"
+// An effect was put on the entity, or put on again: which, at what level, and who
+// applied it (none: the world). An instant effect is heard too, though it leaves
+// nothing in `effects`.
+host event effect_applied(effect: Effect, level: int, by: Entity?) = "Entity.effect_applied"
+// An effect on the entity ended: which, and why. A death's ends are heard after the
+// death.
+host event effect_ended(effect: Effect, why: EffectEnd) = "Entity.effect_ended"

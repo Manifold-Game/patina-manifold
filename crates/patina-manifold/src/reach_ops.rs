@@ -508,7 +508,7 @@ impl Glue<'_> {
     }
 
     /// `gameplay.stat-id`'s callee, signature and answer's shape.
-    fn stat_id_parts(&self, m: &mut Module) -> Result<StatId, String> {
+    pub(crate) fn stat_id_parts(&self, m: &mut Module) -> Result<StatId, String> {
         let iface = format!("manifold:entity/gameplay@{}", self.resolved.version);
         let (callee, sig) = self.import(m, &iface, "stat-id")?;
         let ret = self.types.result_of(&iface, "stat-id")?;
@@ -529,7 +529,7 @@ impl Glue<'_> {
 
     /// The stat's dense id, by its key (`key`, `len`), widened; a refusal, or a key
     /// the game has no stat of, fails the run.
-    fn stat_id(
+    pub(crate) fn stat_id(
         &self,
         m: &mut Module,
         b: &mut FnBuilder,
@@ -569,7 +569,7 @@ impl Glue<'_> {
 }
 
 /// `gameplay.stat-id`, as [`Glue::stat_id`] calls it.
-struct StatId {
+pub(crate) struct StatId {
     callee: patina_ir::Callee,
     sig: patina_wasm::abi::CoreSig,
     ret: wit_parser::Type,
@@ -592,7 +592,7 @@ fn clamp(b: &mut FnBuilder, v: Local, min: i64, max: i64) -> Local {
 /// A modifier key's number: the 32-bit FNV-1a of its words, so a mod names its key
 /// (`"frost"`) and the engine keeps a number. Keys are the mod's own, so two of its
 /// words alike in their hash are the one collision that matters, one in four billion.
-fn fnv32(b: &mut FnBuilder, ptr: Local, len: Local) -> Local {
+pub(crate) fn fnv32(b: &mut FnBuilder, ptr: Local, len: Local) -> Local {
     const OFFSET: i64 = 0x811c_9dc5;
     const PRIME: i64 = 0x0100_0193;
     let h = b.set(ValTy::I64, Expr::Op(i64c(OFFSET)));

@@ -265,6 +265,10 @@ pub enum DispatchEvent {
     /// A player's body changed mode (`on mode_changed`), heard on the body [stage
     /// 28: mod reach, batch 2].
     ModeChanged,
+    /// A hit on the entity or by it stopped, or an effect put on it or ended
+    /// (`on vitals.damage_cancelled`, `attack_cancelled`, `effect_applied`,
+    /// `effect_ended`) [stage 29: mod reach, batch 3].
+    Combat(crate::reach_vitals::CombatEvent),
     /// The damage pipeline's event of the entity itself (`on vitals.died`,
     /// `damaged`, `healed`) [base-lib-2].
     Vital(Vital),
@@ -1048,6 +1052,11 @@ impl<'a> Glue<'a> {
                     used.fail = true;
                     self.body_fn(m, *call)?
                 }
+                // Effects and stats [stage 29].
+                Lowering::Vitals(call) => {
+                    used.fail = true;
+                    self.vitals_fn(m, *call)?
+                }
                 Lowering::ReachOp(op) => {
                     used.fail = true;
                     used.submit = true;
@@ -1778,6 +1787,10 @@ impl<'a> Glue<'a> {
                             out.push(call(&c.glue(), c.args(args), results));
                         }
                         Lowering::Body(c) => {
+                            needed.insert(binding);
+                            out.push(call(&c.glue(), c.args(args), results));
+                        }
+                        Lowering::Vitals(c) => {
                             needed.insert(binding);
                             out.push(call(&c.glue(), c.args(args), results));
                         }
@@ -2964,6 +2977,8 @@ impl<'a> Glue<'a> {
                 "ModeChanged",
             ),
         ];
+        // A hit stopped, an effect put on or ended [stage 29].
+        let combat_records = self.combat_records(dispatches)?;
         let mut brain_fields = Vec::new();
         for (event, resolved, variant) in brain_changes {
             if resolved.is_some() && dispatches.iter().any(|d| d.event == event) {
@@ -3300,6 +3315,16 @@ impl<'a> Glue<'a> {
                         b.if_(l(is), |b| {
                             if let Err(e) = self.vital_event(
                                 b, *vital, fields, p, handle, dispatches, frames, &mut skips,
+                            ) {
+                                failure = Err(e);
+                            }
+                        });
+                    }
+                    for (event, index, fields) in &combat_records {
+                        let is = b.bin32(BinOp::Eq, l(ed), i32c(*index as i32));
+                        b.if_(l(is), |b| {
+                            if let Err(e) = self.combat_event(
+                                b, *event, fields, p, handle, dispatches, frames, &mut skips,
                             ) {
                                 failure = Err(e);
                             }
@@ -4021,7 +4046,7 @@ impl<'a> Glue<'a> {
     }
 
     /// An `EntityRef` record at `p`: its handle and lasting id.
-    fn entity_ref(
+    pub(crate) fn entity_ref(
         &self,
         b: &mut FnBuilder,
         r: &str,
@@ -4920,6 +4945,11 @@ impl<'a> Glue<'a> {
             let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64, ValTy::I64, ValTy::I64];
             params.extend([ValTy::F64, ValTy::I32, ValTy::I64, ValTy::I64, ValTy::F64]);
             FnBuilder::new(name, params, vec![])
+        } else if let DispatchEvent::Combat(event) = &d.event {
+            // No other entity: the event's values [stage 29].
+            let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64, ValTy::I64, ValTy::I64];
+            params.extend(event.flats());
+            FnBuilder::new(name, params, vec![])
         } else if d.event == DispatchEvent::CatchUp {
             // No other entity: the runs its timer missed, and the time away in
             // seconds [B5; catchup-countdown].
@@ -5154,6 +5184,10 @@ impl<'a> Glue<'a> {
                 // `from` and `to`, as many as the handler names [H6].
                 DispatchEvent::ActivityChanged | DispatchEvent::TargetChanged => (5..11)
                     .take(3 * h.params.len().min(2))
+                    .map(|i| l(b.param(i)))
+                    .collect(),
+                // The event's values, as many as the handler names [stage 29].
+                DispatchEvent::Combat(event) => (5..5 + event.handed(h.params.len()))
                     .map(|i| l(b.param(i)))
                     .collect(),
                 // `from`, a `PlayerMode?`, and `to`, a `PlayerMode` (its tag left
@@ -5554,6 +5588,7 @@ pub fn dispatch_name(frame: &Frame<'_>, event: &DispatchEvent) -> String {
         DispatchEvent::ActivityChanged => format!("patina.dispatch.{c}.activity_changed"),
         DispatchEvent::TargetChanged => format!("patina.dispatch.{c}.target_changed"),
         DispatchEvent::ModeChanged => format!("patina.dispatch.{c}.mode_changed"),
+        DispatchEvent::Combat(e) => format!("patina.dispatch.{c}.{}", e.word()),
         DispatchEvent::Vital(v) => format!("patina.dispatch.{c}.{}", v.word()),
         DispatchEvent::Trait(k) => format!("patina.dispatch.{c}.trait.{k}"),
         DispatchEvent::CatchUp => format!("patina.dispatch.{c}.catch_up"),

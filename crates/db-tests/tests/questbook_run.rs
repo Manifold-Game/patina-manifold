@@ -3053,6 +3053,182 @@ fn a_body_hears_its_mode_change_with_both_modes() {
     assert_eq!(mode.1, 37, "entity kind 37");
 }
 
+const COMBAT: &str = "component Combat {
+    needs vitals: Vitals
+    event stopped(amount: float, why: Tag)
+    event stopped_by(who: Entity)
+    event missed(target: Entity, amount: float)
+    event put_on(effect: Effect, level: int)
+    event put_by(who: Entity)
+    event removed(effect: Effect)
+    event ran_out(effect: Effect)
+
+    on vitals.damage_cancelled(amount: float, by: Entity?, why: Tag) {
+        emit stopped(amount, why: why)
+        if let who = by { emit stopped_by(who) }
+    }
+    on attack_cancelled(target: Entity, amount: float) {
+        emit missed(target, amount: amount)
+    }
+    on effect_applied(effect: Effect, level: int, by: Entity?) {
+        emit put_on(effect, level: level)
+        if let who = by { emit put_by(who) }
+    }
+    on effect_ended(effect: Effect, why: EffectEnd) {
+        if why == .removed { emit removed(effect) } else if why == .expired { emit ran_out(effect) }
+    }
+}
+";
+
+/// The combat system run once on one `EntityEvent::<variant>` record of `fields`, on
+/// Anne's body carrying `Combat`: what was raised.
+fn combat_raised(
+    backend: &Arc<patina_manifold::Backend>,
+    linked: &patina_manifold::Linked,
+    variant: &str,
+    fields: impl FnOnce(Bytes) -> Bytes,
+) -> Vec<(u64, String, Vec<u8>)> {
+    let raised = entity_system_of(
+        backend,
+        linked,
+        &[(ANNE.body, "combat")],
+        entity_batch(backend, variant, fields),
+    );
+    raised.borrow().clone()
+}
+
+/// `bytes` with `x`'s four little-endian bytes after, as the engine writes an `f32`.
+fn f32_le(mut b: Bytes, x: f32) -> Bytes {
+    b.0.extend_from_slice(&x.to_le_bytes());
+    b
+}
+
+/// Mod reach, batch 3 [stage 29]: a stopped hit is heard on the target's side through
+/// `Vitals` with the amount, the attacker and the cancelling tag, and on the
+/// attacker's side by a plain handler naming a prefix of its values; an effect put on
+/// is heard with its key, level and source, and one ended with why, by the case's
+/// number.
+#[test]
+fn a_body_hears_its_hits_stopped_and_its_effects_put_on_and_ended() {
+    let Some(backend) = backend() else { return };
+    let linked = linked(build(&backend, &[("combat.pta", COMBAT)]));
+    let raised = combat_raised(&backend, &linked, "DamageCancelled", |b| {
+        let b = b.uint(ANNE.body).uint(ANNE.body_id).uint(0);
+        let b = b.byte(1).uint(CARRIER.0).uint(CARRIER.1).uint(2);
+        f32_le(b.text("manifold:cancel.immune"), 4.5)
+    });
+    assert_eq!(
+        raised,
+        [
+            (
+                ANNE.body_id,
+                "combat.stopped".to_string(),
+                Bytes::default()
+                    .float(4.5)
+                    .text("manifold:cancel.immune")
+                    .done()
+            ),
+            (
+                ANNE.body_id,
+                "combat.stopped_by".to_string(),
+                Bytes::default().uint(CARRIER.0).uint(CARRIER.1).done()
+            ),
+        ]
+    );
+    // The world's hit: no attacker.
+    let raised = combat_raised(&backend, &linked, "DamageCancelled", |b| {
+        let b = b.uint(ANNE.body).uint(ANNE.body_id).uint(0).byte(0).uint(2);
+        f32_le(b.text("manifold:cancel.self"), 1.0)
+    });
+    assert_eq!(
+        raised,
+        [(
+            ANNE.body_id,
+            "combat.stopped".to_string(),
+            Bytes::default()
+                .float(1.0)
+                .text("manifold:cancel.self")
+                .done()
+        )]
+    );
+    // Anne's body's own hit on the carrier was stopped: heard by Anne's body.
+    let raised = combat_raised(&backend, &linked, "AttackCancelled", |b| {
+        let b = b.uint(ANNE.body).uint(ANNE.body_id);
+        let b = b.uint(CARRIER.0).uint(CARRIER.1).uint(2);
+        f32_le(b.text("manifold:cancel.friendly"), 6.0)
+    });
+    assert_eq!(
+        raised,
+        [(
+            ANNE.body_id,
+            "combat.missed".to_string(),
+            Bytes::default()
+                .uint(CARRIER.0)
+                .uint(CARRIER.1)
+                .float(6.0)
+                .done()
+        )]
+    );
+    // Slowness at level 3, three stacks, from the carrier.
+    let raised = combat_raised(&backend, &linked, "EffectApplied", |b| {
+        b.uint(ANNE.body)
+            .uint(ANNE.body_id)
+            .uint(0)
+            .text("base:effect/slowness")
+            .byte(3)
+            .uint(3)
+            .byte(1)
+            .uint(CARRIER.0)
+            .uint(CARRIER.1)
+    });
+    assert_eq!(
+        raised,
+        [
+            (
+                ANNE.body_id,
+                "combat.put_on".to_string(),
+                Bytes::default().text("base:effect/slowness").int(3).done()
+            ),
+            (
+                ANNE.body_id,
+                "combat.put_by".to_string(),
+                Bytes::default().uint(CARRIER.0).uint(CARRIER.1).done()
+            ),
+        ]
+    );
+    // Ended: removed (4) and expired (0) each say so; a death's end (2) raises nothing.
+    for (cause, event) in [
+        (4, Some("combat.removed")),
+        (0, Some("combat.ran_out")),
+        (2, None),
+    ] {
+        let raised = combat_raised(&backend, &linked, "EffectEnded", |b| {
+            b.uint(ANNE.body)
+                .uint(ANNE.body_id)
+                .uint(0)
+                .text("base:effect/slowness")
+                .uint(cause)
+        });
+        let want: Vec<(u64, String, Vec<u8>)> = event
+            .map(|e| {
+                (
+                    ANNE.body_id,
+                    e.to_string(),
+                    Bytes::default().text("base:effect/slowness").done(),
+                )
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(raised, want, "cause {cause}");
+    }
+    let bits: Vec<u32> = backend.resolved.combat_events.iter().map(|e| e.2).collect();
+    assert_eq!(
+        bits,
+        [5, 38, 6, 7],
+        "the entity kinds, in the binding order"
+    );
+}
+
 // ---- base-quests' own questbook: rewards at a claim, auto_claim, reopen (Q5, Q7) ------
 
 /// base-quests' questbook as the pack ships it, in one mod with the base scripts it
