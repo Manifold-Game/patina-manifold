@@ -284,6 +284,8 @@ Names are `Kind.name`; a bare name takes the kind before it.
 | `World.component_at`, `set_component` | A block's `needs`: the component's record on the cell, read when a run starts and written back when it changed [B3; blocks-1b]. |
 | `World.now`, `sun`, `random` | `now()`, `wait`, `on every`, `world.clock`, `random` [A8, T5]; `World.tick` and `tick_rate`, which these read too, are bound as `world.tick` and `world.tick_rate` (mod-reach). |
 | `World.day`, `set_time_of_day` | `world.clock.day`, `world.clock.day_length` and `world.clock.set(.noon)` (needs `world.set-time`) [TIER-2 A5]. |
+| `World.locomotion_of` | `world.can_stand`, `nearest_standable` and `reachable`, which name a prefab: the glue asks which locomotion profile the prefab moves with, and calls the navigation read with that profile's key; a prefab that moves under none fails the run (`crates/patina-manifold/src/reach_nav.rs`) [stage 27: mod reach]. |
+| `World.rule`, `set_rule` | `world.rule_on`, `rule_int`, `rule_float` and `rule_text`, one per kind of value a rule takes (another kind reads as nothing, an int as a float too), and `set_rule_on` … `set_rule_text`, which write the value as that case of the engine's `rule-value`; always the world's value, not a space's [stage 27: mod reach]. |
 | `World.player_by_id`, `player_by_peer`, `player_of` | A player kept across a `wait`, or handed by an event (feature `player_lookup`). |
 | `World.players`, `scope_carrier` | `world.players`, a list of the world's players (`.count`, `for p in world.players`) [FL C01], and `world.carrier`; `experience.Ledger` and `crypt.Waves` on the experience's and a world's carriers [O8; experience-worlds]. |
 

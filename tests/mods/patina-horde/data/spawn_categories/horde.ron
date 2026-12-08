@@ -1,0 +1,7 @@
+// The ring's walkers, as a spawn category: each spawn joins it, so the engine counts
+// them near each player and in each region, as it counts the original's
+// `test:cat/horde`. The ring's own `max_alive` keeps it to 30 a player; the caps here
+// are a ceiling over that with room for a corpse not yet gone, since a spawn past a
+// cap fails the ring's run (a script can't yet ask a category's room first).
+// Despawning is the walkers' own (horde_walker.pta), as no band is set.
+SpawnCategory(id: "patina-horde:horde", per_player: 40, per_region: 120, despawn: None)

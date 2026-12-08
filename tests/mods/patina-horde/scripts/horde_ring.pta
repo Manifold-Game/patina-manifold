@@ -4,11 +4,13 @@
 // round one never stops spawning round another.
 //
 // Once a second it counts what is left of its walkers and spawns up to
-// `per_evaluation` more, each on standing ground at a random place in the ring, at
-// least `inner` from every player and out of every player's view, facing the ring's
-// player. A walker that dies tells its ring
-// (horde_walker.pta), and the next evaluation fills its place: a ring's spawns wait
-// for no respawn delay, as the engine's player rings don't.
+// `per_evaluation` more, each where a walker can stand at a random place in the ring,
+// at least `inner` from every player and seen by none, facing the ring's player. Each
+// joins the horde's spawn category (data/spawn_categories/horde.ron), as the
+// original's do, and is homed where it appeared with the original's leash. A walker
+// that dies tells its ring (horde_walker.pta), and the next evaluation fills its
+// place: a ring's spawns wait for no respawn delay, as the engine's player rings
+// don't.
 //
 // The port of the engine's `test:spawner/horde_around_players` (`PlayerAnchored`,
 // max_alive 30, cadence 1s, attempts_per_eval 8, catch_up_max 8) with the rule
@@ -20,9 +22,8 @@ component HordeRing {
     let per_evaluation = 8            // its attempts_per_eval, and catch_up_max
     let inner = 10m                   // the rule's distance
     let outer = 28m
-    let climb = 4                     // how far up or down a spot looks for ground
-    let view = 110deg                 // the crew's view cone (crew.update.ron)
-    let eye = 1.6m                    // the crew's eye over its feet
+    let within = 2                    // how far a spot looks for standing room
+    let leash = 48                    // the spawner's leash: how far a walker strays
 
     // The ring's own walkers. Each is in one ring: the one that spawned it.
     var walkers: [Entity] = []
@@ -43,8 +44,10 @@ component HordeRing {
                     walker,
                     at: spot,
                     facing: toward(entity.position, from: spot),
+                    category: @patina-horde:horde,
                     with: HordeWalker(ring: entity),
                 )
+                w.set_home(at: spot, leash: leash)
                 walkers.add(w)
                 started += 1
             }
@@ -59,43 +62,24 @@ component HordeRing {
         alive = walkers.count
     }
 
-    // A random place in the ring with ground to stand on, far enough from every
-    // player and seen by none; none when the draw found none.
+    // A random place in the ring where a walker can stand, far enough from every
+    // player and seen by none (in their view cone with nothing between: the crew's
+    // cone, crew.update.ron); none when the draw found none.
     fn ring_spot() -> Vec3? {
         let feet = entity.position
         let turn = random(in: 0deg..360deg)
         let far = random(in: inner..outer)
         let drawn = feet + (cos(turn) * far) * .east + (sin(turn) * far) * .north
-        let ground = ground_near(drawn.block) ?? return none
-        let spot = ground.centre
+        let spot = world.nearest_standable(drawn, for: walker, within: within) ?? return none
         for p in world.players {
-            if flat(p.position, to: spot) < inner || sees(p, at: spot) {
+            if flat(p.position, to: spot) < inner {
                 return none
             }
         }
+        if world.seen_by(spot).count > 0 {
+            return none
+        }
         return spot
-    }
-
-    // The empty cell over solid ground nearest `from` in its column, within `climb`
-    // cells up or down: two empty cells over a block that isn't, so a walker fits.
-    fn ground_near(from: BlockPos) -> BlockPos? {
-        var cell = from
-        for _ in 1..climb {
-            cell = cell.above
-        }
-        for _ in 0..(climb * 2) {
-            if world.is_empty(cell) && world.is_empty(cell.above) && !world.is_empty(cell.below) {
-                return cell
-            }
-            cell = cell.below
-        }
-        return none
-    }
-
-    // Whether `p` sees `at`: inside its view cone, from its eye the way it looks.
-    fn sees(p: Player, at: Vec3) -> bool {
-        let d = at - (p.position + eye * .up)
-        return d.normal.dot(p.look) >= cos(view / 2)
     }
 
     // The facing that looks from `from` to `to` across the ground: the engine's yaw,

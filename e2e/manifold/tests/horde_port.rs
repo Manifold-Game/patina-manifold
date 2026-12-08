@@ -15,13 +15,15 @@
 //!   and stays there; every walker appeared between 10 and 28 blocks from the player
 //!   and is the player's.
 //! - `*_hides_every_spawn`: no walker appears inside the player's 110-degree view.
-//!   The port holds it since mod reach (stage 26) gave a script `entity.look`: its
-//!   ring draws again where a player sees (finding F1, closed).
+//!   The port holds it since mod reach (stage 26) gave a script `entity.look` (finding
+//!   F1, closed); since batch 1 (stage 27) its ring asks the engine `world.seen_by`,
+//!   the same view cone and line of sight the original's spawner reads.
 //! - `*_refills_a_death_and_stops_when_its_player_leaves`: a walker killed by the
 //!   player frees its place, which the next evaluations fill (31 spawned, 30 alive);
 //!   once the player leaves, nothing more spawns and the walkers, watched by nobody,
 //!   go. The first run found this: the original's walkers went and the port's stayed,
-//!   until the port's walker learned to go (its friction F9).
+//!   until the port's walker learned to go (its friction F9); since mod reach batch 1
+//!   it goes as the original's do, once `world.watchers` says no client draws it.
 //! - `*_keeps_a_ring_per_player`: two players far apart each get 30 of their own, and
 //!   every walker belongs to exactly one of them, the one it appeared beside.
 //! - `*_refills_after_a_restart`: the world saved and started again: the walkers (a

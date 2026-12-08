@@ -1,7 +1,10 @@
 //! The entity ops the contract offered that scripts could not reach [stage 26: mod
 //! reach, D2]: a stat's base and modifiers (`entity.set_stat_base`,
 //! `add_stat_modifier`, `remove_stat_modifiers`), a revival (`entity.revive`), and
-//! presentation fields (`entity.set_presentation`, `bump_presentation`).
+//! presentation fields (`entity.set_presentation`, `bump_presentation`); and [stage 27:
+//! mod reach, batch 1] a creature's home (`entity.set_home`), a walk to a goal
+//! (`entity.walk_to`), and a placed spawner's control (`entity.run_spawner`,
+//! `configure_spawner`).
 //!
 //! Each is one op of the engine's `EntityOp`, on the entity by its handle, checked at
 //! the call and submitted as the mod (`[u32 length][postcard op]`), as a despawn is.
@@ -16,6 +19,7 @@ use patina_ir::{BinOp, Expr, Function, Inst, Local, MemTy, Module, Operand, UnOp
 use crate::glue::Glue;
 use crate::glue_ext::{FAIL_HERE, SUBMIT_CHECKED};
 use patina_link::codec::VARINT_WRITE;
+use patina_link::tasks::{Round, ticks};
 
 /// `(entity, stat key, value)`.
 pub const SET_STAT_BASE: &str = "patina.host.entity.set_stat_base";
@@ -29,6 +33,14 @@ pub const REVIVE: &str = "patina.host.entity.revive";
 pub const SET_PRESENTATION: &str = "patina.host.entity.set_presentation";
 /// `(entity, field)`.
 pub const BUMP_PRESENTATION: &str = "patina.host.entity.bump_presentation";
+/// `(entity, at: Vec3?, leash)`.
+pub const SET_HOME: &str = "patina.host.entity.set_home";
+/// `(entity, goal: Vec3?, speed)`.
+pub const WALK_TO: &str = "patina.host.entity.walk_to";
+/// `(entity, run: SpawnerRun)`.
+pub const RUN_SPAWNER: &str = "patina.host.entity.run_spawner";
+/// `(entity, max_alive: int?, every: time?, leash: int?)`.
+pub const CONFIGURE_SPAWNER: &str = "patina.host.entity.configure_spawner";
 
 /// Which op.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -39,6 +51,10 @@ pub enum OpCall {
     Revive,
     SetPresentation,
     BumpPresentation,
+    SetHome,
+    WalkTo,
+    RunSpawner,
+    ConfigureSpawner,
 }
 
 impl OpCall {
@@ -51,6 +67,10 @@ impl OpCall {
             "Entity.revive" => Self::Revive,
             "Entity.set_presentation" => Self::SetPresentation,
             "Entity.bump_presentation" => Self::BumpPresentation,
+            "Entity.set_home" => Self::SetHome,
+            "Entity.walk_to" => Self::WalkTo,
+            "Entity.control_spawner" => Self::RunSpawner,
+            "guest:entity.configure_spawner" => Self::ConfigureSpawner,
             _ => return None,
         })
     }
@@ -64,6 +84,9 @@ impl OpCall {
             Self::Revive => ("revive", "Revive"),
             Self::SetPresentation => ("set_presentation", "SetPresentation"),
             Self::BumpPresentation => ("bump_presentation", "BumpPresentation"),
+            Self::SetHome => ("set_home", "SetHome"),
+            Self::WalkTo => ("walk_to", "WalkTo"),
+            Self::RunSpawner | Self::ConfigureSpawner => ("control_spawner", "ControlSpawner"),
         }
     }
 
@@ -76,6 +99,9 @@ impl OpCall {
             Self::Revive => &["target", "health", "at"],
             Self::SetPresentation => &["target", "field", "value"],
             Self::BumpPresentation => &["target", "field"],
+            Self::SetHome => &["target", "home"],
+            Self::WalkTo => &["target", "goal", "speed_percent"],
+            Self::RunSpawner | Self::ConfigureSpawner => &["target", "control"],
         }
     }
 
@@ -88,6 +114,10 @@ impl OpCall {
             Self::Revive => REVIVE,
             Self::SetPresentation => SET_PRESENTATION,
             Self::BumpPresentation => BUMP_PRESENTATION,
+            Self::SetHome => SET_HOME,
+            Self::WalkTo => WALK_TO,
+            Self::RunSpawner => RUN_SPAWNER,
+            Self::ConfigureSpawner => CONFIGURE_SPAWNER,
         }
     }
 
@@ -114,6 +144,17 @@ impl OpCall {
                 ValTy::F64,
             ],
             Self::SetPresentation => vec![ValTy::I32, ValTy::I32, ValTy::F64],
+            Self::SetHome => vec![ValTy::I32, ValTy::F64, ValTy::F64, ValTy::F64, ValTy::I64],
+            Self::WalkTo => vec![ValTy::I32, ValTy::F64, ValTy::F64, ValTy::F64, ValTy::F64],
+            Self::RunSpawner => vec![ValTy::I32],
+            Self::ConfigureSpawner => vec![
+                ValTy::I32,
+                ValTy::I64,
+                ValTy::I32,
+                ValTy::F64,
+                ValTy::I32,
+                ValTy::I64,
+            ],
         });
         p
     }
@@ -127,7 +168,10 @@ pub struct ReachOp {
     pub op: u32,
     /// `Target::Entity`.
     pub target_entity: u32,
-    /// `StatModOp`'s variant of each `StatChange` case, in the prelude's order.
+    /// The engine's variant of each case of the prelude enum the call takes, in the
+    /// prelude's order (a modifier's `StatChange`: `StatModOp`; a spawner's
+    /// `SpawnerRun`: `SpawnerControl`), or the one variant it writes
+    /// (`SpawnerControl::Configure`).
     pub changes: Vec<u32>,
 }
 
@@ -174,19 +218,23 @@ impl ReachOp {
                 ));
             }
         }
-        let changes = match call {
-            OpCall::AddStatModifier => {
-                let cases = prelude
-                    .enums
-                    .iter()
-                    .find(|e| e.name == "StatChange")
-                    .ok_or("the prelude has no `StatChange`")?;
-                let mut out = Vec::new();
-                for case in &cases.cases {
-                    out.push(s.variant("StatModOp", &crate::bindings::camel(case))?.index);
-                }
-                out
+        check_fields(s, call)?;
+        let cases = |name: &str, variant: &str| -> Result<Vec<u32>, String> {
+            let cases = prelude
+                .enums
+                .iter()
+                .find(|e| e.name == name)
+                .ok_or(format!("the prelude has no `{name}`"))?;
+            let mut out = Vec::new();
+            for case in &cases.cases {
+                out.push(s.variant(variant, &crate::bindings::camel(case))?.index);
             }
+            Ok(out)
+        };
+        let changes = match call {
+            OpCall::AddStatModifier => cases("StatChange", "StatModOp")?,
+            OpCall::RunSpawner => cases("SpawnerRun", "SpawnerControl")?,
+            OpCall::ConfigureSpawner => vec![s.variant("SpawnerControl", "Configure")?.index],
             _ => Vec::new(),
         };
         Ok(ReachOp {
@@ -198,10 +246,40 @@ impl ReachOp {
     }
 }
 
+/// The records an op's fields carry, as this module writes them: an engine whose
+/// home, cell or spawner settings carry other fields builds no mod that uses them.
+fn check_fields(s: &patina_host::schema::Schemas, call: OpCall) -> Result<(), String> {
+    let want: &[(&str, &[&str])] = match call {
+        OpCall::SetHome => &[
+            ("HomeArea", &["anchor", "radius"]),
+            ("BlockPos", &["x", "y", "z"]),
+        ],
+        OpCall::ConfigureSpawner => {
+            &[("SpawnerSettings", &["max_alive", "cadence_ticks", "leash"])]
+        }
+        _ => &[],
+    };
+    for (record, fields) in want {
+        let have: Vec<String> = s.fields(record)?.iter().map(|f| f.name.clone()).collect();
+        if have != *fields {
+            return Err(format!(
+                "the engine's `{record}` carries {have:?}, which this compiler does not write"
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl Glue<'_> {
     /// The function behind one of this module's lowerings.
     pub fn reach_op_fn(&self, m: &mut Module, op: &ReachOp) -> Result<Function, String> {
         let call = op.call;
+        if matches!(
+            call,
+            OpCall::SetHome | OpCall::WalkTo | OpCall::RunSpawner | OpCall::ConfigureSpawner
+        ) {
+            return self.nav_op_fn(m, op);
+        }
         let stat = match call {
             OpCall::SetStatBase | OpCall::AddStatModifier => Some(self.stat_id_parts(m)?),
             _ => None,
@@ -294,6 +372,106 @@ impl Glue<'_> {
                 f32_at(&mut b, a[3]);
             }
             OpCall::BumpPresentation => text(&mut b, a[1], a[2]),
+            _ => unreachable!("written by nav_op_fn"),
+        }
+        let total = b.bin32(BinOp::Sub, l(p), l(buf));
+        let body = b.bin32(BinOp::Sub, l(total), i32c(4));
+        b.store(MemTy::I32, l(buf), 0, l(body));
+        b.call_fn(SUBMIT_CHECKED, vec![l(buf), l(total)], &[]);
+        b.ret(vec![]);
+        Ok(b.finish())
+    }
+
+    /// [`SET_HOME`], [`WALK_TO`], [`RUN_SPAWNER`] or [`CONFIGURE_SPAWNER`]: the op,
+    /// submitted as the mod.
+    fn nav_op_fn(&self, m: &mut Module, op: &ReachOp) -> Result<Function, String> {
+        let call = op.call;
+        // A spawner's cadence is ticks at the world's rate.
+        let rate = match call {
+            OpCall::ConfigureSpawner => {
+                let iface = format!("manifold:world/world-time@{}", self.resolved.version);
+                Some(self.import(m, &iface, "tick-rate")?)
+            }
+            _ => None,
+        };
+        let params = call.params();
+        let mut b = FnBuilder::new(call.glue(), params.clone(), vec![]);
+        let a: Vec<Local> = (0..params.len()).map(|i| b.param(i)).collect();
+        let buf = b.call_fn(
+            patina_ir::runtime::ALLOC,
+            vec![i32c(96), i32c(4)],
+            &[ValTy::I32],
+        )[0];
+        let p = b.bin32(BinOp::Add, l(buf), i32c(4));
+        let p = b.set(ValTy::I32, Expr::Op(l(p)));
+        let varint = |b: &mut FnBuilder, v: Operand| {
+            let next = b.call_fn(VARINT_WRITE, vec![l(p), v], &[ValTy::I32])[0];
+            b.assign(p, Expr::Op(l(next)));
+        };
+        // An option's tag: one byte.
+        let tag = |b: &mut FnBuilder, given: Local| {
+            b.store(MemTy::U8, l(p), 0, l(given));
+            b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
+        };
+        varint(&mut b, i64c(i64::from(op.op)));
+        varint(&mut b, i64c(i64::from(op.target_entity)));
+        varint(&mut b, l(a[0]));
+        match call {
+            // `home`: the place's cell and the leash, when a place is given.
+            OpCall::SetHome => {
+                tag(&mut b, a[1]);
+                b.if_(l(a[1]), |b| {
+                    for &v in &a[2..5] {
+                        let down = b.un(UnOp::FFloor, ValTy::F64, l(v));
+                        let cell = b.un(UnOp::F64ToI64, ValTy::F64, l(down));
+                        patina_link::codec::write_zigzag(b, p, cell);
+                    }
+                    let leash = clamp(b, a[5], 0, i64::from(u16::MAX));
+                    let next = b.call_fn(VARINT_WRITE, vec![l(p), l(leash)], &[ValTy::I32])[0];
+                    b.assign(p, Expr::Op(l(next)));
+                });
+            }
+            // `goal`, then the speed: a percent of the walk speed, 1 to 100.
+            OpCall::WalkTo => {
+                tag(&mut b, a[1]);
+                b.if_(l(a[1]), |b| {
+                    for (k, &v) in a[2..5].iter().enumerate() {
+                        b.store(MemTy::F64, l(p), 8 * k as u32, l(v));
+                    }
+                    b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(24)));
+                });
+                let percent = ticks(&mut b, l(a[5]), i32c(100), Round::Nearest, 1, 100);
+                let byte = b.un(UnOp::Wrap, ValTy::I64, l(percent));
+                b.store(MemTy::U8, l(p), 0, l(byte));
+                b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
+            }
+            // The prelude's case, the engine's variant.
+            OpCall::RunSpawner => {
+                let control = self.case_table(m, &mut b, &op.changes, a[1]);
+                varint(&mut b, l(control));
+            }
+            // `Configure`: each setting when given (none keeps the spawner's).
+            OpCall::ConfigureSpawner => {
+                varint(&mut b, i64c(i64::from(op.changes[0])));
+                let (rate, sig) = rate.expect("the tick rate");
+                self.checked(&sig, &[], &b)?;
+                let rate = b.call(rate, vec![], &[ValTy::I32])[0];
+                let cadence = ticks(&mut b, l(a[4]), l(rate), Round::Up, 0, u32::MAX.into());
+                let settings = [
+                    (a[1], a[2], i64::from(u16::MAX)),
+                    (a[3], cadence, i64::from(u32::MAX)),
+                    (a[5], a[6], i64::from(u16::MAX)),
+                ];
+                for (given, v, max) in settings {
+                    tag(&mut b, given);
+                    b.if_(l(given), |b| {
+                        let v = clamp(b, v, 0, max);
+                        let next = b.call_fn(VARINT_WRITE, vec![l(p), l(v)], &[ValTy::I32])[0];
+                        b.assign(p, Expr::Op(l(next)));
+                    });
+                }
+            }
+            _ => unreachable!("written by reach_op_fn"),
         }
         let total = b.bin32(BinOp::Sub, l(p), l(buf));
         let body = b.bin32(BinOp::Sub, l(total), i32c(4));
@@ -372,6 +550,17 @@ struct StatId {
     po: u32,
     some_po: u32,
     lacks: (Operand, Operand),
+}
+
+/// `v` within `min..=max`: a number past what the op's field holds is its most, which
+/// the engine's check then judges (a leash of 65,535 is past any home's).
+fn clamp(b: &mut FnBuilder, v: Local, min: i64, max: i64) -> Local {
+    let out = b.set(ValTy::I64, Expr::Op(l(v)));
+    let low = b.bin64(BinOp::LtS, l(out), i64c(min));
+    b.if_(l(low), |b| b.assign(out, Expr::Op(i64c(min))));
+    let high = b.bin64(BinOp::GtS, l(out), i64c(max));
+    b.if_(l(high), |b| b.assign(out, Expr::Op(i64c(max))));
+    out
 }
 
 /// A modifier key's number: the 32-bit FNV-1a of its words, so a mod names its key

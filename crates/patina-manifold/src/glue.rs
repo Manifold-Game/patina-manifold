@@ -1035,6 +1035,11 @@ impl<'a> Glue<'a> {
                     used.fail = true;
                     self.reach_fn(m, *call)?
                 }
+                // Navigation, sight, homes and game rules [stage 27].
+                Lowering::Nav(call) => {
+                    used.fail = true;
+                    self.nav_fn(m, *call)?
+                }
                 Lowering::ReachOp(op) => {
                     used.fail = true;
                     used.submit = true;
@@ -1673,15 +1678,15 @@ impl<'a> Glue<'a> {
                         // `with:`. One whose facing is a written 0deg and whose
                         // variant a written `none` is not posed: it has the code it
                         // had before a spawn could name either.
-                        Lowering::Spawn if matches!(args.get(15), Some(Operand::I64(_))) => {
+                        Lowering::Spawn if matches!(args.get(18), Some(Operand::I64(_))) => {
                             needed.insert(binding);
-                            let Some(Operand::I64(n)) = args.get(15) else {
+                            let Some(Operand::I64(n)) = args.get(18) else {
                                 unreachable!("matched above")
                             };
                             let n = usize::try_from(*n).unwrap_or(0);
                             let groups: Vec<(i64, i64)> = (0..n)
                                 .filter_map(|k| {
-                                    match (args.get(16 + 2 * k), args.get(17 + 2 * k)) {
+                                    match (args.get(19 + 2 * k), args.get(20 + 2 * k)) {
                                         (Some(Operand::I64(ci)), Some(Operand::I64(mask))) => {
                                             Some((*ci, *mask))
                                         }
@@ -1691,15 +1696,15 @@ impl<'a> Glue<'a> {
                                 .collect();
                             let posed = spawn_posed(&args);
                             let name = crate::world::spawn_with_name(&groups, posed);
-                            let mut with = args[..if posed { 15 } else { 11 }].to_vec();
-                            with.extend_from_slice(&args[(16 + 2 * n).min(args.len())..]);
+                            let mut with = args[..if posed { 18 } else { 11 }].to_vec();
+                            with.extend_from_slice(&args[(19 + 2 * n).min(args.len())..]);
                             out.push(call(&name, with, results));
                         }
                         Lowering::Spawn if spawn_posed(&args) => {
                             needed.insert(binding);
                             out.push(call(
                                 crate::world::SPAWN_POSED,
-                                args[..15.min(args.len())].to_vec(),
+                                args[..18.min(args.len())].to_vec(),
                                 results,
                             ));
                         }
@@ -1759,6 +1764,10 @@ impl<'a> Glue<'a> {
                         Lowering::Reach(c) => {
                             needed.insert(binding);
                             out.push(call(c.glue(), c.args(args), results));
+                        }
+                        Lowering::Nav(c) => {
+                            needed.insert(binding);
+                            out.push(call(&c.glue(), c.args(args), results));
                         }
                         // The entity's handle, then the call's values.
                         Lowering::ReachOp(op) => {
@@ -5543,11 +5552,12 @@ impl Glue<'_> {
     }
 }
 
-/// Whether a `world.spawn` call's values name a facing or a variant: its facing
-/// (value 11) is not a written 0deg, or its variant's flag (value 12) not a written
-/// `none` [stage 26: mod reach].
+/// Whether a `world.spawn` call's values name a facing, a variant or a category: its
+/// facing (value 11) is not a written 0deg, or its variant's flag (value 12) or its
+/// category's (value 15) not a written `none` [stage 26: mod reach; stage 27].
 fn spawn_posed(args: &[Operand]) -> bool {
     let facing_zero = matches!(args.get(11), None | Some(Operand::F64(0)));
     let no_variant = matches!(args.get(12), None | Some(Operand::I32(0)));
-    !(facing_zero && no_variant)
+    let no_category = matches!(args.get(15), None | Some(Operand::I32(0)));
+    !(facing_zero && no_variant && no_category)
 }

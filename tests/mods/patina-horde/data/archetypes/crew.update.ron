@@ -1,8 +1,7 @@
 // The canary's crew carries the horde's ring, and, as in the original
 // (horde-spawner's crew.update.ron), a 110-degree view cone: the engine's
-// spawning reads the cone; the ring keeps the same angle as its own `view` (a
-// script reads where a player looks, not its cone's width), and the crew keeps
-// the cone so the two sessions differ only in who spawns.
+// spawning reads the cone, and so does the ring's `world.seen_by`, so the two
+// sessions differ only in who spawns.
 [
     Patch(target: "canary-station:crew", ops: [
         Merge(path: ["components"], value: {

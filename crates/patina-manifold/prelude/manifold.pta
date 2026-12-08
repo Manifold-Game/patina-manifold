@@ -435,7 +435,12 @@ host let Marker.position: Vec3 = "guest:placed.position"
 // `facing:` turns it about the up axis as it appears (as `entity.yaw` reads it: 0deg
 // looks north, a positive yaw turns left), and `variant:` picks one of its prefab's
 // named variants (none: the prefab's own rule picks) [stage 26: mod reach, D1].
-host fn World.spawn(prefab: Prefab, at: Vec3, owner: Player? = none, facing: angle = 0deg, variant: string? = none) -> Entity needs "entity.spawn" needs "entity.others" when owner = "guest:spawn"
+//
+// `category:` has it join a spawn category (`@game:horde`, declared in
+// `data/spawn_categories/`): it counts toward the category's caps, near each player and
+// in its region, and the category's despawn bands apply to it. A spawn past a cap fails
+// the run at the call, as one the mod may not make does [stage 27: mod reach].
+host fn World.spawn(prefab: Prefab, at: Vec3, owner: Player? = none, facing: angle = 0deg, variant: string? = none, category: SpawnCategory? = none) -> Entity needs "entity.spawn" needs "entity.others" when owner = "guest:spawn"
 
 // Whether the entity was spawned in this run and is not in the world yet. A call
 // that gives nothing, made on it from a local or a var, is made when it exists;
@@ -1787,3 +1792,81 @@ host fn Entity.set_presentation(field: string, to: float) needs "gameplay.presen
 // Advance a counter presentation field by one, so what its binding plays plays once, on
 // the server and on every player's machine.
 host fn Entity.bump_presentation(field: string) needs "gameplay.presentation" = "Entity.bump_presentation"
+
+// ---- Where creatures stand and go, who sees a place, homes, spawners and game rules
+// [stage 27: mod reach, batch 1] ----
+// (Last, so every binding above keeps its place.)
+// A spawn category, by key: `@game:horde`. Its caps and despawn bands are data
+// (`data/spawn_categories/`); `world.spawn(…, category:)` joins one.
+host type SpawnCategory: asset(spawn_category)
+// Whether a body can reach a place: `unknown` while the navigation around it is still
+// being built, or when only a walk can tell.
+enum Reach { yes, no, unknown }
+// What a placed spawner does, as its logic inputs make it: start or stop it, make all
+// it may at once, or forget its creatures and start over.
+enum SpawnerRun { enable, disable, spawn_all, reset }
+
+// Whether a body of `for`'s kind can stand with its feet in the block at a place: room
+// for its size, ground under a walker, nothing its kind avoids. A prefab that moves
+// under no navigation fails the run. Navigation work, as every call here is: a mod
+// has 65,536 blocks of it a tick, a check one. Server code's.
+host fn World.can_stand(at: Vec3, for: Prefab) -> bool = "World.can_stand"
+// The nearest place within `within` blocks across (at most 4, and 2 up or down) where
+// a body of `for`'s kind can stand: the middle of the block, at its floor. None where
+// there is none. The box it looks through is its navigation work.
+host fn World.nearest_standable(near: Vec3, for: Prefab, within: int = 2) -> Vec3? = "World.nearest_standable"
+// Whether a body of `for`'s kind standing at `from` can walk (or fly) to within a block
+// of `to`, from the navigation already built: no search.
+host fn World.reachable(from: Vec3, to: Vec3, for: Prefab) -> Reach = "World.reachable"
+
+// Where the creature belongs: the middle of its home block, at its floor. A spawner's
+// creature's is where it spawned; `set_home` sets one. None for one with no home.
+host let Entity.home: Vec3? = "Entity.home"
+// How far from home it may stray, in blocks: 0 for one with no home.
+host let Entity.leash: int = "guest:entity.leash"
+// Give the creature a home at a place, `leash` blocks (1 to 1024) of wandering about
+// it, or take its home away with `none`. Saved with it. Made when the run succeeds.
+// Another mod's creature needs the mod's `mod.toml` to ask for `entity.others`;
+// without it the run fails at the call. Server code's.
+host fn Entity.set_home(at: Vec3?, leash: int = 16) = "Entity.set_home"
+// Walk the creature to within a block of `goal` by navigation, at `speed` (more than 0,
+// at most 1) of its walking speed; `none` stops a walk. It walks until it is there or
+// the way is shut, and `home` and `position` say where it got to. A brain moves its
+// own creature again at its next think. Another mod's creature needs `entity.others`.
+host fn Entity.walk_to(goal: Vec3?, speed: float = 1.0) = "Entity.walk_to"
+// Run a placed spawner (the entity is the spawner) as its logic inputs do. Another
+// mod's spawner needs `entity.others`.
+host fn Entity.run_spawner(run: SpawnerRun) = "Entity.control_spawner"
+// Change a placed spawner's settings: at most `max_alive` of its creatures alive (1
+// or more), a spawn every `every`, a leash of `leash` blocks. One not given keeps the
+// spawner's own. A number past what a spawner holds (65,535) is its most.
+host fn Entity.configure_spawner(max_alive: int? = none, every: time? = none, leash: int? = none) = "guest:entity.configure_spawner"
+
+// The players whose machines draw the place, or anything within `within` of it,
+// however far off and whichever way they look: who would see a thing appear or vanish
+// there. In the order they joined. One of the tick's 64 searches.
+host fn World.watchers(at: Vec3, within: distance = 0m) -> [Player] = "World.watchers"
+// The players who see the place: drawing it, looking its way (within their view cone,
+// or `cone` across when given) and nothing solid between their eyes and it. A search,
+// and each player's line of sight is navigation work, a block a block.
+host fn World.seen_by(at: Vec3, cone: angle? = none) -> [Player] = "World.seen_by"
+
+// A game rule's value in the world, by its key (`"game:wanderers"`): the engine's or
+// any mod's, as `/gamerule` shows it. A rule of another kind, or a key no data
+// declares, reads as false, 0, 0.0 or "" (an int rule reads as a float too; a key or
+// one of an enum's words reads as text).
+host fn World.rule_on(key: string) -> bool = "guest:world.rule_on"
+host fn World.rule_int(key: string) -> int = "guest:world.rule_int"
+host fn World.rule_float(key: string) -> float = "guest:world.rule_float"
+host fn World.rule_text(key: string) -> string = "guest:world.rule_text"
+// Set one of the mod's own game rules (a key in its namespace, declared in its
+// `data/game-rules/`) in the world, when the run succeeds, as `/gamerule` would: every
+// player's machine hears it. Another mod's rules and the engine's are `/gamerule`'s
+// alone. A key not the mod's, one no data declares, or a value its declaration refuses
+// fails the run. An operator allows a mod that sets rules when they install it.
+host fn World.set_rule_on(key: string, to: bool) = "guest:world.set_rule_on"
+host fn World.set_rule_int(key: string, to: int) = "guest:world.set_rule_int"
+host fn World.set_rule_float(key: string, to: float) = "guest:world.set_rule_float"
+host fn World.set_rule_text(key: string, to: string) = "guest:world.set_rule_text"
+// Put one of the mod's own rules back to its declared default, when the run succeeds.
+host fn World.reset_rule(key: string) = "World.reset_rule"

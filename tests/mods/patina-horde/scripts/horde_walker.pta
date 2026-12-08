@@ -1,16 +1,11 @@
 // A walker of a horde ring: given to each walker the ring spawns, naming the ring
 // (the player's body) it belongs to. Its death frees its place in that ring.
 //
-// A walker nobody is near any more goes, as the engine's ambient creatures go once
-// no player's client draws them: the walkers of a player who left don't stay in an
-// empty world.
+// A walker no player's machine draws any more goes, as the engine's ambient
+// creatures go: the walkers of a player who left don't stay in an empty world.
 
 component HordeWalker {
     needs vitals: Vitals
-
-    // How near a player must be for the walker to stay: the engine asks whether a
-    // client draws its region, which a script can't (the port's friction F9).
-    let watched_within = 96m
 
     // The ring that spawned it: the original's `SpawnOrigin.attributed`.
     sync var ring: Entity? = none
@@ -20,11 +15,8 @@ component HordeWalker {
     }
 
     on every 1s {
-        for p in world.players {
-            if (p.position - entity.position).length <= watched_within {
-                return
-            }
+        if world.watchers(at: entity.position).count == 0 {
+            entity.despawn()
         }
-        entity.despawn()
     }
 }

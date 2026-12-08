@@ -186,7 +186,11 @@ fn the_coin_mod_and_the_towers_are_as_they_were() {
     // `unit`, `load_form`, `authority`) and the names section the core's entries
     // (`patina.task.start`, `patina.query.unit.`): the coin 2 bytes more, the towers 17
     // fewer.
-    assert_eq!((coin, towers), (33_793, 72_403));
+    // Mod reach batch 1 (stage 27, 2026-12-08; 72,403 before): every spawn writes its
+    // category (a none when it names none) after its owner, the engine's
+    // `SpawnArchetype.category`: the towers, which spawn, 28 bytes more; the coin
+    // spawns nothing.
+    assert_eq!((coin, towers), (33_793, 72_431));
 }
 
 /// E13 (feature `player_lookup`): a mod built against an engine that finds one

@@ -36,6 +36,9 @@ pub fn kind_of_folder(folder: &str) -> Option<&'static str> {
         // A block trait a pack declares (`Trait(id: "base:liquid", …)`): what a
         // brush asks a block [rung 16].
         "block_traits" => "trait",
+        // A spawn category a pack declares (`SpawnCategory(id: "game:horde", …)`):
+        // what `world.spawn(…, category:)` joins [stage 27: mod reach].
+        "spawn_categories" => "spawn_category",
         _ => return None,
     })
 }

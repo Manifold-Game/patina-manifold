@@ -454,6 +454,9 @@ pub enum Lowering {
     /// The entity ops the contract offered that scripts could not reach: a stat's
     /// base and modifiers, a revival, presentation fields [stage 26: mod reach, D2].
     ReachOp(crate::reach_ops::ReachOp),
+    /// Where a creature can stand and go, its home, who draws or sees a place, and
+    /// game rules [stage 27: mod reach, batch 1].
+    Nav(crate::reach_nav::NavCall),
     /// `input.held(@a)` (`value` false) and `input.value(@a)`: in server and
     /// predicted code the body's played input, `entity.input-held`/`input-value`
     /// (`func`); in client code this machine's action states
@@ -949,6 +952,11 @@ fn guest_reads(target: &str, read_mode: &dyn Fn(&str) -> bool) -> bool {
         t if crate::reach::ReachCall::of_target(t).is_some() => {
             crate::reach::ReachCall::of_target(t)
                 .expect("one of the reach's calls")
+                .reads(read_mode)
+        }
+        t if crate::reach_nav::NavCall::of_target(t).is_some() => {
+            crate::reach_nav::NavCall::of_target(t)
+                .expect("one of the navigation calls")
                 .reads(read_mode)
         }
         "guest:player.realm" => {
@@ -1485,6 +1493,9 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
             ),
             Some(t) if crate::reach::ReachCall::of_target(t).is_some() => Lowering::Reach(
                 crate::reach::ReachCall::of_target(t).expect("one of the reach's calls"),
+            ),
+            Some(t) if crate::reach_nav::NavCall::of_target(t).is_some() => Lowering::Nav(
+                crate::reach_nav::NavCall::of_target(t).expect("one of the navigation calls"),
             ),
             Some(t) if crate::reach_ops::OpCall::of_target(t).is_some() => {
                 let call = crate::reach_ops::OpCall::of_target(t).expect("one of the reach's ops");

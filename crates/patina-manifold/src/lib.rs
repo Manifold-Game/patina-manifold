@@ -50,6 +50,7 @@ pub mod perms;
 pub mod predicted;
 pub mod protect;
 pub mod reach;
+pub mod reach_nav;
 pub mod reach_ops;
 pub mod requests;
 pub mod ron;

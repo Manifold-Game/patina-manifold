@@ -111,6 +111,16 @@ place any player's look takes in (`p.look`, the crew's 110 degrees from an eye 1
 and spawns each walker facing its player (`world.spawn(…, facing:)`). F3 is the first of
 that stage's planned bindings; F5, F6 and F9 are class A, new engine reach.
 
+Mod reach batch 1 (stage 27) closed F3, F5, F6 and F9 and most of F4: the ring finds
+standing room with `world.nearest_standable(drawn, for: walker)`, asks the engine who sees
+a place (`world.seen_by`, the crew's view cone and a voxel ray) in place of its own cone
+test, spawns into its spawn category (`category: @patina-horde:horde`) and homes each
+walker where it appeared with the original's 48-block leash (`set_home`); the walker goes
+once `world.watchers` says no client draws it. A script reads game rules
+(`world.rule_on`, …) too. What is left of F4: a spawn past a category's cap fails the run,
+and a script can't ask a category's room first, so the port's category sets caps over its
+own `max_alive`.
+
 F9 was found by the tests, not by reading: the first run of the leave scenario had the
 original's walkers gone and the port's still standing. The port then learned the rule.
 

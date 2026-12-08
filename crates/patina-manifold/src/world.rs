@@ -79,12 +79,14 @@ pub const SPAWN_OWNED: &str = "patina.host.spawn.owned";
 /// a further `.<component>.<mask>` for each further component [TIER-2 D6; reach;
 /// the owner's decision 7, 2026-12-04].
 pub const SPAWN_WITH: &str = "patina.host.spawn_with.";
-/// [`SPAWN_OWNED`] that also names the way the entity faces and its prefab's variant:
-/// `(key, len, x, y, z, owner: Player?, facing, variant: string?) -> (handle, lasting
-/// id)`. A spawn that names neither has the code it always had [stage 26: mod reach].
+/// [`SPAWN_OWNED`] that also names the way the entity faces, its prefab's variant and
+/// the spawn category it joins: `(key, len, x, y, z, owner: Player?, facing, variant:
+/// string?, category: SpawnCategory?) -> (handle, lasting id)`. A spawn that names
+/// none of them has the code it always had [stage 26: mod reach; the category, stage
+/// 27].
 pub const SPAWN_POSED: &str = "patina.host.spawn.posed";
-/// [`SPAWN_WITH`] with a facing and a variant, after the owner, as [`SPAWN_POSED`]
-/// takes them.
+/// [`SPAWN_WITH`] with a facing, a variant and a category, after the owner, as
+/// [`SPAWN_POSED`] takes them.
 pub const SPAWN_POSED_WITH: &str = "patina.host.spawn_posed_with.";
 
 /// The spawn-with function for components `groups`, each its index and the mask
@@ -2180,8 +2182,10 @@ impl Glue<'_> {
     }
 
     /// [`SPAWN_POSED`]: [`SPAWN_OWNED`] that also turns the entity to `facing` (the
-    /// engine's yaw, as `entity.yaw` reads it) and picks its prefab's `variant`
-    /// [stage 26: mod reach, D1].
+    /// engine's yaw, as `entity.yaw` reads it), picks its prefab's `variant` [stage
+    /// 26: mod reach, D1] and has it join spawn category `category`, whose caps the
+    /// engine checks at the call and whose census and despawn bands it joins [stage
+    /// 27: mod reach, batch 1].
     pub(crate) fn spawn_posed_fn(&self, m: &mut Module) -> Result<Function, String> {
         self.spawn_body(m, true, true, None)
     }
@@ -2233,9 +2237,37 @@ impl Glue<'_> {
         b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
     }
 
+    /// A spawn's category at `p` (moved past it): a posed spawn's when one is named
+    /// (`Some`, then its key after its length, parameters 15 to 17), else none.
+    fn spawn_category(b: &mut FnBuilder, p: Local, posed: bool) {
+        if !posed {
+            b.store(MemTy::U8, l(p), 0, i32c(0));
+            b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
+            return;
+        }
+        let (named, key, len) = (b.param(15), b.param(16), b.param(17));
+        b.store(MemTy::U8, l(p), 0, l(named));
+        b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(1)));
+        b.if_(l(named), |b| {
+            let wide = b.un(UnOp::ExtendU, ValTy::I32, l(len));
+            let next = b.call_fn(
+                patina_link::codec::VARINT_WRITE,
+                vec![l(p), l(wide)],
+                &[ValTy::I32],
+            )[0];
+            b.assign(p, Expr::Op(l(next)));
+            b.emit(Inst::Copy {
+                dst: l(p),
+                src: l(key),
+                len: l(len),
+            });
+            b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), l(len)));
+        });
+    }
+
     /// A spawn's function: `owned` takes a `Player?` after the place, `posed` (only
-    /// with `owned`) a facing and a `string?` variant after it, and `with` the given
-    /// vars after those.
+    /// with `owned`) a facing, a `string?` variant and a `SpawnCategory?` after it,
+    /// and `with` the given vars after those.
     fn spawn_body(
         &self,
         m: &mut Module,
@@ -2274,10 +2306,11 @@ impl Glue<'_> {
             }
             false => None,
         };
-        // The facing (an angle, radians) and the variant (whether one is named, then
-        // its key).
+        // The facing (an angle, radians), the variant and the category (each whether
+        // one is named, then its key).
         if posed {
             params.extend([ValTy::F64, ValTy::I32, ValTy::I32, ValTy::I32]);
+            params.extend([ValTy::I32, ValTy::I32, ValTy::I32]);
         }
         // The given vars' values, each var's flat values in turn, component by
         // component.
@@ -2350,7 +2383,7 @@ impl Glue<'_> {
         // writes it back. Its settings are the prefab's data.
         let mut starts: Vec<PartStart> = Vec::new();
         let extra = b.set(ValTy::I32, Expr::Op(i32c(0)));
-        let mut k = if posed { 15 } else { 11 };
+        let mut k = if posed { 18 } else { 11 };
         for ((fr, _, _), given) in components.iter().zip(&given) {
             let frame = b.call_fn(
                 patina_link::frames::NEW,
@@ -2443,8 +2476,10 @@ impl Glue<'_> {
             _ => {
                 let size = b.bin32(BinOp::Add, l(extra), i32c(120 + 5));
                 if posed {
-                    let named = b.bin32(BinOp::Add, l(b.param(14)), i32c(5));
-                    b.assign(size, Expr::Bin(BinOp::Add, ValTy::I32, l(size), l(named)));
+                    for len in [b.param(14), b.param(17)] {
+                        let named = b.bin32(BinOp::Add, l(len), i32c(5));
+                        b.assign(size, Expr::Bin(BinOp::Add, ValTy::I32, l(size), l(named)));
+                    }
                 }
                 b.call_fn(
                     patina_ir::runtime::ALLOC,
@@ -2493,6 +2528,8 @@ impl Glue<'_> {
                 b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), i32c(17)));
             });
         }
+        // The spawn category: a posed spawn's when one is named, else none.
+        Self::spawn_category(&mut b, p, posed);
         // `set: Vec<StartValue { component, bytes }>`: each part's key, then its
         // bytes, each after its length [TIER-2 D6].
         if with.is_some() {
