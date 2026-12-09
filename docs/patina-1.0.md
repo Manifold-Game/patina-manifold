@@ -223,9 +223,9 @@ line numbers in this file are from before decisions.md grew; the audits cite cur
   runs skip while it waits.
 - [x] `wait first` with `at_most:`, event arms and several call arms (O4, dec:527-535).
   lang-core-3 (I4): `wait until …, at_most:`, several call arms, event waits and event
-  arms (I4c, on engine E1 `task_event_waits`); another mod's events and a placed
-  thing's are not waited for: P0820's refusal closes O4 for 1.0 (the owner's decision,
-  2026-12-04).
+  arms (I4c, on engine E1 `task_event_waits`); a placed thing's events are not waited
+  for: P0820's refusal closes O4 for 1.0 (the owner's decision, 2026-12-04). Another
+  mod's `pub` events are, since stage 36 (2026-12-08), on the engine's crossmod-1 E1 wake.
 - [x] `wait until` rechecked only when what it reads changes (T6, dec:521-524).
   lang-core-3 (I5): over its component's own vars and settings, on engine E2
   (`task_watch_same_tick`); any other read, or a race, checked each tick.

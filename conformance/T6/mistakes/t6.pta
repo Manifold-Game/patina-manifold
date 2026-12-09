@@ -1,14 +1,17 @@
-// T6, as decisions.md has it now: waiting for another mod's component's event (base's
-// Hinge) is refused (P0820); a handler hears it and a task waits `until` a var.
+// T6, as decisions.md has it now: a placed thing's event (a `let` setting naming a
+// component) is heard by a handler, not waited for (P0820); a task waits `until` a var
+// the handler sets.
 
-component Runner {
-    needs hinge: Hinge
-    sync var swung = false
+component Listing {
+    pub event bought(buyer: Player)
+}
 
-    on load { start watch() }
+component Stall {
+    let listing: Listing
+    var sold = 0
 
     fn watch() {
-        wait hinge.opened
-        swung = true
+        wait listing.bought
+        sold += 1
     }
 }

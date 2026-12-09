@@ -1182,17 +1182,31 @@ owner, 2026-11-20, accepting the provisional call]:
 - **`wait e` waits for** the component's own event (`wait opened`), a needed component's
   (`wait hinge.opened`), a component's on an entity value (`wait foe.Health.died`, with
   `foe: Entity with Health`), or a needed `PathFollower`'s `arrived` [built 2026-11-20
-  (lang-core-3c, I4c), on the engine's `task_event_waits`]. One value comes as itself,
+  (lang-core-3c, I4c), on the engine's `task_event_waits`]; the components the mod's own
+  or a dependency's (below). One value comes as itself,
   several as a struct of the event's named values. An engine without the feature doesn't
   link a mod that waits for an event, and the error names the feature. <!-- proof: test crates/db-tests/tests/lang_core_3.rs::an_event_wait_gives_the_event_s_values; test crates/db-tests/tests/lang_core_3.rs::an_event_wait_pauses_on_the_event_and_reads_it_with_its_decoder; test crates/db-tests/tests/lang_core_3.rs::an_event_wait_needs_an_engine_that_wakes_a_task_on_one; test e2e/manifold/tests/lang_core_3_events.rs::a_task_waits_for_events_and_gets_their_values -->
-- **Refused with words (P0820)**: waiting for another mod's component's event, for a host
-  event other than `PathFollower.arrived`, and from a block's code, which has no entity the
-  event is about. A placed thing's event (`wait listing.bought`) isn't waited for either,
-  and a brain's task is refused by its hook rule (P0492).
-  This refusal is O4's last part for 1.0: `wait` on another mod's `pub` event or a placed
-  thing's event stays refused with P0820's words, and O4 is closed [the owner's decision,
-  2026-12-04]. Handlers hear both (`on hinge.opened`, `on listing.bought`); a task that
-  needs one sets a var there and waits `until` it. <!-- proof: test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_dependencys_event; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_host_event_other_than_arrived; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_in_a_blocks_code; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_placed_things_event; test crates/db-tests/tests/error_codes.rs::p0492_a_brains_task_waiting_for_an_event; error P0820; error P0492; ladder conformance/T6 -->
+- **A dependency's `pub` event is waited for as the mod's own**: of a need (`wait
+  hinge.opened`, `hinge: Hinge` of a mod it depends on), of that mod's component on an
+  entity value (`wait d.Hinge.opened`), alone or as an arm of `wait first`, with
+  `at_most:` [built 2026-12-08 (stage 36), the owner's request of 2026-12-08 to close every
+  loose end before playtesting]. The paused call pauses on the raise's key in the
+  dependency's namespace (`base:hinge.opened`), as a handler of it hears it [K2b], and
+  the engine wakes it on the dependency's raise as it hands the raise to the dependent's
+  handlers (`tasks.pause-on`, crossmod-1 E1): only a `pub` event, of a mod this one lists
+  as a dependency. The wait is the engine's own task record, saved with its entity, in
+  the authoritative tick, as a wait for the mod's own event is; it hears what is raised
+  after it began, at the next tick's recheck point. A dependency's private event is no
+  event the mod can name. <!-- proof: test crates/db-tests/tests/mod_event_waits.rs::a_wait_for_a_dependencys_event_pauses_on_its_raise; test crates/db-tests/tests/mod_event_waits.rs::a_task_waits_for_a_dependencys_event_and_gets_its_value; test crates/db-tests/tests/mod_event_waits.rs::a_dependencys_private_event_is_not_waited_for; test e2e/manifold/tests/mod_event_waits.rs::a_task_waits_for_another_mods_event; ladder conformance/T6 -->
+- **Refused with words (P0820)**: waiting for a host event other than
+  `PathFollower.arrived`, and from a block's code, which has no entity the event is about.
+  A placed thing's event (`wait listing.bought`) isn't waited for either, and a brain's
+  task is refused by its hook rule (P0492).
+  This refusal is O4's last part for 1.0: `wait` on a placed thing's event stays refused
+  with P0820's words, and O4 is closed [the owner's decision, 2026-12-04; another mod's
+  `pub` event, refused by that decision too, is waited for since stage 36, above]. A
+  handler hears it (`on listing.bought`); a task that needs one sets a var there and
+  waits `until` it. <!-- proof: test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_host_event_other_than_arrived; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_in_a_blocks_code; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_placed_things_event; test crates/db-tests/tests/error_codes.rs::p0492_a_brains_task_waiting_for_an_event; error P0820; error P0492; ladder conformance/T6 -->
 
 ## Timers
 
@@ -2898,9 +2912,10 @@ with its alternative]:
 - **A component may `needs` a dependency's `pub` component** (`needs hinge: Hinge`): its
   runs go only where the entity carries both; `hinge.toggle()` calls the dependency's
   `pub fn` on the same entity through the host, with a mod call's checks; `on
-  hinge.opened` hears its `pub event`. Client code and a block can't yet (P0223), nor can
-  a wait for such an event (P0820). The alternative: a dependency's component reached
-  only on an entity value, as before (`entity.Hinge.toggle()`). <!-- proof: test crates/db-tests/tests/x4_calls.rs::a_component_needs_a_dependencys_and_hears_its_event; test e2e/manifold/tests/needs_across_mods.rs::a_component_needs_another_mods_and_hears_its_event; test crates/db-tests/tests/x4_calls.rs::client_code_needs_only_its_own_mods; error P0223; test crates/db-tests/tests/error_codes.rs::p0820_a_wait_for_a_dependencys_event; error P0820; test crates/db-tests/tests/proofs_d_crossmod.rs::a_block_is_refused_a_dependencys_component -->
+  hinge.opened` hears its `pub event`, and `wait hinge.opened` waits for it (stage 36,
+  under Loops). Client code and a block can't yet (P0223). The alternative: a
+  dependency's component reached only on an entity value, as before
+  (`entity.Hinge.toggle()`). <!-- proof: test crates/db-tests/tests/x4_calls.rs::a_component_needs_a_dependencys_and_hears_its_event; test e2e/manifold/tests/needs_across_mods.rs::a_component_needs_another_mods_and_hears_its_event; test crates/db-tests/tests/x4_calls.rs::client_code_needs_only_its_own_mods; error P0223; test crates/db-tests/tests/mod_event_waits.rs::a_wait_for_a_dependencys_event_pauses_on_its_raise; test crates/db-tests/tests/proofs_d_crossmod.rs::a_block_is_refused_a_dependencys_component -->
 - **A `pub component` is on its mod's surface with its `pub event`s**, even with no
   `pub fn`, so `with Hinge` names it. <!-- proof: test crates/db-tests/tests/x4_calls.rs::a_pub_component_and_its_pub_events_are_on_the_surface -->
 - **The base library's packs are what the examples build on**: the ladder and the

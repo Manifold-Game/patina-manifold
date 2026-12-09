@@ -1045,10 +1045,12 @@ A `string` is for keys and ids; `text` is for players, and has none of these.
   wait began is not seen.
 - An event arm of `wait first` (`door.opened => …`) wins when the event comes; its
   values are not given to the arm: `let x = wait door.opened` reads them.
-- Not built: waiting for another mod's component's events, for a placed thing's
-  (`wait listing.bought`), or for a host event other than `PathFollower.arrived`. A
-  block's code and a brain's task can't wait for an event. Another mod's, another host
-  event's and a block's are P0820, and a brain's task's is P0492. A race over a call that
+- Another mod's component's `pub` event is waited for as the mod's own, of a need or on
+  an entity value (stage 36): the engine wakes the paused call on the dependency's raise.
+- Not built: waiting for a placed thing's event (`wait listing.bought`), or for a host
+  event other than `PathFollower.arrived`. A block's code and a brain's task can't wait
+  for an event. A placed thing's, another host event's and a block's are P0820, and a
+  brain's task's is P0492. A race over a call that
   waits for an event is looked at every tick. An engine without `task_event_waits`
   doesn't build code that waits for one.
 

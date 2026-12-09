@@ -65,6 +65,11 @@ It waits for:
   `foe: Entity with Door`;
 - a needed `PathFollower`'s `arrived`: `wait mover.arrived`.
 
+The component may be another mod's, one this mod lists as a dependency: its `pub` events
+are waited for as the mod's own (`wait hinge.opened` of `needs hinge: Hinge`, or
+`wait d.Hinge.opened`). The engine wakes the paused call on that mod's raise as it hands
+the raise to this mod's handlers.
+
 On an entity value the wait gives an optional, `none` when the entity goes away first.
 With `at_most:` it gives `none` when the time runs out. For an event with no values,
 either gives a `bool`: `true` if the event came. An event raised before the wait began
@@ -97,10 +102,9 @@ component Porter {
 }
 ```
 
-Waiting for another mod's component's events, for a placed thing's event
-(`wait listing.bought`), for a host event other than `PathFollower.arrived`, or from a
-block's code is refused (P0820): a handler hears each (`on listing.bought`), and a task
-that needs one waits `until` a var the handler sets. A brain's
+Waiting for a placed thing's event (`wait listing.bought`), for a host event other than
+`PathFollower.arrived`, or from a block's code is refused (P0820): a handler hears each
+(`on listing.bought`), and a task that needs one waits `until` a var the handler sets. A brain's
 task can't wait for an event (P0492). A mod that waits for an event needs an engine with `task_event_waits`, or it
 doesn't build.
 

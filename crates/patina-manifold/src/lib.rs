@@ -628,6 +628,10 @@ impl Backend {
             "this engine's host description lists no brain hook tables (`exports.brain_hooks`: E10, E12)",
         )?;
         let mut prelude = bindings::prelude(&hooks.fail_codes, &bundle.description.surface);
+        // A wait for a dependency's `pub` event pauses on the raise as the dependency
+        // keys it: the engine wakes the paused call itself, as it hands the raise to
+        // the dependent's handlers (`tasks.pause-on`, crossmod-1 E1) [stage 36].
+        prelude.limits.mod_event_waits = patina_sema::limits::ModEventWaits::Raised;
         let resolved = bindings::resolve(&bundle, &prelude)?;
         // The engine translates text on each reader's machine: a text value is its
         // message (`LocalizedText`) [C11; screens-text-1].
@@ -2730,7 +2734,7 @@ impl Backend {
                 for f in glue.event_runtime(&mut m, state) {
                     glue::add_once(&mut m, f);
                 }
-                for f in glue.event_decoders(&m, input.units)? {
+                for f in glue.event_decoders(&m, input.units, input.foreign, input.prelude)? {
                     glue::add_once(&mut m, f);
                 }
             }

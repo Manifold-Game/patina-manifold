@@ -20,8 +20,6 @@ struct Mod<'a> {
     /// Block definitions (path under `assets/`, text).
     blocks: &'a [(&'a str, &'a str)],
     ledger: &'a str,
-    /// The surfaces of the mod's dependencies.
-    deps: Vec<patina_sema::Interface>,
 }
 
 /// Every error of `m`'s build: its code, line and the words it is at.
@@ -47,7 +45,6 @@ fn errors(m: Mod<'_>) -> Option<Vec<(&'static str, u32, String)>> {
     }
     patina_manifold::brain_defs::add_engine_kinds(&mut known);
     db.set_assets(known);
-    db.set_interfaces(m.deps);
     db.set_file("scripts/p.pta", m.script.to_string());
     let ledger = ShapeLedger::parse(m.ledger).expect("the ledger reads");
     let b = db.build("game", &ledger);
@@ -241,54 +238,6 @@ fn p0820_a_wait_in_a_blocks_code() {
         "P0820",
         5,
         "rung",
-    );
-}
-
-/// Another mod's component's event is raised under its own key, which a wait doesn't
-/// name: a needed dependency's `pub event` is heard by a handler, not waited for.
-#[test]
-fn p0820_a_wait_for_a_dependencys_event() {
-    let Some(backend) = backend() else { return };
-    let mut db = Db::new(backend.clone());
-    db.set_assets(assets());
-    db.set_file(
-        "scripts/doors.pta",
-        "pub component Hinge {
-    var open = false
-    pub event opened
-    pub fn toggle() {
-        open = !open
-        if open { emit opened }
-    }
-}
-"
-        .to_string(),
-    );
-    let b = db.build("doors", &Default::default());
-    assert!(
-        !b.diagnostics.iter().any(|d| d.is_error()),
-        "the door mod builds"
-    );
-    let surface = db.interface("doors");
-    let src = "component Runner {
-    needs hinge: Hinge
-    var swung = false
-
-    fn watch() {
-        wait hinge.opened
-        swung = true
-    }
-}
-";
-    fails(
-        Mod {
-            script: src,
-            deps: vec![surface],
-            ..Mod::default()
-        },
-        "P0820",
-        6,
-        "hinge.opened",
     );
 }
 

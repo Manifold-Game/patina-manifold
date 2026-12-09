@@ -1,7 +1,7 @@
 {
-  "line": 11,
-  "token": "hinge.opened",
-  "message": "waiting for an event of `Hinge`, another mod's component, isn't built in this compiler",
-  "help": "hear it with a handler instead: `on …`",
+  "line": 14,
+  "token": "listing.bought",
+  "message": "waiting for an event of `listing`, a placed thing, isn't built in this compiler",
+  "help": "hear it with a handler instead: `on listing.bought`, and wait `until` a var it sets",
   "fix": ""
 }

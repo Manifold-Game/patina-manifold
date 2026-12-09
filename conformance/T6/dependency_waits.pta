@@ -1,0 +1,20 @@
+// T6, as decisions.md has it now: a wait hears another mod's component's `pub` event
+// (base's Hinge) as it hears the mod's own, of a need here, alone and as an arm of
+// `wait first` [stage 36].
+
+component HingeWatcher {
+    needs hinge: Hinge
+    sync var swung = false
+
+    on load { start watch() }
+
+    fn watch() {
+        wait hinge.opened
+        swung = true
+        let shut = wait first {
+            hinge.closed => true
+            30s => false
+        }
+        swung = !shut
+    }
+}

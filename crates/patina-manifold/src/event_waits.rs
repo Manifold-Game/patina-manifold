@@ -1,6 +1,9 @@
 //! Paused calls that wait for an event (lang-core-3 I4c, on the engine's E1,
 //! `tasks.pause-on`, host feature `task_event_waits`): `wait mover.arrived`,
-//! `wait foe.Health.died`, and an event arm of `wait first`.
+//! `wait foe.Health.died`, and an event arm of `wait first`. A dependency's `pub`
+//! event is waited for as the mod's own, under the key its raise has in the
+//! dependency's namespace: the engine wakes a dependent's paused call on it as it
+//! hands it to the dependent's handlers (crossmod-1 E1) [stage 36].
 //!
 //! In a mod whose code waits for an event ([`Glue::events`]) the task state of
 //! [`crate::tasks`] has more after its 56 bytes:
@@ -277,12 +280,15 @@ impl Glue<'_> {
 
     /// The decoders of the events the mod's code waits for
     /// ([`task_rt::EVENT_TAKE`], each by the name after it): a raise's values read
-    /// as its handlers read them ([`patina_link::wire::decode`]); `PathFollower.arrived`,
-    /// whether the entity event is a `PathDone` that arrived.
+    /// as its handlers read them ([`patina_link::wire::decode`]), the mod's own or a
+    /// dependency's (`foreign`); `PathFollower.arrived`, whether the entity event is
+    /// a `PathDone` that arrived.
     pub fn event_decoders(
         &self,
         m: &Module,
         components: &[UnitSig],
+        foreign: &[UnitSig],
+        prelude: &patina_sema::HostPrelude,
     ) -> Result<Vec<Function>, String> {
         let mut names = std::collections::BTreeSet::new();
         for f in &m.functions {
@@ -296,7 +302,7 @@ impl Glue<'_> {
                 out.push(self.arrived_decoder(&name, &mut skips)?);
                 continue;
             }
-            let values = self.raise_values(decoder, components)?;
+            let values = self.raise_values(decoder, components, foreign, prelude)?;
             let mut results = vec![ValTy::I32];
             for t in &values {
                 results.extend(patina_ir::lower::flat(*t));
@@ -319,23 +325,33 @@ impl Glue<'_> {
         Ok(out)
     }
 
-    /// The values of the mod's event `<namespace>:<component>.<event>` (the namespace
-    /// it keys what it declares in [K1]), in order.
+    /// The values of event `<namespace>:<component>.<event>`, in order: the mod's
+    /// own (the namespace it keys what it declares in [K1]), or a dependency's,
+    /// keyed in its namespace as it raises it [K2b; stage 36].
     fn raise_values(
         &self,
         decoder: &str,
         components: &[UnitSig],
+        foreign: &[UnitSig],
+        prelude: &patina_sema::HostPrelude,
     ) -> Result<Vec<patina_sema::Ty>, String> {
-        let own = format!("{}:", self.key_ns);
-        let rest = decoder
-            .strip_prefix(&own)
-            .ok_or_else(|| format!("an event of another mod is waited for: `{decoder}`"))?;
+        let (ns, rest) = decoder
+            .split_once(':')
+            .ok_or_else(|| format!("an event's name without its namespace: `{decoder}`"))?;
         let (comp, event) = rest
             .split_once('.')
             .ok_or_else(|| format!("an event's name without its component: `{decoder}`"))?;
+        let raises = |c: &&UnitSig| {
+            crate::decls::snake(&c.name) == comp
+                && match c.foreign.as_deref() {
+                    None => ns == self.key_ns,
+                    Some(module) => prelude.key_ns(module) == ns,
+                }
+        };
         let c = components
             .iter()
-            .find(|c| c.foreign.is_none() && crate::decls::snake(&c.name) == comp)
+            .chain(foreign)
+            .find(raises)
             .ok_or_else(|| format!("no component raises `{decoder}`"))?;
         let e = c
             .events

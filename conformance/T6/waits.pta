@@ -1,9 +1,9 @@
 // T6: `wait until` pauses until a condition holds; `wait <event>` gives back its values (none if the thing went away); `at_most:` sets a time limit (a bool for `until`, none on time out for an event). Written out whole from examples/decisions/T6/01-wait-until-and-wait-for-an-event.decided.pta.
 // decisions.md since the sketch: `wait` hears the component's own events, a needed
-// component's, and a component's on an entity value, of the mod's own components;
-// another mod's component's event stays refused (P0820, O4 closed 2026-12-04; see
-// mistakes/t6.pta). So `Health` here is this mod's own, as the sketch's
-// `foe.Health.died` and `health.hurt` read it.
+// component's, and a component's on an entity value, of the mod's own components and
+// of another mod's `pub` ones (dependency_waits.pta, stage 36); a placed thing's stays
+// refused (P0820; see mistakes/t6.pta). `Health` here is this mod's own, as the
+// sketch's `foe.Health.died` and `health.hurt` read it.
 
 component Health {
     pub var current = 20.0
