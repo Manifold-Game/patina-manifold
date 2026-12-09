@@ -139,3 +139,12 @@ had memory for. To step through the engine in a debugger, build with
 `CARGO_PROFILE_DEV_DEBUG=full` (a full rebuild, in a target folder of its own).
 
 The first build compiles a large part of the engine; later ones are incremental.
+
+The tests of the base library's packs (`base_traits`, `base_logic`, `base_coins` and the
+rest) load the base checkout linked at `base/` at the top of this repository (or
+`PATINA_MANIFOLD_BASE`), each pack with code by its committed component. A component
+built against an older engine contract is refused at boot ("built against a shape of
+payload `entity-op` this engine does not read ... rebuild it against this engine's
+contract"). `./rebuild-base.sh` rebuilds every base pack with code for the linked engine,
+in place, with this repository's compiler (`./rebuild-base.sh base-logic` only that one);
+commit the components on a base branch that names the engine they were built for.

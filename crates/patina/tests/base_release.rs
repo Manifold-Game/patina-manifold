@@ -1,18 +1,31 @@
-//! A tool, not a check (ignored): release every base pack that holds code, in place,
-//! in the linked manifold-base checkout (`PATINA_MANIFOLD_BASE`, or `base/` at the top
-//! of this repository): its release build (no drafts) written to its `[package] wasm`,
-//! and its shape ledger (`.patina/shapes.txt`) with the release's rows (D09;
-//! base-lib-1 Q2, Q3: a base version bump is a release, and the ledger is committed with
-//! it). The archive a packer writes is the component, copied, then removed (base ignores
-//! `*.mod`): cargo-mod's parity gate is base's release step once its engine pin has
-//! Patina's host (L2).
+//! Tools, not checks (ignored), on the linked manifold-base checkout
+//! (`PATINA_MANIFOLD_BASE`, or `base/` at the top of this repository) and the linked
+//! engine (`PATINA_MANIFOLD_ENGINE`, or `engine/`):
+//!
+//! - **Release** every base pack that holds code, in place: its release build (no
+//!   drafts) written to its `[package] wasm`, and its shape ledger
+//!   (`.patina/shapes.txt`) with the release's rows (D09; base-lib-1 Q2, Q3: a base
+//!   version bump is a release, and the ledger is committed with it). The archive a
+//!   packer writes is the component, copied, then removed (base ignores `*.mod`):
+//!   cargo-mod's parity gate is base's release step once its engine pin has Patina's
+//!   host (L2). A release grades the version, so a pack whose interface grew needs its
+//!   version bumped first.
+//! - **Build** every base pack that holds code, in place, for the linked engine: its
+//!   shipped build (`patina build <pack> --ship --with <each pack it needs>`) written to
+//!   its `[package] wasm` and `contract.toml`, its ledger read and never written, and
+//!   no version graded. This is what the end-to-end suite needs when the engine's
+//!   contract moves (a payload's shape, a new import) or the compiler does, and the
+//!   base checkout's committed components were built before it: the engine refuses a
+//!   component built against a contract it doesn't read. `e2e/manifold/rebuild-base.sh`
+//!   runs it.
 //!
 //! ```text
-//! PATINA_MANIFOLD_BASE=<checkout> cargo test -p patina --test base_release -- --ignored
+//! PATINA_MANIFOLD_BASE=<checkout> cargo test -p patina --test base_release release -- --ignored
+//! PATINA_MANIFOLD_BASE=<checkout> cargo test -p patina --test base_release build -- --ignored
 //! ```
 //!
-//! `PATINA_BASE_RELEASE_ONLY=base-logic,base-player` releases only the packs it names:
-//! a change to one pack's code, released without its siblings.
+//! `PATINA_BASE_RELEASE_ONLY=base-logic,base-player` releases (or builds) only the
+//! packs it names: a change to one pack's code, released without its siblings.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -114,16 +127,21 @@ fn with_of(base: &Path, pack: &str) -> Vec<PathBuf> {
     out
 }
 
-#[test]
-#[ignore = "a tool: releases the linked base checkout's code packs in place"]
-fn release_the_base_packs_that_hold_code() {
+/// The linked engine and base checkouts.
+fn checkouts() -> (PathBuf, PathBuf) {
     let engine = std::env::var_os("PATINA_MANIFOLD_ENGINE")
         .map(PathBuf::from)
         .unwrap_or_else(|| root().join("engine"));
     let base = std::env::var_os("PATINA_MANIFOLD_BASE")
         .map(PathBuf::from)
         .unwrap_or_else(|| root().join("base"));
-    let mut packs: Vec<String> = std::fs::read_dir(&base)
+    (engine, base)
+}
+
+/// The base packs that hold code (`kind = "game-module"`), by id, in name order:
+/// those `PATINA_BASE_RELEASE_ONLY` names, when it is set.
+fn code_packs(base: &Path) -> Vec<String> {
+    let mut packs: Vec<String> = std::fs::read_dir(base)
         .expect("a base checkout")
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -134,23 +152,32 @@ fn release_the_base_packs_that_hold_code() {
         let only: Vec<&str> = only.split(',').map(str::trim).collect();
         packs.retain(|p| only.contains(&p.as_str()));
     }
+    packs.retain(|id| {
+        std::fs::read_to_string(base.join(id).join("mod.toml"))
+            .is_ok_and(|toml| package_field(&toml, "kind").as_deref() == Some("game-module"))
+    });
+    packs
+}
+
+/// A session on base pack `id`, built with the packs it needs.
+fn session(engine: &Path, base: &Path, id: &str) -> Session {
+    Session::open(
+        Rc::new(RealDisk),
+        Rc::new(EngineCheckout(engine.to_path_buf())),
+        &base.join(id),
+        &with_of(base, id),
+    )
+    .unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+#[test]
+#[ignore = "a tool: releases the linked base checkout's code packs in place"]
+fn release_the_base_packs_that_hold_code() {
+    let (engine, base) = checkouts();
     let mut released = Vec::new();
-    for id in packs {
+    for id in code_packs(&base) {
         let dir = base.join(&id);
-        let Ok(toml) = std::fs::read_to_string(dir.join("mod.toml")) else {
-            continue;
-        };
-        if package_field(&toml, "kind").as_deref() != Some("game-module") {
-            continue;
-        }
-        let with = with_of(&base, &id);
-        let mut session = Session::open(
-            Rc::new(RealDisk),
-            Rc::new(EngineCheckout(engine.clone())),
-            &dir,
-            &with,
-        )
-        .unwrap_or_else(|e| panic!("{id}: {e}"));
+        let mut session = session(&engine, &base, &id);
         let sdk =
             patina::publish::track_of(&session.db.backend.bundle().description.contract_version)
                 .expect("the host bundle names an SDK track");
@@ -176,6 +203,35 @@ fn release_the_base_packs_that_hold_code() {
     }
     eprintln!("released: {released:?}");
     assert!(!released.is_empty(), "no base pack holds code");
+}
+
+#[test]
+#[ignore = "a tool: builds the linked base checkout's code packs in place for the linked engine"]
+fn build_the_base_packs_that_hold_code_for_the_linked_engine() {
+    let (engine, base) = checkouts();
+    let mut built = Vec::new();
+    for id in code_packs(&base) {
+        let ledger = base.join(&id).join(".patina/shapes.txt");
+        let before = std::fs::read(&ledger).ok();
+        let mut session = session(&engine, &base, &id);
+        session.ship = true;
+        let out = session
+            .build(true, false)
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        for line in out.diagnostics.iter().chain(&out.notes) {
+            eprintln!("{id}: {line}");
+        }
+        assert!(out.built, "{id} doesn't build: {}", out.summary);
+        // A build is no release: the ledger the pack committed is what it reads.
+        assert_eq!(
+            std::fs::read(&ledger).ok(),
+            before,
+            "{id}: the build wrote its ledger"
+        );
+        built.push(id);
+    }
+    eprintln!("built: {built:?}");
+    assert!(!built.is_empty(), "no base pack holds code");
 }
 
 /// Base `c9614c4`: each base pack that holds code carries its shape ledger,

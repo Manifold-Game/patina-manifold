@@ -20,6 +20,10 @@
 //!   needer in its own mod (`on lamp.power_changed(state: bool)`) and, in the fire mod,
 //!   from whatever offers `Powered` (`on Powered.power_changed(thing: Powered, state:
 //!   bool)`); the fan raises nothing (a trait's event carries its values, 2026-12-04).
+//!
+//! base-logic is loaded by its committed component in the linked base checkout: when
+//! the engine refuses to boot it (built against an older contract), `rebuild-base.sh`
+//! beside this suite rebuilds it for the linked engine (README.md).
 
 mod support;
 
