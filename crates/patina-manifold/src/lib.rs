@@ -219,6 +219,7 @@ fn data_fns(
                         || n.starts_with(patina_ir::DATA_ALL)
                         || n.starts_with(patina_ir::DATA_REVISION)
                         || n.starts_with(patina_ir::DATA_OFFER)
+                        || n.starts_with(patina_ir::TRAIT_KEY)
                         || n.starts_with(world::DATA_FIND)
                         || n.starts_with(patina_link::codec::DATA_SKIP)
                         || n.starts_with(patina_link::codec::DATA_BYTES)
@@ -295,7 +296,21 @@ fn data_fns(
             } else if let Some(t) = n.strip_prefix(patina_ir::DATA_OFFER) {
                 let t: u16 = t.parse().map_err(|_| format!("`{n}` names no trait"))?;
                 let offers = patina_ir::lower::trait_offers(prelude, t);
-                let f = patina_link::codec::data_offer_fn(t, &offers, m);
+                // Its own structs' keys too: a value of one that crossed to another
+                // mod and back names it so [stage 39].
+                let keys: Vec<String> = offers
+                    .iter()
+                    .map(|(name, _)| offers::struct_key(prelude, name))
+                    .collect();
+                let f = patina_link::codec::data_offer_fn(t, &offers, &keys, m);
+                m.functions.push(f);
+            } else if let Some(t) = n.strip_prefix(patina_ir::TRAIT_KEY) {
+                let t: u16 = t.parse().map_err(|_| format!("`{n}` names no trait"))?;
+                let known: Vec<(String, String)> = offers::struct_keys(prelude)
+                    .filter(|(_, traits, _)| traits.contains(&t))
+                    .map(|(name, _, key)| (name.to_string(), key))
+                    .collect();
+                let f = patina_link::codec::trait_key_fn(t, &known, m);
                 m.functions.push(f);
             } else if let Some(tm) = n.strip_prefix(patina_ir::DATA_CALL_STRUCT) {
                 // Another mod's struct in a trait value, called through the host
@@ -760,7 +775,14 @@ impl Backend {
     /// Link the lowered mod into its component and package ([`Packaged`]).
     pub fn link(&self, input: &LinkInput<'_>) -> Result<Linked, String> {
         let carried = host_backend::Carried::of(input);
-        patina_ir::lower::with_thing_width(input.wide_things, || self.link_in(input, &carried))
+        // A trait value crosses keyed by its struct's mod, so any mod calls through
+        // it [stage 39].
+        let longest = offers::struct_keys(input.prelude)
+            .map(|(_, _, key)| key.len())
+            .max();
+        patina_link::wire::with_keyed_traits(longest, || {
+            patina_ir::lower::with_thing_width(input.wide_things, || self.link_in(input, &carried))
+        })
     }
 
     fn link_in(
@@ -789,6 +811,7 @@ impl Backend {
             })
             .unwrap_or_default();
         decls::distinct_keys(input.units, input.conserved, &motions)?;
+        items_write_their_defaults(input)?;
         let mut m = Module::new();
         m.files = input.files.clone();
         m.host_records = input.effects.iter().map(effect_records::encode).collect();
@@ -1166,7 +1189,7 @@ impl Backend {
                 .filter(|c| {
                     c.is_attached()
                         && c.offers.iter().any(|(o, _)| *o == t)
-                        && c.func(fname).is_some()
+                        && offers::own_fn(c, fname).is_some()
                 })
                 .map(part_id)
                 .collect();
@@ -1197,7 +1220,7 @@ impl Backend {
                 if !c.is_attached() || !c.offers.iter().any(|(o, _)| *o == t) {
                     continue;
                 }
-                if let Some((fi, f)) = c.func(fname) {
+                if let Some((fi, f)) = offers::own_fn(c, fname) {
                     if !remote.contains(&(ci, fi)) {
                         remote.push((ci, fi));
                     }
@@ -1214,7 +1237,7 @@ impl Backend {
                         .block()
                         .and_then(|b| b.def.as_ref())
                         .map(|d| d.key.clone());
-                    if let (Some((_, f)), Some(key)) = (c.func(fname), key) {
+                    if let (Some((_, f)), Some(key)) = (offers::own_fn(c, fname), key) {
                         own_blocks.push((
                             blocks::block_offer_id(&key),
                             blocks::block_entry_name(&f.qualified),
@@ -4351,6 +4374,45 @@ impl Backend {
             // The decoders and skip functions what a struct holds asks for.
             data_fns(&mut m, &glue, input.prelude)?;
         }
+        // The defaults of the mod's own `pub` traits, each under the trait's default
+        // offer: the engine runs one for an offerer that leaves the function out,
+        // the offering thing first [stage 39]. Each touches nothing of an entity of
+        // the mod's: it reaches the thing through the host.
+        for o in offers::defaults_offered(input.prelude, input.units) {
+            let tr = &input.prelude.traits[o.trait_id as usize];
+            let tf = &tr.fns[o.method];
+            let id = offers::function_id(input.mod_id, &o.func.qualified);
+            let f = glue.default_offer_entry(&o, input.prelude)?;
+            offer_entries.push((id, f.name.clone()));
+            if tf.fails.is_some() {
+                failing_entries.insert(f.name.clone());
+            }
+            m.functions.push(f);
+            functions.push(decls::FunctionDecl {
+                id,
+                name: offers::function_name(input.mod_id, &o.func.qualified),
+                signature: offers::signature(input.prelude, tf),
+                reads: Vec::new(),
+                writes: Vec::new(),
+                predicted: false,
+                callers: None,
+                domains: decls::FnDomains::System,
+            });
+            let key = offers::trait_key(input.prelude, o.trait_id);
+            offer_decls.push(decls::OfferDecl {
+                component: if o.value {
+                    offers::value_default_offer_id(&key)
+                } else {
+                    offers::default_offer_id(&key)
+                },
+                method: offers::method_id(
+                    offers::owner(input.prelude, o.trait_id),
+                    &tr.name,
+                    &tf.name,
+                ),
+                function: id,
+            });
+        }
         // Each `Script` the mod's data names in a dependency's struct: the world
         // component's function, offered under the script's key (`<mod>::<name>`)
         // for the dependency's `calls.call-script`. It computes only, so it declares
@@ -5352,4 +5414,20 @@ pub(crate) fn text_form_of(
         },
         action,
     })
+}
+
+/// An item leaves no function to a dependency's trait's default [stage 39]: the
+/// default runs in the trait's mod with the offering thing as its receiver, and a
+/// `thing` is an entity or a cell, never a stack, so the engine has none to hand it.
+fn items_write_their_defaults(input: &LinkInput<'_>) -> Result<(), String> {
+    for c in input.units.iter().filter(|c| c.is_item()) {
+        if let Some(f) = c.fns.iter().find(|f| offers::forwards(f)) {
+            let d = f.default_of.as_ref().map_or("", |d| d.trait_name.as_str());
+            return Err(format!(
+                "item `{}` leaves `{}` to `{d}`'s default, which runs in the trait's mod with the offering thing, and a stack is no thing: write `{}` in the item",
+                c.name, f.name, f.name
+            ));
+        }
+    }
+    Ok(())
 }

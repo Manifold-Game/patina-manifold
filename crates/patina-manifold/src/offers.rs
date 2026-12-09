@@ -138,6 +138,18 @@ pub fn function_id(mod_id: &str, qualified: &str) -> u64 {
     type_id(&function_name(mod_id, qualified))
 }
 
+/// Whether `f` is a forward: an offerer's function the trait's mod's default answers
+/// for, through the host ([`patina_sema::defaults::forward`]). The mod offers none,
+/// and its own calls of one never take the shortcut to its own components.
+pub fn forwards(f: &FnSig) -> bool {
+    f.default_of.as_ref().is_some_and(|d| d.in_its_mod)
+}
+
+/// A unit's own function `name`, unless it is a forward ([`forwards`]).
+pub fn own_fn<'a>(c: &'a UnitSig, name: &str) -> Option<(usize, &'a FnSig)> {
+    c.func(name).filter(|(_, f)| !forwards(f))
+}
+
 pub fn entry_name(qualified: &str) -> String {
     format!("patina.offer.{qualified}")
 }
@@ -174,7 +186,7 @@ pub fn offered<'a>(
                 continue;
             }
             for (mi, tf) in prelude.traits[t as usize].fns.iter().enumerate() {
-                if let Some((_, f)) = c.func(&tf.name) {
+                if let Some((_, f)) = own_fn(c, &tf.name) {
                     out.push(Offered {
                         component: ci,
                         comp: c,
@@ -196,6 +208,86 @@ pub fn offered<'a>(
 /// `calls.call-struct` of the struct a dependent wrote in its data reaches it [K5].
 pub fn struct_offer_id(key: &str) -> u64 {
     type_id(&format!("{key}#struct"))
+}
+
+/// The key of struct `name` (as the mod holds it): `<namespace>::<Name>`, keyed by
+/// the mod that declares it (base-lib-4 E5) [stage 39].
+pub fn struct_key(prelude: &HostPrelude, name: &str) -> String {
+    format!(
+        "{}::{}",
+        prelude.key_ns(prelude.mod_of(name)),
+        HostPrelude::bare(name)
+    )
+}
+
+/// Every struct the mod names, its own and its dependencies': its name as the mod
+/// holds it, the traits it offers, and its key ([`struct_key`]).
+pub fn struct_keys(prelude: &HostPrelude) -> impl Iterator<Item = (&str, &[u16], String)> {
+    prelude.structs.iter().map(|s| {
+        (
+            s.name.as_str(),
+            s.traits.as_slice(),
+            struct_key(prelude, &s.name),
+        )
+    })
+}
+
+/// The id a trait's defaults are offered under: the type id of `<key>#default`, its
+/// key `<trait's mod>::<Trait>` (the engine's
+/// `manifold_mod_types::calls::default_offer_id`). The trait's mod offers each of its
+/// defaults under it, and the engine runs one for an offerer that leaves the function
+/// out, the offering thing first in the call's bytes [stage 39].
+pub fn default_offer_id(key: &str) -> u64 {
+    type_id(&format!("{key}#default"))
+}
+
+/// The id a trait's defaults for a struct's value are offered under: the type id of
+/// `<key>#value-default` (the engine's
+/// `manifold_mod_types::calls::value_default_offer_id`). The engine runs one for a
+/// struct that leaves the function out, the struct's value first, as the trait's
+/// value [stage 39].
+pub fn value_default_offer_id(key: &str) -> u64 {
+    type_id(&format!("{key}#value-default"))
+}
+
+/// One default the mod serves: its defaults holder's function for trait `trait_id`'s
+/// function `method` ([`patina_sema::defaults`]).
+pub struct DefaultOffered<'a> {
+    pub trait_id: u16,
+    /// The function's index among the trait's.
+    pub method: usize,
+    /// The holder's function, its receiver first.
+    pub func: &'a FnSig,
+    /// Whether its receiver is a struct's value (the trait's value), not a thing.
+    pub value: bool,
+}
+
+/// Every default the mod serves: each function of its defaults holders.
+pub fn defaults_offered<'a>(
+    prelude: &HostPrelude,
+    components: &'a [UnitSig],
+) -> Vec<DefaultOffered<'a>> {
+    let mut out = Vec::new();
+    for c in components {
+        let thing = patina_sema::defaults::holder_trait(c);
+        let value = patina_sema::defaults::value_holder_trait(c);
+        let Some(t) = thing.or(value) else {
+            continue;
+        };
+        let fns = &prelude.traits[t as usize].fns;
+        for f in &c.fns {
+            let Some(d) = &f.default_of else { continue };
+            if let Some(method) = fns.iter().position(|x| x.name == d.function) {
+                out.push(DefaultOffered {
+                    trait_id: t,
+                    method,
+                    func: f,
+                    value: value.is_some(),
+                });
+            }
+        }
+    }
+    out
 }
 
 /// The id a `Script` the mod's data names is offered under: `script_offer_id(key)`,
@@ -238,28 +330,18 @@ pub struct StructOffered<'a> {
     pub func: &'a FnSig,
 }
 
-/// Every function the mod's structs offer for a dependency's trait its kinds of data
-/// take ([`patina_sema::data::dependency_traits`]), and its `pub` structs for a `pub`
-/// trait of its own its kinds take ([`patina_sema::data::own_kind_traits`]), in the
-/// structs' order and the traits'.
+/// Every function the mod's structs offer for a trait other mods can name
+/// ([`crosses`]), in the structs' order and the traits': a dependency's trait its
+/// kinds of data take, a `pub` trait of its own its kinds take, and any value of
+/// one that crosses a call keyed by its struct (stage 39), which the mod receiving
+/// it calls through the host.
 pub fn struct_offered<'a>(
     prelude: &'a HostPrelude,
     components: &'a [UnitSig],
 ) -> Vec<StructOffered<'a>> {
-    let mut wanted: std::collections::BTreeSet<u16> = patina_sema::data::dependency_traits(prelude)
-        .into_keys()
+    let wanted: std::collections::BTreeSet<u16> = (0..prelude.traits.len() as u16)
+        .filter(|t| crosses(prelude, *t))
         .collect();
-    // And a `pub` trait of the mod's own that its kinds take, for its `pub` structs:
-    // a dependent's data holds them too, and calls them through the host [Q2;
-    // trait-remainders].
-    let own_pub: std::collections::BTreeSet<u16> = patina_sema::data::own_kind_traits(prelude)
-        .into_iter()
-        .filter(|t| {
-            let name = &prelude.traits[*t as usize].name;
-            !prelude.is_foreign(name) && prelude.publics.contains(name)
-        })
-        .collect();
-    wanted.extend(&own_pub);
     let mut out = Vec::new();
     if wanted.is_empty() {
         return out;
@@ -275,14 +357,9 @@ pub fn struct_offered<'a>(
         else {
             continue;
         };
-        let public = prelude.publics.contains(&s.name);
-        for &t in s
-            .traits
-            .iter()
-            .filter(|t| wanted.contains(t) && (public || !own_pub.contains(t)))
-        {
+        for &t in s.traits.iter().filter(|t| wanted.contains(t)) {
             for (mi, tf) in prelude.traits[t as usize].fns.iter().enumerate() {
-                if let Some((_, f)) = c.func(&tf.name) {
+                if let Some((_, f)) = own_fn(c, &tf.name) {
                     out.push(StructOffered {
                         component: ci,
                         comp: c,
@@ -325,6 +402,9 @@ impl Glue<'_> {
         b.emit(Inst::SetGlobal(self.bundle_global, l(bundle)));
         self.no_timer_runs(&mut b);
         let p = b.set(ValTy::I32, Expr::Op(l(args)));
+        // `self`'s length, which the host reads to hand the value on whole to a
+        // trait's default [stage 39]; its fields follow.
+        patina_link::codec::read_varint32(&mut b, p);
         // `self`, read as the mod reads its own data's records: eight bytes a value.
         let shape = flat(o.strukt.ty);
         let cells = b.call_fn(
@@ -356,6 +436,51 @@ impl Glue<'_> {
             let outs: Vec<patina_ir::Local> = flat(*ty).into_iter().map(|t| b.local(t)).collect();
             let mut k = 0;
             wire::decode(&mut b, *ty, &outs, &mut k, p);
+            call_args.extend(outs.into_iter().map(l));
+        }
+        let results = patina_ir::lower::flat_result(tf.ret, tf.fails);
+        let r = b.call_fn(&o.func.qualified, call_args, &results);
+        let reply = crate::xcalls::answer_bytes(&mut b, tf.ret, tf.fails, &r);
+        b.ret(reply.to_vec());
+        Ok(b.finish())
+    }
+
+    /// `patina.offer.<Trait#defaults>.<fn>(bundle, entity, args, len) -> (reply, len)`:
+    /// a trait's default, as the host runs it for an offerer that leaves the function
+    /// out [stage 39]. A free call: the call's bytes are the offering thing (or, for a
+    /// struct, its value as the trait's value), which the host writes, then the
+    /// function's arguments; the default reaches the receiver only through the
+    /// trait's functions, through the host.
+    pub fn default_offer_entry(
+        &self,
+        o: &DefaultOffered<'_>,
+        prelude: &HostPrelude,
+    ) -> Result<Function, String> {
+        let tf = &prelude.traits[o.trait_id as usize].fns[o.method];
+        let mut b = FnBuilder::new(
+            entry_name(&o.func.qualified),
+            vec![ValTy::I32, ValTy::I64, ValTy::I32, ValTy::I32],
+            vec![ValTy::I32, ValTy::I32],
+        );
+        let (bundle, args) = (b.param(0), b.param(2));
+        b.emit(Inst::SetGlobal(self.bundle_global, l(bundle)));
+        self.no_timer_runs(&mut b);
+        let p = b.set(ValTy::I32, Expr::Op(l(args)));
+        // No entity of the mod's: the receiver is another mod's thing or value.
+        let mut call_args = vec![
+            i32c(0),
+            patina_ir::build::i64c(0),
+            patina_ir::build::i64c(0),
+        ];
+        let receiver = if o.value {
+            Ty::Trait(o.trait_id)
+        } else {
+            Ty::Thing(o.trait_id)
+        };
+        for ty in std::iter::once(receiver).chain(tf.params.iter().map(|(_, t)| *t)) {
+            let outs: Vec<patina_ir::Local> = flat(ty).into_iter().map(|t| b.local(t)).collect();
+            let mut k = 0;
+            wire::decode(&mut b, ty, &outs, &mut k, p);
             call_args.extend(outs.into_iter().map(l));
         }
         let results = patina_ir::lower::flat_result(tf.ret, tf.fails);

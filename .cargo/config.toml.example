@@ -18,6 +18,9 @@ patina-lsp = { path = "CORE/crates/patina-lsp" }
 patina-cli = { path = "CORE/crates/patina-cli" }
 patina-depth = { path = "CORE/crates/patina-depth" }
 patina-fuzz = { path = "CORE/crates/patina-fuzz" }
+# The engine's side of a call between mods reads and writes patina-wire 1 with it.
+patina-wire = { path = "CORE/crates/patina-wire" }
+patina-wire-derive = { path = "CORE/crates/patina-wire-derive" }
 # The speed bench's kernels, in the core's bench/: for e2e/manifold and bench/rust-guest
 # (the main workspace doesn't use them, and cargo says so).
 patina-bench-kernels = { path = "CORE/bench/kernels" }

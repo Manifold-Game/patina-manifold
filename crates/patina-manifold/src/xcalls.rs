@@ -388,7 +388,9 @@ impl Glue<'_> {
     /// `(name, len, bytes, n, args…) -> result`. A value keyed by another mod's
     /// namespace holds that struct's fields after their length (E19): they go to
     /// [`XCALL_STRUCT`] as the struct (its `self`, as its own mod's data reads it),
-    /// the arguments after them as any call between mods writes its own, and the
+    /// their length first, so the host can hand the value on whole as a trait's
+    /// default's receiver [stage 39], the arguments after them as any call between
+    /// mods writes its own, and the
     /// answer reads as one ([`decode_answer`]). A bare name is a struct of the
     /// mod's own schema the mod doesn't know, and fails the run.
     pub fn data_call_struct_fn(
@@ -428,9 +430,11 @@ impl Glue<'_> {
             b.call_fn(crate::glue_ext::FAIL_HERE, vec![said, said_len], &[]);
             b.ret(outs.iter().map(|o| l(*o)).collect());
         });
-        // The struct's fields, after their length.
+        // The struct's fields, their length first.
         let p = b.set(ValTy::I32, Expr::Op(l(value)));
-        let n = patina_link::codec::read_varint32(&mut b, p);
+        let fields = patina_link::codec::read_varint32(&mut b, p);
+        let head = b.bin32(BinOp::Sub, l(p), l(value));
+        let n = b.bin32(BinOp::Add, l(head), l(fields));
         let locals: Vec<Local> = (4..params.len()).map(|i| b.param(i)).collect();
         let (mut texts, mut fixed, mut k) = (Vec::new(), 0, 0);
         for (_, ty) in &tf.params {
@@ -447,7 +451,7 @@ impl Glue<'_> {
         )[0];
         b.emit(Inst::Copy {
             dst: l(buf),
-            src: l(p),
+            src: l(value),
             len: l(n),
         });
         let q = b.bin32(BinOp::Add, l(buf), l(n));
