@@ -1999,6 +1999,20 @@ fn entity_system_with(
     batch: Vec<u8>,
     extra: impl FnOnce(&mut Scripted),
 ) -> Raised {
+    system_with("patina.sys.entity", backend, linked, gives, batch, extra)
+}
+
+/// One run of `system` (`patina.sys.entity`, `patina.sys.world`) on `batch`, with
+/// `gives`' components on their entities and `extra`'s answers over the engine's:
+/// what it raised.
+fn system_with(
+    system: &str,
+    backend: &Arc<patina_manifold::Backend>,
+    linked: &patina_manifold::Linked,
+    gives: &[(u64, &str)],
+    batch: Vec<u8>,
+    extra: impl FnOnce(&mut Scripted),
+) -> Raised {
     let decls = declared(backend, linked);
     let world = Rc::new(RefCell::new(World {
         players: vec![ANNE],
@@ -2035,7 +2049,7 @@ fn entity_system_with(
     }
     extra(&mut h);
     let mut run = Run::new(linked, h);
-    run.call("patina.sys.entity", &[Val::I32(1)]).unwrap();
+    run.call(system, &[Val::I32(1)]).unwrap();
     run.call("patina.rt.post", &[Val::I32(0)]).unwrap();
     raised
 }
@@ -3221,10 +3235,10 @@ fn a_body_hears_its_hits_stopped_and_its_effects_put_on_and_ended() {
             .collect();
         assert_eq!(raised, want, "cause {cause}");
     }
-    let bits: Vec<u32> = backend.resolved.combat_events.iter().map(|e| e.2).collect();
+    let bits: Vec<u32> = backend.resolved.reach_events.iter().map(|e| e.2).collect();
     assert_eq!(
         bits,
-        [5, 38, 6, 7],
+        [5, 38, 6, 7, 16],
         "the entity kinds, in the binding order"
     );
 }
@@ -4802,4 +4816,272 @@ fn base_a_time_no_build_checked_that_is_no_time_fails_the_read() {
     assert!(failed.is_err(), "{failed:?}");
     let said = format!("{:?}", r.run.host().failing);
     assert!(said.contains("is no time"), "{said}");
+}
+
+// ---- the I/O wiring, chat and commands, heard (mod reach, batch 5) -----------------
+
+/// An input of the I/O wiring reaching an entity is heard by the mod's components on
+/// it as `on io_fired(input, value, from, component)`: the value as the script's
+/// `IoValue` (a `Fixed` in thousandths), the activator when there is one, and the
+/// component the wiring named.
+#[test]
+fn an_io_input_is_heard_with_its_value_and_activator() {
+    let Some(backend) = backend() else { return };
+    let mut db = Db::new(backend.clone());
+    db.set_file(
+        "scripts/relay.pta",
+        "component Relay {
+    pub event got(input: string, n: int)
+    pub event half(x: float)
+    pub event said(words: string)
+    pub event by_who(who: Entity)
+    pub event to(component: string)
+    on io_fired(input: string, value: IoValue, from: Entity?, component: string) {
+        match value {
+            .count(n) => { emit got(input, n: n) }
+            .number(x) => { emit half(x) }
+            .words(w) => { emit said(w) }
+            .none => {}
+            .flag(_) => {}
+            .entity(_) => {}
+            .tag(_) => {}
+        }
+        if let who = from { emit by_who(who) }
+        emit to(component)
+    }
+}
+"
+        .to_string(),
+    );
+    let linked = linked(db.build(MOD, &Default::default()));
+    let s = &backend.bundle.schemas;
+    let entity = s.variant("HostEvent", "Entity").unwrap().index as u64;
+    let fired = s.variant("EntityEvent", "IoFired").unwrap().index as u64;
+    let arg = |case: &str| s.variant("IoArg", case).unwrap().index as u64;
+    // `IoFired { target, archetype, component, input, value, from }` on Anne's body.
+    let record = |value: Bytes, from: Option<(u64, u64)>| {
+        let mut e = Bytes::default()
+            .uint(fired)
+            .uint(ANNE.body)
+            .uint(ANNE.body_id)
+            .uint(0)
+            .text("game:relay")
+            .text("open");
+        e.0.extend_from_slice(&value.done());
+        e = match from {
+            Some((h, id)) => e.byte(1).uint(h).uint(id),
+            None => e.byte(0),
+        };
+        let event = e.done();
+        let mut out = Bytes::default()
+            .uint(1)
+            .uint(1)
+            .uint(entity)
+            .uint(event.len() as u64);
+        out.0.extend_from_slice(&event);
+        out.done()
+    };
+    let heard = |batch: Vec<u8>| -> Vec<(String, Vec<u8>)> {
+        entity_system_of(&backend, &linked, &[(ANNE.body, "relay")], batch)
+            .borrow()
+            .iter()
+            .map(|(_, e, v)| (e.clone(), v.clone()))
+            .collect()
+    };
+    let to = (
+        "relay.to".to_string(),
+        Bytes::default().text("game:relay").done(),
+    );
+    assert_eq!(
+        heard(record(
+            Bytes::default().uint(arg("Int")).int(-4),
+            Some(CARRIER)
+        )),
+        [
+            (
+                "relay.got".to_string(),
+                Bytes::default().text("open").int(-4).done()
+            ),
+            (
+                "relay.by_who".to_string(),
+                Bytes::default().uint(CARRIER.0).uint(CARRIER.1).done()
+            ),
+            to.clone(),
+        ]
+    );
+    assert_eq!(
+        heard(record(Bytes::default().uint(arg("Fixed")).int(1500), None)),
+        [
+            ("relay.half".to_string(), Bytes::default().float(1.5).done()),
+            to.clone(),
+        ]
+    );
+    assert_eq!(
+        heard(record(Bytes::default().uint(arg("Text")).text("hi"), None)),
+        [
+            ("relay.said".to_string(), Bytes::default().text("hi").done()),
+            to,
+        ]
+    );
+}
+
+/// A player's chat line is heard by the experience's components, on its carrier, as
+/// `on chat(player, line)`; a mod that hears chat declares the chat kind (35) and
+/// nothing else hears it.
+#[test]
+fn a_chat_line_is_heard_on_the_experiences_carrier() {
+    let Some(backend) = backend() else { return };
+    let mut db = Db::new(backend.clone());
+    db.set_file(
+        "scripts/ears.pta",
+        "component Ears {
+    pub event heard(player: Player, line: string)
+    on chat(player: Player, line: string) { emit heard(player, line: line) }
+}
+"
+        .to_string(),
+    );
+    let linked = linked(db.build(MOD, &Default::default()));
+    let decls = declared(&backend, &linked);
+    let world_kinds: Vec<u128> = items(at(&decls, "script.handlers"))
+        .iter()
+        .filter(|h| text(at(h, "system")).contains("world"))
+        .map(|h| mask(at(h, "kinds")))
+        .collect();
+    assert_eq!(world_kinds, [1 << 35], "the chat kind alone");
+    // The engine sends chat only to a mod that links `manifold:net/chat`.
+    let links_chat = |c: &[u8]| {
+        patina_manifold::package::contract_toml(&backend.bundle, c)
+            .unwrap()
+            .contains("interface = \"manifold:net/chat\"")
+    };
+    assert!(links_chat(&linked.component));
+    let mut db = Db::new(backend.clone());
+    db.set_file(
+        "scripts/deaf.pta",
+        "component Deaf {
+    var n = 0
+    on player_joined(player: Player) { n += 1 }
+}
+"
+        .to_string(),
+    );
+    assert!(
+        !links_chat(&linked_of_db(db).component),
+        "only a mod that hears chat"
+    );
+    let chat = backend
+        .bundle
+        .schemas
+        .variant("HostEvent", "ChatLine")
+        .unwrap()
+        .index as u64;
+    let mut record = Bytes::default().uint(1).uint(1).uint(chat).uint(ANNE.peer);
+    record.0.extend_from_slice(&lasting(ANNE));
+    let batch = record.text("Anne").text("hello there").done();
+    let raised = system_with(
+        "patina.sys.world",
+        &backend,
+        &linked,
+        &[(CARRIER.0, "ears")],
+        batch,
+        |_| {},
+    );
+    let values = Bytes::default()
+        .uint(ANNE.peer)
+        .uint(ANNE.high)
+        .uint(ANNE.low)
+        .uint(ANNE.body)
+        .uint(ANNE.body_id)
+        .text("hello there")
+        .done();
+    assert_eq!(
+        raised.borrow().as_slice(),
+        [(CARRIER.1, "ears.heard".to_string(), values)]
+    );
+}
+
+fn linked_of_db(mut db: Db) -> patina_manifold::Linked {
+    linked(db.build(MOD, &Default::default()))
+}
+
+/// A run of one of the mod's commands is heard on the experience's carrier as `on
+/// command(name, run, by)`: its path, the run (what its values are read by) and
+/// the player who ran it, none from the server console.
+#[test]
+fn a_command_run_is_heard_with_its_run_and_runner() {
+    let Some(backend) = backend() else { return };
+    let mut db = Db::new(backend.clone());
+    db.set_file(
+        "scripts/warps.pta",
+        "component Warps {
+    pub event ran(name: string, by: Player)
+    pub event console(name: string)
+    on command(name: string, run: CommandRun, by: Player?) {
+        if let p = by { emit ran(name, by: p) } else { emit console(name) }
+        run.reply(\"ok\")
+    }
+}
+"
+        .to_string(),
+    );
+    let linked = linked(db.build(MOD, &Default::default()));
+    let cmd = backend
+        .bundle
+        .schemas
+        .variant("HostEvent", "CommandRun")
+        .unwrap()
+        .index as u64;
+    let batch = |peer: u64, who: [u8; 16]| {
+        let mut record = Bytes::default()
+            .uint(1)
+            .uint(1)
+            .uint(cmd)
+            .uint(12)
+            .text("warp set")
+            .uint(peer);
+        record.0.extend_from_slice(&who);
+        record.byte(1).done()
+    };
+    let replies: Rc<RefCell<Vec<u64>>> = Default::default();
+    let seen = Rc::clone(&replies);
+    let answer = move |h: &mut Scripted| {
+        h.on("manifold:net/commands#reply", move |cx, args| {
+            seen.borrow_mut().push(args[0].i64() as u64);
+            ok(cx, args)
+        });
+    };
+    let raised = system_with(
+        "patina.sys.world",
+        &backend,
+        &linked,
+        &[(CARRIER.0, "warps")],
+        batch(ANNE.peer, lasting(ANNE)),
+        answer.clone(),
+    );
+    let mut values = Bytes::default().text("warp set");
+    for v in [ANNE.peer, ANNE.high, ANNE.low, ANNE.body, ANNE.body_id] {
+        values = values.uint(v);
+    }
+    assert_eq!(
+        raised.borrow().as_slice(),
+        [(CARRIER.1, "warps.ran".to_string(), values.done())]
+    );
+    let raised = system_with(
+        "patina.sys.world",
+        &backend,
+        &linked,
+        &[(CARRIER.0, "warps")],
+        batch(0, [0; 16]),
+        answer,
+    );
+    assert_eq!(
+        raised.borrow().as_slice(),
+        [(
+            CARRIER.1,
+            "warps.console".to_string(),
+            Bytes::default().text("warp set").done()
+        )]
+    );
+    assert_eq!(*replies.borrow(), [12, 12], "each run answered by its id");
 }

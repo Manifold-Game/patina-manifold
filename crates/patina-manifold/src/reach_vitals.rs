@@ -8,8 +8,8 @@
 //! Each read is one glue function over the engine's `manifold:entity/gameplay`
 //! (`effects-of`, `read-stat-parts`, `stat-modifier`), made only when a mod calls
 //! it: [`VitalsCall`] names it and the prelude target it lowers, and
-//! [`Glue::vitals_fn`] builds it. Each event is one [`CombatEvent`]: its
-//! `EntityEvent` record is read by [`Glue::combat_event`] and handed to the
+//! [`Glue::vitals_fn`] builds it. Each event is one [`ReachEvent`]: its
+//! `EntityEvent` record is read by [`Glue::reach_event`] and handed to the
 //! components that hear it, whose handlers take as many of its values as they name.
 
 use patina_host::schema::{Field, Ty as STy};
@@ -111,7 +111,7 @@ impl VitalsCall {
 
 /// An entity event of this batch, heard by the components of the entity it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum CombatEvent {
+pub enum ReachEvent {
     /// A hit on the entity was stopped before it did damage: the amount it carried,
     /// who dealt it, and why (the cancelling tag).
     DamageCancelled,
@@ -121,14 +121,19 @@ pub enum CombatEvent {
     EffectApplied,
     /// An effect instance on the entity ended: which, and why.
     EffectEnded,
+    /// An input of the I/O wiring reached a mod's component on the entity: the
+    /// input, its value, who set it off and the component's key [stage 31: mod
+    /// reach, batch 5].
+    IoFired,
 }
 
-impl CombatEvent {
-    pub const ALL: [Self; 4] = [
+impl ReachEvent {
+    pub const ALL: [Self; 5] = [
         Self::DamageCancelled,
         Self::AttackCancelled,
         Self::EffectApplied,
         Self::EffectEnded,
+        Self::IoFired,
     ];
 
     /// The `host.json` event a prelude `host event` names.
@@ -138,6 +143,7 @@ impl CombatEvent {
             Self::AttackCancelled => "Entity.attack_cancelled",
             Self::EffectApplied => "Entity.effect_applied",
             Self::EffectEnded => "Entity.effect_ended",
+            Self::IoFired => "Entity.io_fired",
         }
     }
 
@@ -153,6 +159,7 @@ impl CombatEvent {
             Self::AttackCancelled => "AttackCancelled",
             Self::EffectApplied => "EffectApplied",
             Self::EffectEnded => "EffectEnded",
+            Self::IoFired => "IoFired",
         }
     }
 
@@ -172,7 +179,10 @@ impl CombatEvent {
         const ENTITY: &[ValTy] = &[ValTy::I64, ValTy::I64];
         const MAYBE_ENTITY: &[ValTy] = &[ValTy::I32, ValTy::I64, ValTy::I64];
         const CASE: &[ValTy] = &[ValTy::I32];
+        const IO_VALUE: &[ValTy] = &crate::reach_io::IO_VALUE;
         match self {
+            // (input: string, value: IoValue, from: Entity?, component: string)
+            Self::IoFired => &[KEY, IO_VALUE, MAYBE_ENTITY, KEY],
             // (amount: float, by: Entity?, why: Tag)
             Self::DamageCancelled => &[FLOAT, MAYBE_ENTITY, KEY],
             // (target: Entity, amount: float, why: Tag)
@@ -198,16 +208,16 @@ impl CombatEvent {
     }
 }
 
-/// Each [`CombatEvent`] the prelude binds: its binding, its entity-channel bit and
+/// Each [`ReachEvent`] the prelude binds: its binding, its entity-channel bit and
 /// its `EntityEvent` variant. An `effect_ended` binding needs the prelude's
 /// `EffectEnd` to be the engine's `EffectEndCause` case for case.
 pub fn resolve_events(
     bundle: &HostBundle,
     prelude: &patina_sema::HostPrelude,
-) -> Result<Vec<(CombatEvent, BindingId, u32, u32)>, String> {
+) -> Result<Vec<(ReachEvent, BindingId, u32, u32)>, String> {
     let d = &bundle.description;
     let mut out = Vec::new();
-    for event in CombatEvent::ALL {
+    for event in ReachEvent::ALL {
         let Some(g) = prelude
             .events
             .iter()
@@ -225,8 +235,11 @@ pub fn resolve_events(
                 event.payload()
             ));
         }
-        if event == CombatEvent::EffectEnded {
+        if event == ReachEvent::EffectEnded {
             check_effect_ends(bundle, prelude)?;
+        }
+        if event == ReachEvent::IoFired {
+            crate::reach_io::check_io_values(bundle, prelude)?;
         }
         out.push((
             event,
@@ -517,17 +530,17 @@ impl Glue<'_> {
         Ok(b.finish())
     }
 
-    /// The records of the [`CombatEvent`]s a component hears: each event, its
+    /// The records of the [`ReachEvent`]s a component hears: each event, its
     /// `EntityEvent` variant and its fields.
-    pub(crate) fn combat_records(
+    pub(crate) fn reach_records(
         &self,
         dispatches: &[UseDispatch<'_>],
-    ) -> Result<Vec<(CombatEvent, u32, Vec<Field>)>, String> {
+    ) -> Result<Vec<(ReachEvent, u32, Vec<Field>)>, String> {
         let mut out = Vec::new();
-        for (event, ..) in &self.resolved.combat_events {
+        for (event, ..) in &self.resolved.reach_events {
             if !dispatches
                 .iter()
-                .any(|d| d.event == DispatchEvent::Combat(*event))
+                .any(|d| d.event == DispatchEvent::Reach(*event))
             {
                 continue;
             }
@@ -576,16 +589,16 @@ impl Glue<'_> {
         }
     }
 
-    /// A [`CombatEvent`]'s record at `p`: the entity whose components hear it, then
+    /// A [`ReachEvent`]'s record at `p`: the entity whose components hear it, then
     /// the handler's values in the prelude's order (an `f32` as a `float`, a key's
     /// text and length, an optional entity as its tag, handle and lasting id, a `u8`
     /// level as an `int`, the end's cause by its variant's number); the rest skipped.
     /// Each component's dispatch of the event run on that entity.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn combat_event(
+    pub(crate) fn reach_event(
         &self,
         b: &mut FnBuilder,
-        event: CombatEvent,
+        event: ReachEvent,
         fields: &[Field],
         p: Local,
         handle: Local,
@@ -593,7 +606,7 @@ impl Glue<'_> {
         frames: &[Frame<'_>],
         skips: &mut Skips<'_>,
     ) -> Result<(), String> {
-        use CombatEvent as E;
+        use ReachEvent as E;
         let mut hearer = None;
         // The values by their place among the handler's.
         let mut values: Vec<Option<Vec<Local>>> = vec![None; event.values().len()];
@@ -644,6 +657,20 @@ impl Glue<'_> {
                     Some((1, vec![b.un(UnOp::ExtendU, ValTy::I32, l(level))]))
                 }
                 (E::EffectEnded, "cause") => Some((1, vec![read_varint32(b, p)])),
+                (E::IoFired, "input" | "component") => {
+                    let at = if f.name == "input" { 0 } else { 3 };
+                    let len = read_varint32(b, p);
+                    let text = b.set(ValTy::I32, Expr::Op(l(p)));
+                    b.assign(p, Expr::Bin(BinOp::Add, ValTy::I32, l(p), l(len)));
+                    Some((at, vec![text, len]))
+                }
+                (E::IoFired, "value") => Some((1, self.read_io_arg(b, p, skips)?)),
+                (E::IoFired, "from") => {
+                    let STy::Option(inner) = &f.ty else {
+                        return Err("`from` is not optional".into());
+                    };
+                    Some((2, self.maybe_entity(b, inner, p, skips)?))
+                }
                 _ => None,
             };
             match place {
@@ -661,7 +688,7 @@ impl Glue<'_> {
         }
         for d in dispatches
             .iter()
-            .filter(|d| d.event == DispatchEvent::Combat(event))
+            .filter(|d| d.event == DispatchEvent::Reach(event))
         {
             b.call_fn(
                 &dispatch_name(&frames[d.component], &d.event),

@@ -1451,8 +1451,23 @@ impl Glue<'_> {
             .map(|v| v.index)
             .filter(|v| variants.contains(v));
         let experience_case = self.types.case(&scope, "experience")?;
-        let worlds_event =
-            |v: u32| own_worlds.contains(&v) || Some(v) == closed_v || Some(v) == moved_v;
+        // Chat and the mod's commands: on the experience's carrier too [stage 31:
+        // mod reach, batch 5].
+        let nets = crate::reach_net::NetEvent::among(schemas, &variants)?;
+        // The engine sends chat lines only to a mod that links `manifold:net/chat`,
+        // the interface the operator allows: a mod that hears chat imports it.
+        if nets
+            .iter()
+            .any(|(_, e)| *e == crate::reach_net::NetEvent::Chat)
+        {
+            self.import(m, &format!("manifold:net/chat@{v}"), "lines")?;
+        }
+        let worlds_event = |v: u32| {
+            own_worlds.contains(&v)
+                || Some(v) == closed_v
+                || Some(v) == moved_v
+                || nets.iter().any(|(n, _)| *n == v)
+        };
         // A player joined or left a team: heard on the carrier of the realm the
         // player is in [Q4; rung 13].
         let teams: Vec<u32> = variants
@@ -1832,6 +1847,17 @@ impl Glue<'_> {
                                         }
                                     });
                                 }
+                                if let Err(e) = self.net_events(
+                                    b,
+                                    tag,
+                                    p,
+                                    &nets,
+                                    &carrier_at,
+                                    experience_case,
+                                    &dispatch,
+                                ) {
+                                    inner = Err(e);
+                                }
                             });
                             b.un(UnOp::Eqz, ValTy::I32, l(is_world))
                         });
@@ -1987,7 +2013,7 @@ impl Glue<'_> {
     /// `scope-carrier` of the scope `values` name (its case, then its payload), in
     /// `b`: whether there is one, its handle and its lasting id [O8;
     /// experience-worlds].
-    fn carrier_call(
+    pub(crate) fn carrier_call(
         &self,
         b: &mut FnBuilder,
         at: &CarrierCall<'_>,
@@ -2113,6 +2139,8 @@ impl Glue<'_> {
         let closed = Some(d.variant) == variant("WorldClosed");
         let moved = Some(d.variant) == variant("PlayerChangedSpace");
         let worlds = closed || moved;
+        // A chat line's text; a command's name, run and runner [stage 31].
+        let net = crate::reach_net::NetEvent::of_variant(&self.bundle.schemas, d.variant);
         let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64];
         params.extend([ValTy::I64; 5]);
         if team {
@@ -2121,12 +2149,20 @@ impl Glue<'_> {
         if worlds {
             params.extend([ValTy::I64; 2]);
         }
+        if let Some(net) = net {
+            params.extend(net.extra_params());
+        }
         let mut b = FnBuilder::new(world_dispatch_name(&frames[d.component], d), params, vec![]);
         let (handle, target, tid) = (b.param(0), b.param(1), b.param(2));
         let first = if team { 4 } else { 3 };
         let player: Vec<Operand> = (first..first + 5).map(|k| l(b.param(k))).collect();
         let team_value = team.then(|| l(b.param(3)));
         let world_values = worlds.then(|| [l(b.param(8)), l(b.param(9))]);
+        let net_values: Option<Vec<Operand>> = net.map(|n| {
+            (8..8 + n.extra_params().len())
+                .map(|k| l(b.param(k)))
+                .collect()
+        });
         for &c in &d.reach {
             let present = self.carries(&mut b, frames, c, l(handle), l(target));
             let absent = b.un(UnOp::Eqz, ValTy::I32, l(present));
@@ -2142,6 +2178,9 @@ impl Glue<'_> {
         let mut args = vec![l(ctx), l(target), l(tid)];
         let named = d.handler.params.len();
         match (team_value, world_values) {
+            _ if let (Some(n), Some(extra)) = (net, &net_values) => {
+                args.extend(n.handler_args(named, player, extra));
+            }
             // The team, then the player, as the handler names them.
             (Some(t), _) => {
                 if named >= 1 {
@@ -2420,7 +2459,7 @@ pub const LOAD: u32 = u32::MAX;
 
 /// What a call of `world-spaces.scope-carrier` needs (the import, its signature, the
 /// scope's flat slots), and where its answer's entity is [O8; experience-worlds].
-struct CarrierCall<'a> {
+pub(crate) struct CarrierCall<'a> {
     callee: &'a patina_ir::Callee,
     sig: &'a patina_wasm::abi::CoreSig,
     flat: &'a [ValTy],

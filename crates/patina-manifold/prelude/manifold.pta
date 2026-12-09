@@ -2056,3 +2056,76 @@ host fn Entity.show_to_everyone() = "guest:entity.show_to_everyone"
 // Whether the entity is shown to the player: what `show_only_to` and `hide_from` set,
 // not how far away the player is. Always for a player's own body. Server code's.
 host fn Entity.shown_to(player: Player) -> bool = "Entity.shows"
+
+// A value the I/O wiring carries with an input or output: none, a yes or no, a whole
+// number, a number (kept to the thousandth), an entity, a tag or words [mod reach].
+enum IoValue { none, flag(on: bool), count(n: int), number(x: float), entity(of: Entity), tag(of: Tag), words(of: string) }
+// Send an input of the I/O wiring to the entity, as if it sent it to itself: it
+// arrives at the wiring's next pass after the run succeeds, and a mod's own
+// component on it hears `io_fired`. Another mod's entity needs `entity.others`.
+host fn Entity.send_input(port: string, value: IoValue = .none) = "Entity.send_input"
+// Fire one of the entity's outputs along its links, after their delays.
+host fn Entity.fire_output(port: string, value: IoValue = .none) = "Entity.fire_output"
+// An input of the I/O wiring reached this entity (a link from a trigger, a timer,
+// a spawner, or `send_input`): which input, its value, what set it off, and the
+// component it came to. Every component of the mod on the entity hears it.
+host event io_fired(input: string, value: IoValue, from: Entity?, component: string) = "Entity.io_fired"
+
+// Who a touch box notices: players' bodies, anything that walks (players and
+// creatures), or any entity.
+enum TouchBy { players, characters, anything }
+// Make the entity usable from when the run succeeds: a box of `size` standing on its
+// feet that a player presses `action` in, from `reach` away, holding it `hold` (none
+// for a press), with `prompt` shown. Heard as `use`. One replaces the one before.
+host fn Entity.set_usable(action: Action, prompt: text = "", size: Vec3, reach: distance = 3m, hold: time = 0s) needs "entity.edit" = "Entity.set_usable"
+// Make it not usable.
+host fn Entity.clear_usable() needs "entity.edit" = "guest:entity.clear_usable"
+// Make the entity touchable from when the run succeeds: a box of `size` standing on
+// its feet, noticing `by`. Heard as `touch`. One replaces the one before.
+host fn Entity.set_touch(size: Vec3, by: TouchBy = .characters) needs "entity.edit" = "Entity.set_touch"
+// Make it not touchable.
+host fn Entity.clear_touch() needs "entity.edit" = "guest:entity.clear_touch"
+// Make `user` use the entity, as a press on its usable box: the entity hears `use`
+// with no player's press behind it. Reach and sight are the caller's to decide.
+host fn Entity.interact(user: Entity) needs "entity.edit" = "Entity.interact"
+
+// A shape a physics query asks with: a box of half extents, a sphere, or an upright
+// capsule.
+enum QueryShape { box(half: Vec3), sphere(radius: distance), capsule(radius: distance, half_height: distance) }
+// The physics bodies (props, doors, platforms: not creatures or players, which no
+// body moves) a shape at a place touches, at most `max` of them (1 to 1024). Asking
+// the physics makes the code's systems read it. Server code's.
+host fn World.overlap(shape: QueryShape, at: Vec3, max: int = 64) -> [Entity] = "World.overlap"
+// Sweep a shape from one place to another: the first body or terrain it meets, as a
+// trace's `Hit`; none when nothing is in the way. Server code's.
+host fn World.sweep(shape: QueryShape, from: Vec3, to: Vec3) -> Hit? = "World.shape_cast"
+
+// The item kind in a slot of the inventory (counted from 0, as `take`): none for an
+// empty slot or one past its slots. Read only: nothing is held. Server code's.
+host fn Inventory.item_in(slot: int) -> Item? = "Inventory.read_slot"
+// How many items are in the slot: 0 for an empty one.
+host fn Inventory.count_in(slot: int) -> int = "guest:inventory.count_in"
+// The most of the kind one stack holds.
+host let Item.max_stack: int = "Item.info"
+// Whether each of its stacks is one of a kind (it never stacks with another).
+host let Item.unique: bool = "guest:item.unique"
+
+// A player's chat line, as everyone saw it. Hearing chat is the operator's to allow:
+// a mod that does it asks when it is installed. Heard, never changed: heard by the
+// experience's components.
+host event chat(player: Player, line: string) = "World.chat"
+// One run of a command the mod declares in `data/commands`, readable in the run it
+// arrives in: its name (the command's path), the run, and the player who ran it
+// (none from the server console). Heard by the experience's components.
+host type CommandRun: handle
+host event command(name: string, run: CommandRun, by: Player?) = "World.command"
+// A value the run gave, by its name in the command's syntax: none when not given.
+host fn CommandRun.word(name: string) -> string? = "CommandRun.value"
+host fn CommandRun.integer(name: string) -> int? = "guest:command.integer"
+host fn CommandRun.number(name: string) -> float? = "guest:command.number"
+host fn CommandRun.flag(name: string) -> bool? = "guest:command.flag"
+host fn CommandRun.place(name: string) -> Vec3? = "guest:command.place"
+// Whether the run gave a value, option or literal word by that name.
+host fn CommandRun.given(name: string) -> bool = "CommandRun.given"
+// Answer the runner on their console when the run succeeds, as an error or not.
+host fn CommandRun.reply(message: text, failed: bool = false) = "CommandRun.reply"

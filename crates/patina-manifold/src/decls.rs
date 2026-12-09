@@ -1036,6 +1036,9 @@ pub struct DeclInput<'a> {
     /// The mod's code calls the engine's brain interface (`follow-path`): its
     /// systems and functions run with the `Ai` domain too.
     pub brains: bool,
+    /// The mod's code asks the engine's physics (`world.overlap`, `sweep`): its
+    /// systems and functions read the `Physics` domain too [stage 31: mod reach].
+    pub physics: bool,
     pub mod_id: &'a str,
     pub components: &'a [UnitSig],
     /// The dependencies' `pub` components the mod names: a `Prefab with Zone`
@@ -1362,23 +1365,27 @@ pub enum FnDomains {
 ///
 /// `brains`: the mod's code tells an entity's brain something (the path
 /// follower), which is the engine's `Ai` domain; a mod that does not declares the
-/// one domain it always did. `write`: each domain is written as well as read.
-fn domains(brains: bool) -> Value {
-    domains_to(brains, true)
+/// one domain it always did. `physics`: it asks the engine's physics, which it only
+/// reads. `write`: each other domain is written as well as read.
+fn domains(input: &DeclInput<'_>) -> Value {
+    domains_to(input, true)
 }
 
 /// [`domains`], written too or read only.
-fn domains_to(brains: bool, write: bool) -> Value {
-    let domain = |name: &str| {
+fn domains_to(input: &DeclInput<'_>, write: bool) -> Value {
+    let domain = |name: &str, write: bool| {
         Value::record([
             ("domain", Value::unit(name)),
             ("read", Value::Bool(true)),
             ("write", Value::Bool(write)),
         ])
     };
-    let mut all = vec![domain("Entity")];
-    if brains {
-        all.push(domain("Ai"));
+    let mut all = vec![domain("Entity", write)];
+    if input.brains {
+        all.push(domain("Ai", write));
+    }
+    if input.physics {
+        all.push(domain("Physics", false));
     }
     Value::list(all)
 }
@@ -1811,7 +1818,7 @@ pub fn encode(bundle: &HostBundle, input: &DeclInput<'_>) -> Result<Vec<u8>, Str
             (
                 "domains",
                 if schedule == "ServerTick" {
-                    domains(input.brains)
+                    domains(input)
                 } else {
                     Value::List(vec![])
                 },
@@ -1846,7 +1853,7 @@ pub fn encode(bundle: &HostBundle, input: &DeclInput<'_>) -> Result<Vec<u8>, Str
                 ("write_set", ids(&s.write_set)),
                 ("read_components", ids(&s.components)),
                 ("write_components", ids(&s.writes)),
-                ("domains", domains(input.brains)),
+                ("domains", domains(input)),
             ])
         })
         .collect();
@@ -2200,7 +2207,7 @@ pub fn encode(bundle: &HostBundle, input: &DeclInput<'_>) -> Result<Vec<u8>, Str
                                     let write = f.domains == FnDomains::System;
                                     Value::record([
                                         ("function", Value::Uint(f.id)),
-                                        ("domains", domains_to(input.brains, write)),
+                                        ("domains", domains_to(input, write)),
                                     ])
                                 }),
                         ),

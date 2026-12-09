@@ -463,6 +463,14 @@ pub enum Lowering {
     /// Light, chunks, a block's facts, fluids and who sees an entity [stage 30: mod
     /// reach, batch 4].
     WorldReach(crate::reach_world::WorldCall),
+    /// A slot read without taking it, and an item kind's facts [stage 31: mod reach,
+    /// batch 5].
+    ItemReach(crate::reach_items::ItemCall),
+    /// The physics bodies a shape touches, and a sweep [stage 31: mod reach,
+    /// batch 5].
+    Physics(crate::reach_physics::PhysicsCall),
+    /// A command run's values and answer [stage 31: mod reach, batch 5].
+    Command(crate::reach_net::CommandCall),
     /// The effects in force on an entity, a stat's parts and a mod's own modifier
     /// [stage 29: mod reach, batch 3].
     Vitals(crate::reach_vitals::VitalsCall),
@@ -706,7 +714,7 @@ pub struct Resolved {
     /// A hit stopped and an effect put on or ended (`on vitals.damage_cancelled`,
     /// `attack_cancelled`, `effect_applied`, `effect_ended`): each its binding, its
     /// entity-channel bit and its `EntityEvent` variant [stage 29: mod reach].
-    pub combat_events: Vec<(crate::reach_vitals::CombatEvent, BindingId, u32, u32)>,
+    pub reach_events: Vec<(crate::reach_vitals::ReachEvent, BindingId, u32, u32)>,
     /// A `sync` event a player's machine heard (`HostEvent::SyncedEvent`, client
     /// side): its host-channel bit and its variant [C9].
     pub synced_event: Option<(u32, u32)>,
@@ -988,6 +996,21 @@ fn guest_reads(target: &str, read_mode: &dyn Fn(&str) -> bool) -> bool {
         t if crate::reach_vitals::VitalsCall::of_target(t).is_some() => {
             crate::reach_vitals::VitalsCall::of_target(t)
                 .expect("one of the vitals' reads")
+                .reads(read_mode)
+        }
+        t if crate::reach_items::ItemCall::of_target(t).is_some() => {
+            crate::reach_items::ItemCall::of_target(t)
+                .expect("one of the items' reads")
+                .reads(read_mode)
+        }
+        t if crate::reach_physics::PhysicsCall::of_target(t).is_some() => {
+            crate::reach_physics::PhysicsCall::of_target(t)
+                .expect("one of the physics queries")
+                .reads(read_mode)
+        }
+        t if crate::reach_net::CommandCall::of_target(t).is_some() => {
+            crate::reach_net::CommandCall::of_target(t)
+                .expect("one of a command run's calls")
                 .reads(read_mode)
         }
         "guest:player.realm" => {
@@ -1541,6 +1564,18 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
             Some(t) if crate::reach_vitals::VitalsCall::of_target(t).is_some() => Lowering::Vitals(
                 crate::reach_vitals::VitalsCall::of_target(t).expect("one of the vitals' reads"),
             ),
+            Some(t) if crate::reach_items::ItemCall::of_target(t).is_some() => Lowering::ItemReach(
+                crate::reach_items::ItemCall::of_target(t).expect("one of the items' reads"),
+            ),
+            Some(t) if crate::reach_physics::PhysicsCall::of_target(t).is_some() => {
+                Lowering::Physics(
+                    crate::reach_physics::PhysicsCall::of_target(t)
+                        .expect("one of the physics queries"),
+                )
+            }
+            Some(t) if crate::reach_net::CommandCall::of_target(t).is_some() => Lowering::Command(
+                crate::reach_net::CommandCall::of_target(t).expect("one of a command run's calls"),
+            ),
             Some(t) if crate::reach_ops::OpCall::of_target(t).is_some() => {
                 let call = crate::reach_ops::OpCall::of_target(t).expect("one of the reach's ops");
                 Lowering::ReachOp(crate::reach_ops::ReachOp::resolve(bundle, prelude, call)?)
@@ -1975,7 +2010,7 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
     // A player's body changed mode [stage 28: mod reach].
     let mode_changed_event = entity_event("mode_changed")?;
     // A hit stopped, an effect put on or ended [stage 29: mod reach].
-    let combat_events = crate::reach_vitals::resolve_events(bundle, prelude)?;
+    let reach_events = crate::reach_vitals::resolve_events(bundle, prelude)?;
     let target_changed_event = brain_event("Brain.target_changed")?;
     // A `sync` event heard on a player's machine [C9].
     let synced_event = match d.event("Entity", "synced") {
@@ -2145,7 +2180,7 @@ pub fn resolve(bundle: &HostBundle, prelude: &HostPrelude) -> Result<Resolved, S
         activity_changed_event,
         target_changed_event,
         mode_changed_event,
-        combat_events,
+        reach_events,
         synced_event,
         script_event,
         script_event_summed,

@@ -50,9 +50,14 @@ pub mod perms;
 pub mod predicted;
 pub mod protect;
 pub mod reach;
+pub mod reach_io;
+pub mod reach_items;
 pub mod reach_nav;
+pub mod reach_net;
 pub mod reach_ops;
+pub mod reach_physics;
 pub mod reach_players;
+pub mod reach_use;
 pub mod reach_vitals;
 pub mod reach_world;
 pub mod requests;
@@ -1026,11 +1031,11 @@ impl Backend {
                     // A hit stopped, an effect put on or ended [stage 29: mod reach].
                     None if let Some((event, ..)) = self
                         .resolved
-                        .combat_events
+                        .reach_events
                         .iter()
                         .find(|e| e.1 == h.event_id) =>
                     {
-                        DispatchEvent::Combat(*event)
+                        DispatchEvent::Reach(*event)
                     }
                     // The entity came back: its component's catch-up [B5;
                     // catchup-countdown].
@@ -3406,9 +3411,9 @@ impl Backend {
                         Some(g) => 1 << g.1,
                         None => 0,
                     },
-                    DispatchEvent::Combat(event) => self
+                    DispatchEvent::Reach(event) => self
                         .resolved
-                        .combat_events
+                        .reach_events
                         .iter()
                         .find(|e| e.0 == *event)
                         .map_or(0, |e| 1 << e.2),
@@ -5022,6 +5027,10 @@ impl Backend {
                     .imports
                     .iter()
                     .any(|i| i.module.starts_with("manifold:entity/brain@")),
+                physics: m
+                    .imports
+                    .iter()
+                    .any(|i| i.module.starts_with("manifold:physics/physics@")),
                 mod_id: input.mod_id,
                 components: input.units,
                 foreign: input.foreign,

@@ -38,6 +38,7 @@ as left out on purpose.
 | `manifold:ecs/plugin-systems` | `run-system` | Every handler runs in a system. |
 | `manifold:ecs/resource-bundle` | `read-resource`, `query-entities`, `read-entity-component`, `write-entity-component`, `insert-entity-component`, `read-entity-components` | A component's vars and parts, read and written by a run. |
 | `manifold:ecs/plugin-calls` | `call` | A `pub fn` another mod calls. |
+| `manifold:net/chat` | `lines` | A mod that hears `on chat` imports it: the engine sends chat lines only to a mod that links the interface the operator allows (mod reach, batch 5). The lines themselves come as host events. |
 | `manifold:perms/permissions` | `has`, `level`, `limit`, `own-has`, `own-level`, `own-limit` | `player.may`, `player.is_admin` and `player.limit`, from the server and of `me` from client code (TIER-2 A2). |
 | `manifold:ui/client-ui` | `notify-bytes` | `me.notify` (TIER-2 A3). |
 | `manifold:core/analytics` | `emit` | `analytics.emit` (TIER-2 A4). |
@@ -90,7 +91,7 @@ as left out on purpose.
 | `manifold:ui/client-command` | `submit-command` | 2 | A few commands of the player's client. |
 | `manifold:item/items` | `kind-component`, `view` | 2 | An item kind's data, and a stack as it is shown. |
 | `manifold:core/clock` | `now-instant`, `now-system-millis` | 2 | The host's clock. |
-| `manifold:physics/physics` | `raycast`, `cast-rays`, `shape-cast`, `overlap`, `body-state`, `body-mass-properties`, `read-bodies`, `joint-state`, `resolve-id`, `usage`, `submit`, `take-results`, `supports-op` | 3 | Rigid bodies, joints, and asking the physics world what is where. |
+| `manifold:physics/physics` | `raycast`, `cast-rays`, `body-state`, `body-mass-properties`, `read-bodies`, `joint-state`, `resolve-id`, `usage`, `submit`, `take-results`, `supports-op` | 3 | Rigid bodies, joints, and asking the physics world what is where (a shape's overlap and sweep are `world.overlap` and `world.sweep`, batch 5). |
 | `manifold:interop/jobs` | `submit`, `submit-kernel`, `cancel`, `cancel-group`, `take-completed`, `take-completed-ext`, `lane-count` | 3 | Work done off the tick. |
 | `manifold:interop/plugin-jobs` | `run-job` | 3 | The export that runs such a job. |
 | `manifold:interop/extensions` | `providers`, `invoke`, `invoke-metered`, `call-grant` | 3 | Calling into a point another mod offers to be extended. |
@@ -111,7 +112,7 @@ as left out on purpose.
 | `manifold:entity/entity` | `supports-op`, `subscribe`, `subscribe-ext`, `subscribe-mask`, `unsubscribe` | Whether the host applies an op; subscribing to entity events by call. |
 | `manifold:core/diagnostics` | `log-target` | A log line with its target. |
 | `manifold:interop/calls` | `declare`, `call-on-waiting` | Declaring offered functions by call; a call on an entity's trait that may wait. |
-| `manifold:item/containers` | `list-containers`, `read-slot`, `supports-op` | An entity's containers, with why when they can't be read; what one slot holds; whether the host applies an op. |
+| `manifold:item/containers` | `list-containers`, `supports-op` | An entity's containers, with why when they can't be read; whether the host applies an op (what one slot holds is `inventory.item_in`, batch 5). |
 
 ## Client views
 

@@ -5,7 +5,10 @@
 //! mod reach, batch 1] a creature's home (`entity.set_home`), a walk to a goal
 //! (`entity.walk_to`), and a placed spawner's control (`entity.run_spawner`,
 //! `configure_spawner`); and [stage 28: mod reach, batch 2] a creature put down at a
-//! place (`entity.place`).
+//! place (`entity.place`); and [stage 31: mod reach, batch 5] the I/O wiring's inputs
+//! and outputs (`entity.send_input`, `fire_output`) and an entity made usable or
+//! touchable, or used (`entity.set_usable`, `set_touch`, `interact`), which
+//! [`crate::reach_use`] writes.
 //!
 //! Each is one op of the engine's `EntityOp`, on the entity by its handle, checked at
 //! the call and submitted as the mod (`[u32 length][postcard op]`), as a despawn is.
@@ -44,6 +47,20 @@ pub const RUN_SPAWNER: &str = "patina.host.entity.run_spawner";
 pub const CONFIGURE_SPAWNER: &str = "patina.host.entity.configure_spawner";
 /// `(entity, at: Vec3, facing: angle?)`.
 pub const PLACE: &str = "patina.host.entity.place";
+/// `(entity, port, value: IoValue)`.
+pub const SEND_INPUT: &str = "patina.host.entity.send_input";
+/// `(entity, port, value: IoValue)`.
+pub const FIRE_OUTPUT: &str = "patina.host.entity.fire_output";
+/// `(entity, action, prompt, size: Vec3, reach, hold)`.
+pub const SET_USABLE: &str = "patina.host.entity.set_usable";
+/// `(entity)`.
+pub const CLEAR_USABLE: &str = "patina.host.entity.clear_usable";
+/// `(entity, size: Vec3, by: TouchBy)`.
+pub const SET_TOUCH: &str = "patina.host.entity.set_touch";
+/// `(entity)`.
+pub const CLEAR_TOUCH: &str = "patina.host.entity.clear_touch";
+/// `(entity, user: Entity)`.
+pub const INTERACT: &str = "patina.host.entity.interact";
 
 /// Which op.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -59,6 +76,13 @@ pub enum OpCall {
     RunSpawner,
     ConfigureSpawner,
     Place,
+    SendInput,
+    FireOutput,
+    SetUsable,
+    ClearUsable,
+    SetTouch,
+    ClearTouch,
+    Interact,
 }
 
 impl OpCall {
@@ -76,6 +100,13 @@ impl OpCall {
             "Entity.control_spawner" => Self::RunSpawner,
             "guest:entity.configure_spawner" => Self::ConfigureSpawner,
             "Entity.place" => Self::Place,
+            "Entity.send_input" => Self::SendInput,
+            "Entity.fire_output" => Self::FireOutput,
+            "Entity.set_usable" => Self::SetUsable,
+            "guest:entity.clear_usable" => Self::ClearUsable,
+            "Entity.set_touch" => Self::SetTouch,
+            "guest:entity.clear_touch" => Self::ClearTouch,
+            "Entity.interact" => Self::Interact,
             _ => return None,
         })
     }
@@ -93,6 +124,20 @@ impl OpCall {
             Self::WalkTo => ("walk_to", "WalkTo"),
             Self::RunSpawner | Self::ConfigureSpawner => ("control_spawner", "ControlSpawner"),
             Self::Place => ("place", "Place"),
+            Self::SendInput => ("send_input", "IoInput"),
+            Self::FireOutput => ("fire_output", "IoOutput"),
+            Self::SetUsable | Self::ClearUsable => ("set_usable", "SetUsable"),
+            Self::SetTouch | Self::ClearTouch => ("set_touch", "SetTouch"),
+            Self::Interact => ("interact", "Interact"),
+        }
+    }
+
+    /// The record the op's variant carries: its own name, or the I/O ops' shared
+    /// `IoSend`.
+    fn record(self) -> &'static str {
+        match self {
+            Self::SendInput | Self::FireOutput => "IoSend",
+            _ => self.member().1,
         }
     }
 
@@ -109,6 +154,10 @@ impl OpCall {
             Self::WalkTo => &["target", "goal", "speed_percent"],
             Self::RunSpawner | Self::ConfigureSpawner => &["target", "control"],
             Self::Place => &["target", "at", "yaw"],
+            Self::SendInput | Self::FireOutput => &["target", "port", "value"],
+            Self::SetUsable | Self::ClearUsable => &["target", "usable"],
+            Self::SetTouch | Self::ClearTouch => &["target", "touch"],
+            Self::Interact => &["user", "target", "volume", "kind"],
         }
     }
 
@@ -126,11 +175,18 @@ impl OpCall {
             Self::RunSpawner => RUN_SPAWNER,
             Self::ConfigureSpawner => CONFIGURE_SPAWNER,
             Self::Place => PLACE,
+            Self::SendInput => SEND_INPUT,
+            Self::FireOutput => FIRE_OUTPUT,
+            Self::SetUsable => SET_USABLE,
+            Self::ClearUsable => CLEAR_USABLE,
+            Self::SetTouch => SET_TOUCH,
+            Self::ClearTouch => CLEAR_TOUCH,
+            Self::Interact => INTERACT,
         }
     }
 
     /// The glue function's parameters: the entity's handle, then the call's values.
-    fn params(self) -> Vec<ValTy> {
+    pub(crate) fn params(self) -> Vec<ValTy> {
         let mut p = vec![ValTy::I64];
         p.extend(match self {
             Self::SetStatBase => vec![ValTy::I32, ValTy::I32, ValTy::F64],
@@ -164,6 +220,19 @@ impl OpCall {
                 ValTy::I32,
                 ValTy::I64,
             ],
+            Self::SendInput | Self::FireOutput => {
+                let mut v = vec![ValTy::I32, ValTy::I32];
+                v.extend(crate::reach_io::IO_VALUE);
+                v
+            }
+            Self::SetUsable => {
+                let mut v = vec![ValTy::I32; 4];
+                v.extend([ValTy::F64; 5]);
+                v
+            }
+            Self::SetTouch => vec![ValTy::F64, ValTy::F64, ValTy::F64, ValTy::I32],
+            Self::ClearUsable | Self::ClearTouch => vec![],
+            Self::Interact => vec![ValTy::I64, ValTy::I64],
         });
         p
     }
@@ -208,7 +277,11 @@ impl ReachOp {
             patina_host::schema::Payload::Struct(fields) => {
                 fields.iter().map(|f| f.name.clone()).collect()
             }
-            _ => s.fields(record)?.iter().map(|f| f.name.clone()).collect(),
+            _ => s
+                .fields(call.record())?
+                .iter()
+                .map(|f| f.name.clone())
+                .collect(),
         };
         if have != call.fields() {
             return Err(format!(
@@ -244,6 +317,12 @@ impl ReachOp {
             OpCall::AddStatModifier => cases("StatChange", "StatModOp")?,
             OpCall::RunSpawner => cases("SpawnerRun", "SpawnerControl")?,
             OpCall::ConfigureSpawner => vec![s.variant("SpawnerControl", "Configure")?.index],
+            OpCall::SetTouch => cases("TouchBy", "TouchWho")?,
+            OpCall::Interact => vec![s.variant("InteractKind", "Used")?.index],
+            OpCall::SendInput | OpCall::FireOutput => {
+                crate::reach_io::check_io_values(bundle, prelude)?;
+                Vec::new()
+            }
             _ => Vec::new(),
         };
         Ok(ReachOp {
@@ -266,6 +345,10 @@ fn check_fields(s: &patina_host::schema::Schemas, call: OpCall) -> Result<(), St
         OpCall::ConfigureSpawner => {
             &[("SpawnerSettings", &["max_alive", "cadence_ticks", "leash"])]
         }
+        OpCall::SetUsable => &[(
+            "UseVolumeSpec",
+            &["min", "max", "hold_ticks", "reach", "prompt", "from_inside"],
+        )],
         _ => &[],
     };
     for (record, fields) in want {
@@ -292,6 +375,18 @@ impl Glue<'_> {
                 | OpCall::Place
         ) {
             return self.nav_op_fn(m, op);
+        }
+        if matches!(
+            call,
+            OpCall::SendInput
+                | OpCall::FireOutput
+                | OpCall::SetUsable
+                | OpCall::ClearUsable
+                | OpCall::SetTouch
+                | OpCall::ClearTouch
+                | OpCall::Interact
+        ) {
+            return self.use_op_fn(m, op);
         }
         let stat = match call {
             OpCall::SetStatBase | OpCall::AddStatModifier => Some(self.stat_id_parts(m)?),
@@ -557,7 +652,13 @@ impl Glue<'_> {
 
     /// The engine's variant of a prelude enum's case `case`, from `table` (the
     /// variants in the cases' order), widened: a table of words in the module's data.
-    fn case_table(&self, m: &mut Module, b: &mut FnBuilder, table: &[u32], case: Local) -> Local {
+    pub(crate) fn case_table(
+        &self,
+        m: &mut Module,
+        b: &mut FnBuilder,
+        table: &[u32],
+        case: Local,
+    ) -> Local {
         let bytes: Vec<u8> = table.iter().flat_map(|v| v.to_le_bytes()).collect();
         let d = m.data(bytes);
         let at = b.bin32(BinOp::Mul, l(case), i32c(4));
