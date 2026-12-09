@@ -861,7 +861,7 @@ source = "git+https://github.com/Manifold-Game/patina-lang?rev=ab1583d9a3a6de2cd
 [[package]]
 name = "patina-wire"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=d0959b453d4bb8744458a1445bd886d9330cd919#d0959b453d4bb8744458a1445bd886d9330cd919"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=ab1583d9a3a6de2cde85b66b0b09768a7c02696a#ab1583d9a3a6de2cde85b66b0b09768a7c02696a"
 
 [[package]]
 name = "pin-project-lite"
