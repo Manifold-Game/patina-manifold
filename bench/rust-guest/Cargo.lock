@@ -403,7 +403,7 @@ name = "manifold-ai"
 version = "0.1.0"
 dependencies = [
  "glam",
- "manifold-mod-types",
+ "manifold-mod-core",
  "manifold-schema",
  "manifold-world",
  "postcard",
@@ -418,7 +418,7 @@ version = "0.1.0"
 dependencies = [
  "glam",
  "manifold-det",
- "manifold-mod-types",
+ "manifold-mod-core",
  "manifold-molang",
  "serde",
  "smallvec",
@@ -445,7 +445,7 @@ dependencies = [
  "glam",
  "manifold-det",
  "manifold-l10n-types",
- "manifold-mod-types",
+ "manifold-mod-core",
  "serde",
  "sha2",
 ]
@@ -485,7 +485,7 @@ dependencies = [
  "manifold-ecs",
  "manifold-input",
  "manifold-l10n-types",
- "manifold-mod-types",
+ "manifold-mod-core",
  "manifold-props",
  "manifold-ron-cst",
  "manifold-schema",
@@ -516,7 +516,7 @@ name = "manifold-item"
 version = "0.1.0"
 dependencies = [
  "manifold-l10n-types",
- "manifold-mod-types",
+ "manifold-mod-core",
  "manifold-schema",
  "postcard",
  "serde",
@@ -535,10 +535,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "manifold-mod-core"
+version = "0.1.0"
+dependencies = [
+ "manifold-l10n-types",
+ "manifold-schema",
+ "postcard",
+ "serde",
+]
+
+[[package]]
 name = "manifold-mod-macros"
 version = "0.1.0"
 dependencies = [
- "manifold-wasm-abi",
+ "manifold-wit",
  "proc-macro-crate",
  "proc-macro2",
  "quote",
@@ -568,6 +578,7 @@ dependencies = [
  "manifold-ui-protocol",
  "manifold-wasm-abi",
  "manifold-world",
+ "patina-wire",
  "postcard",
  "serde",
  "smol_str",
@@ -578,7 +589,7 @@ dependencies = [
 name = "manifold-mod-types"
 version = "0.1.0"
 dependencies = [
- "manifold-l10n-types",
+ "manifold-mod-core",
  "manifold-schema",
  "postcard",
  "serde",
@@ -593,21 +604,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "manifold-net-protocol"
+name = "manifold-net-types"
 version = "0.1.0"
 dependencies = [
  "bytes",
  "glam",
  "log",
  "lz4_flex",
- "manifold-audio",
  "manifold-det",
  "manifold-ecs",
  "manifold-engine",
- "manifold-item",
- "manifold-l10n-types",
  "manifold-schema",
- "manifold-ui-protocol",
  "manifold-world",
  "miniz_oxide",
  "postcard",
@@ -633,7 +640,7 @@ name = "manifold-overlay-protocol"
 version = "0.1.0"
 dependencies = [
  "manifold-engine",
- "manifold-mod-types",
+ "manifold-mod-core",
  "manifold-overlay-draw",
  "manifold-schema",
  "postcard",
@@ -652,8 +659,8 @@ dependencies = [
  "manifold-ecs",
  "manifold-engine",
  "manifold-l10n-types",
+ "manifold-mod-core",
  "manifold-mod-macros",
- "manifold-mod-types",
  "manifold-player",
  "manifold-schema",
  "manifold-world",
@@ -673,9 +680,9 @@ dependencies = [
  "manifold-det",
  "manifold-ecs",
  "manifold-engine",
+ "manifold-mod-core",
  "manifold-mod-macros",
- "manifold-mod-types",
- "manifold-net-protocol",
+ "manifold-net-types",
  "manifold-props",
  "manifold-schema",
  "manifold-world",
@@ -691,7 +698,7 @@ version = "0.1.0"
 dependencies = [
  "glam",
  "manifold-l10n-types",
- "manifold-mod-types",
+ "manifold-mod-core",
  "serde",
 ]
 
@@ -746,7 +753,7 @@ version = "0.1.0"
 dependencies = [
  "inventory",
  "manifold-l10n-types",
- "manifold-mod-types",
+ "manifold-mod-core",
  "manifold-schema",
  "postcard",
  "ron 0.8.1",
@@ -762,8 +769,17 @@ version = "0.1.0"
 dependencies = [
  "manifold-l10n-types",
  "manifold-mod-types",
+ "manifold-wit",
  "serde",
  "wit-bindgen",
+ "wit-parser",
+]
+
+[[package]]
+name = "manifold-wit"
+version = "0.1.0"
+dependencies = [
+ "wit-component",
  "wit-parser",
 ]
 
@@ -840,6 +856,12 @@ dependencies = [
 [[package]]
 name = "patina-bench-kernels"
 version = "0.0.0"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=b7f5e294ad20ab37ee551d2fdae943db81443a70#b7f5e294ad20ab37ee551d2fdae943db81443a70"
+
+[[package]]
+name = "patina-wire"
+version = "0.0.0"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=a366c3a25388d2d0a0333c00fcbd7e6cfc11ce68#a366c3a25388d2d0a0333c00fcbd7e6cfc11ce68"
 
 [[package]]
 name = "pin-project-lite"

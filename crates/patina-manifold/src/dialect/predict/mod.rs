@@ -5,7 +5,7 @@
 //! A handler is checked directly; a function it calls is checked through a summary of
 //! its body (what it does that the player's machine can't, and the effects it makes),
 //! worked out for every function of the mod and closed over the calls between them,
-//! as which functions wait is ([`patina_sema::items::mark_waits`]). So a call to a needed
+//! as which functions wait is ([`patina_sema::waits::mark_waits`]). So a call to a needed
 //! component's `start_for` is safe because `start_for` only starts a reaction
 //! cooldown, and a call to a function that reads a plain var is an error at the call,
 //! naming the line in the function.

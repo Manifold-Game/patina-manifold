@@ -515,7 +515,7 @@ fn a_race_is_named_by_what_its_arms_wait_for() {
 ";
     let (mut items, p, d) = items(src);
     assert!(d.is_empty(), "{d:?}");
-    patina_sema::items::mark_waits(&mut items.units);
+    patina_sema::waits::mark_waits(&mut items.units, &Default::default());
     let parse = parse_file(src);
     let sf = ast::SourceFile::cast(&parse.tree).unwrap();
     let comp = patina_sema::surface::Words(&surface())

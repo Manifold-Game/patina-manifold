@@ -785,7 +785,7 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
 
 /// Which of the mod's functions only compute ([`Computes`]), from their bodies and
 /// closed over the calls between them, as which functions wait is
-/// ([`patina_sema::items::mark_waits`]).
+/// ([`patina_sema::waits::mark_waits`]).
 pub fn computes<'a>(
     components: &'a [UnitSig],
     prelude: &HostPrelude,
