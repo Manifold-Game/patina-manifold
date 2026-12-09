@@ -129,3 +129,8 @@ private event isn't on the dependency's interface, so it can't be named.
   is identical, so the core's stages 32 to 36 move no Manifold program's output.
   (`dependency_waits.pta` first declared a `Runner`, as `waits.pta` does; the folder
   built as one mod said P0404, so it is `HingeWatcher`.)
+- **e2e** (`e2e/manifold`, engine `exp/agnostic-interop` at this stage's pins, a fresh
+  `MANIFOLD_HOME`, muted): `horde_port` 10 of 10; `mod_event_waits` (the new test: a
+  dependency's `opened` heard by `listen`, by `race`, and by a task started on use) 1 of
+  1; `needs_across_mods` and `lang_core_3_events` 1 of 1 each. Its lock moves the core to
+  `b7f5e294` and takes the engine's git copy of this repository at `773dc69`.
