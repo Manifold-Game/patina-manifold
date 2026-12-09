@@ -184,7 +184,7 @@ pub struct Chill {
 
 pub trait Freezable {
     fn freeze(duration: time) acts
-    fn is_frozen() -> bool => false
+    @default fn is_frozen() -> bool
     event thawed()
 }
 
@@ -303,8 +303,10 @@ fn r2_a_result_that_is_not_the_traits() {
 }
 
 /// A function the trait promises and the component lacks is asked for by its
-/// signature; one the trait gives a default for may be left out, and is then the
-/// component's own function with the trait's code.
+/// signature; one the trait gives a default for may be left out. The trait is a
+/// dependency's, so the default runs in its mod: the component has a forward of
+/// that name, a call through the host on its own thing, only where its own code
+/// calls it [stage 39].
 #[test]
 fn a_missing_function_is_asked_for_and_a_default_is_given() {
     let Some(backend) = backend() else { return };
@@ -343,21 +345,39 @@ fn a_missing_function_is_asked_for_and_a_default_is_given() {
         .map(|f| f.name.as_str())
         .collect();
     assert!(names.contains(&"Crate.freeze"), "{names:?}");
-    // The default it left out, compiled into this mod as its own.
-    assert!(names.contains(&"Crate.is_frozen"), "{names:?}");
+    // The default it left out runs in the trait's mod: nothing here calls it, so
+    // the crate has no forward of it.
+    assert!(!names.contains(&"Crate.is_frozen"), "{names:?}");
+
+    // Its own code calls it: the forward is a call through the host on its thing.
+    let calls = "component Crate: Freezable {
+    var cold = false
+    fn freeze(duration: time) acts { cold = !is_frozen() }
+    fn thaw() acts { cold = false }
+}
+";
+    let base = self::base(&backend);
+    let mut db = a_mod(&backend, &[("scripts/crate.pta", calls)], &[base]);
+    let b = db.build("beltworks", &Default::default());
+    clean(&b);
+    let linked = b.linked.as_ref().unwrap();
     let pir = patina_ir::print::function(
         linked
             .pir
             .functions
             .iter()
             .find(|f| f.name == "Crate.is_frozen")
-            .unwrap(),
+            .expect("the crate's forward"),
     );
-    assert!(pir.contains("return 0i32"), "{pir}");
+    assert!(
+        pir.contains("call patina.trait.Freezable.is_frozen") && !pir.contains("return 0i32"),
+        "{pir}"
+    );
 }
 
-/// A default may call the trait's other functions: in an offerer it calls that
-/// offerer's own.
+/// A default may call the trait's other functions: they are the offerer's own. In an
+/// offerer in another mod, the default is a forward through the host to the trait's
+/// mod, which calls the offerer back [stage 39].
 #[test]
 fn a_default_calls_the_offerers_own_functions() {
     let Some(backend) = backend() else { return };
@@ -366,10 +386,27 @@ fn a_default_calls_the_offerers_own_functions() {
     fn dark() -> bool => !lit()
 }
 ";
-    let lamps = a_mod(&backend, &[("scripts/lamp.pta", src)], &[]).interface("base");
+    let mut lamp_mod = a_mod(&backend, &[("scripts/lamp.pta", src)], &[]);
+    // The trait's mod holds the default, its bare `lit()` a call through the trait
+    // on the receiver: the offerer's own `lit`.
+    let built = patina_ir::opt::without(|| lamp_mod.build("base", &Default::default()));
+    clean(&built);
+    let held = built
+        .linked
+        .as_ref()
+        .unwrap()
+        .pir
+        .functions
+        .iter()
+        .find(|f| f.name.starts_with("Lamp#defaults") && f.name.contains("dark"))
+        .map(patina_ir::print::function)
+        .expect("the trait's mod holds `dark`");
+    assert!(held.contains("patina.trait.Lamp.lit"), "{held}");
+    let lamps = lamp_mod.interface("base");
     let user = "component Torch: Lamp {
     var burning = true
     fn lit() -> bool => burning
+    fn out() -> bool => dark()
 }
 ";
     let mut db = a_mod(&backend, &[("scripts/torch.pta", user)], &[lamps]);
@@ -382,11 +419,11 @@ fn a_default_calls_the_offerers_own_functions() {
         .functions
         .iter()
         .find(|f| f.name == "Torch.dark")
-        .expect("the default is the torch's own");
+        .expect("the torch's forward of the default");
+    let printed = patina_ir::print::function(dark);
     assert!(
-        patina_ir::print::function(dark).contains("Torch.lit"),
-        "{}",
-        patina_ir::print::function(dark)
+        printed.contains("call patina.trait.Lamp.dark") && !printed.contains("Torch.lit"),
+        "{printed}"
     );
 }
 

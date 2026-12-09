@@ -435,11 +435,16 @@ fn mods_without_creatures_are_what_main_builds() {
 /// the grapple 2 (27,677 / 20,966), the towers 17 smaller and 3 larger shipped
 /// (72,499 / 59,139), the coin 2 larger (33,697 / 25,166), the auction 3 (47,328 /
 /// 36,715) and the beltworks 2 (35,528 / 27,019).
+///
+/// The agnostic core's stage 39 (2026-12-09): a dependency's trait's default runs in
+/// its trait's mod. The belt's crate leaves base-logic's `is_frozen` out, so the belt
+/// compiles no copy of it and offers none: 368 bytes smaller, 321 shipped (29,347 /
+/// 21,715 before). The towers are 28 larger (72,482 / 59,142): TOWERS_REASON.
 const MAIN: [(&str, (usize, usize)); 7] = [
     ("patina-nova", (40_613, 31_008)),
-    ("patina-belt", (29_347, 21_715)),
+    ("patina-belt", (28_979, 21_394)),
     ("patina-grapple", (27_675, 20_964)),
-    ("patina-towers", (72_482, 59_142)),
+    ("patina-towers", (72_510, 59_170)),
     ("patina-coin", (33_699, 25_168)),
     ("patina-auction", (47_331, 36_718)),
     ("patina-beltworks", (35_530, 27_021)),

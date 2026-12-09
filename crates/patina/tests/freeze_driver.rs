@@ -175,8 +175,9 @@ fn a_save_of_a_dependencys_script_is_a_change_to_the_build() {
     assert!(out.built, "{:#?}", out.diagnostics);
     assert_eq!(disk.get("mod/belt.component.wasm").unwrap(), component);
 
-    // A default's code is part of the surface: the offerer that leaves the
-    // function out is built with the new one.
+    // A default's code runs in its trait's mod, so it isn't part of the surface
+    // (interface version 3 marks it `@default`): the offerer that leaves the function
+    // out is built the same [stage 39].
     edit(
         &disk,
         "with/base/scripts/freezable.pta",
@@ -185,7 +186,7 @@ fn a_save_of_a_dependencys_script_is_a_change_to_the_build() {
     );
     let out = s.build(true, false).unwrap();
     assert!(out.built, "{:#?}", out.diagnostics);
-    assert_ne!(disk.get("mod/belt.component.wasm").unwrap(), component);
+    assert_eq!(disk.get("mod/belt.component.wasm").unwrap(), component);
 }
 
 /// `patina build --ship`: the component without its names. A fifth smaller, still

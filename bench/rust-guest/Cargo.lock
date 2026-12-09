@@ -856,12 +856,12 @@ dependencies = [
 [[package]]
 name = "patina-bench-kernels"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=d1f7d191f6ef0c0865f4bf83afa18f31ab68b180#d1f7d191f6ef0c0865f4bf83afa18f31ab68b180"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=11cf43c8d6fea35fcc6ecac518fd72bb57a737a5#11cf43c8d6fea35fcc6ecac518fd72bb57a737a5"
 
 [[package]]
 name = "patina-wire"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=b7f5e294ad20ab37ee551d2fdae943db81443a70#b7f5e294ad20ab37ee551d2fdae943db81443a70"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=3a08326cc38d8b4a212cd2caf503dc9bdd6265b8#3a08326cc38d8b4a212cd2caf503dc9bdd6265b8"
 
 [[package]]
 name = "pin-project-lite"

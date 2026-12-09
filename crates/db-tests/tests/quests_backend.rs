@@ -169,7 +169,8 @@ fn far_chapter() -> Vec<(&'static str, Vec<u8>)> {
 
 /// A call through another mod's struct (Q2, K5; trait-remainders): the decode steps
 /// past its fields by their length, and the call goes to `calls.call-struct` with its
-/// key, the trait method's id and its fields' bytes; the answer is the call's.
+/// key, the trait method's id and its fields' bytes, their length first (the struct's
+/// own value, as a call on it hands it on [stage 39]); the answer is the call's.
 #[test]
 fn a_call_through_another_mods_struct_goes_to_the_host() {
     let Some(backend) = backend() else { return };
@@ -204,7 +205,7 @@ fn a_call_through_another_mods_struct_goes_to_the_host() {
         [(
             "elsewhere::Far".to_string(),
             patina_manifold::decls::type_id("game::QuestTask::goal"),
-            vec![7, 8, 9]
+            vec![3, 7, 8, 9]
         )]
     );
     // The goals: the `Collect`'s 4 and the host's 50.

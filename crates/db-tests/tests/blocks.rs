@@ -466,7 +466,10 @@ const GATES: &[(&str, i64)] = &[
     ("on broken(by)", 3880),                          // measured 3528
     ("on neighbour_changed(at, was, now, by)", 4922), // measured 4475
     ("the nightbloom's mod", 29656),                  // measured 26960
-    ("the conveyor's mod", 23810),                    // measured 21646
+    // Stage 39 (2026-12-09): the example's mod declares `Freezable` itself, and a
+    // trait's mod now serves its defaults to offerers in other mods (`is_frozen`, for
+    // a thing and for a struct's value, under the trait's default offers).
+    ("the conveyor's mod", 26540), // measured 24127
 ];
 
 #[test]

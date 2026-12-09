@@ -142,9 +142,9 @@ fn example_shape() -> u64 {
     type_id("fn freeze(time)->nothing;fn thaw()->nothing;fn is_frozen()->bool;event thawed;")
 }
 
-/// An offerer declares, for each component and trait: every function the trait
-/// promises under the trait function's own id (the default it left out too), each
-/// naming a function the mod declares, with what it reads and writes and a
+/// An offerer declares, for each component and trait: every function of the trait it
+/// has under the trait function's own id, each naming a function the mod declares
+/// (a default it left out is the trait's mod's to serve [stage 39]), with what it reads and writes and a
 /// signature; and that the component offers the trait, in the shape the mod was
 /// built against. Nothing hidden is offered beside them.
 #[test]
@@ -170,11 +170,9 @@ fn an_offerer_declares_what_it_offers() {
     assert_eq!(of(krate), ["belt::Crate.freeze", "belt::Crate.is_frozen"]);
     assert_eq!(
         of(shelf),
-        [
-            "belt::Shelf.freeze",
-            // The default, compiled into the offerer as its own.
-            "belt::Shelf.is_frozen",
-        ]
+        // The default it left out runs in the trait's mod, so the shelf offers only
+        // its own function [stage 39].
+        ["belt::Shelf.freeze"]
     );
     // A trait function's id is its trait's mod, the trait and the function: the
     // same in every mod, whoever offers.
@@ -186,10 +184,6 @@ fn an_offerer_declares_what_it_offers() {
     };
     assert_eq!(id_of(krate, "belt::Crate.freeze"), method("base", "freeze"));
     assert_eq!(id_of(shelf, "belt::Shelf.freeze"), method("base", "freeze"));
-    assert_eq!(
-        id_of(shelf, "belt::Shelf.is_frozen"),
-        method("base", "is_frozen")
-    );
     // That each component offers the trait is a declaration of its own: the
     // trait by its mod and name, and the shape this mod was built against.
     assert_eq!(
@@ -437,7 +431,8 @@ fn the_host_runs_an_offered_function_on_the_entitys_frames() {
         run.host().written(THING, plain).last().unwrap().bytes,
         Bytes::default().int(11).done()
     );
-    // The shelf leaves `is_frozen` to the trait: false, whatever it has done.
+    // The shelf leaves `is_frozen` to the trait, whose mod answers it (the host
+    // routes the call there [stage 39]): the shelf's module has no entry for it.
     assert_eq!(
         offered(
             &mut run,
@@ -446,7 +441,18 @@ fn the_host_runs_an_offered_function_on_the_entitys_frames() {
         ),
         [0u8; 0]
     );
-    assert_eq!(offered(&mut run, "Shelf.is_frozen", &[]), [0]);
+    assert!(
+        run.call(
+            "patina.offer.Shelf.is_frozen",
+            &[
+                Val::I32(HANDLE),
+                Val::I64(THING as i64),
+                Val::I32(INPUT as i32),
+                Val::I32(0)
+            ]
+        )
+        .is_err()
+    );
 }
 
 /// The engine's entry: `plugin-calls#call` with the function's id and the entity
@@ -1554,11 +1560,12 @@ fn the_cost_of_a_trait_in_code_for_the_offerer() {
     eprintln!(
         "the offerer: the first offering component {first} B of core module, a second {second} B"
     );
-    // Offered to the host: each function of the trait, and nothing hidden beside
-    // them (that the component offers the trait is a declaration, not a function).
+    // Offered to the host: each function of the trait the component has, and nothing
+    // hidden beside them (that the component offers the trait is a declaration, not
+    // a function; the default it leaves out is the trait's mod's [stage 39]).
     assert_eq!(
         functions(&offering, "patina.offer.").len(),
-        2,
+        1,
         "{:?}",
         functions(&offering, "patina.offer.")
     );
@@ -2026,9 +2033,12 @@ fn what_a_mods_bytes_are() {
     // `thawed`: 10 bytes, the same shipped.
     // Stage 16 of the agnostic core (2026-12-07; 29,460 and 21,835 before): the reload
     // shape's section says the core's words, 4 bytes fewer.
+    // Stage 39 of the agnostic core (2026-12-09; 29,456 and 21,831 before): the crate
+    // leaves `is_frozen` to base-logic's default, which now runs in base-logic: the
+    // belt compiles no copy of it, and offers none, 368 bytes fewer, 321 shipped.
     assert_eq!(
         (belt.component.len(), shipped(&belt)),
-        (29_456, 21_831),
+        (29_088, 21_510),
         "patina-belt"
     );
     gate("patina-nova, shipped", shipped(&nova), 33_500);
@@ -2315,7 +2325,6 @@ component Side {
     for (entry, args) in [
         ("Crate.freeze", Bytes::default().float(5.0).done()),
         ("Crate.is_frozen", vec![]),
-        ("Shelf.is_frozen", vec![]),
     ] {
         let mut run = Run::new(&belt_mod, host_with_thing(&backend, &belt_mod));
         run.m.profile = Some(Default::default());

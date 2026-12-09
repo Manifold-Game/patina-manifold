@@ -361,7 +361,10 @@ fn a_struct_neither_mod_offers_is_still_an_error() {
 /// The pack offers each of its `pub` structs' functions for its own `pub` trait its
 /// kind takes, under the struct's offer id (`base::Collect#struct`): a dependent's
 /// own kind holds them, and the dependent calls them through the host (Q2). A
-/// struct that isn't `pub` (`Secret`) offers nothing.
+/// struct that isn't `pub` (`Secret`) is offered too: its value may reach another mod
+/// as a `QuestTask` [stage 39]. And the trait's default is served under the trait's
+/// default offers, for a thing and for a value, for offerers in other mods that leave
+/// it out.
 #[test]
 fn the_pack_offers_its_pub_structs_for_its_own_trait() {
     let Some(backend) = backend() else { return };
@@ -371,13 +374,23 @@ fn the_pack_offers_its_pub_structs_for_its_own_trait() {
     db.set_file("scripts/quests.pta", PACK.to_string());
     let linked = linked(db.build("base-quests", &Default::default()));
     let collect = type_id("base::Collect#struct");
+    let secret = type_id("base::Secret#struct");
+    let thing = type_id("base::QuestTask#default");
+    let value = type_id("base::QuestTask#value-default");
     let method = |f: &str| type_id(&format!("base::QuestTask::{f}"));
     let mut got: Vec<(u64, u64)> = offers(&backend, &linked)
         .into_iter()
         .map(|(c, m, _)| (c, m))
         .collect();
     got.sort();
-    let mut want = vec![(collect, method("goal")), (collect, method("counts"))];
+    let mut want = vec![
+        (collect, method("goal")),
+        (collect, method("counts")),
+        (secret, method("goal")),
+        (secret, method("counts")),
+        (thing, method("goal")),
+        (value, method("goal")),
+    ];
     want.sort();
     assert_eq!(got, want);
 }
@@ -475,7 +488,8 @@ fn offers(backend: &Backend, linked: &patina_manifold::Linked) -> Vec<(u64, u64,
 }
 
 /// Each of the trait's functions, for each of the game's structs that offer it,
-/// under the struct's offer id: the default `Fence` leaves to the trait too. And
+/// under the struct's offer id; the default `Fence` leaves to the trait is the
+/// pack's to serve, so the game offers none for it [stage 39]. And
 /// each struct declares that it offers the trait, in the shape the game was built
 /// against.
 #[test]
@@ -494,7 +508,6 @@ fn the_game_offers_its_structs_functions_by_their_offer_ids() {
             method("counts"),
             "game::Harvest.counts".to_string(),
         ),
-        (fence, method("goal"), "game::Fence.goal".to_string()),
         (fence, method("counts"), "game::Fence.counts".to_string()),
     ];
     want.sort();
@@ -517,8 +530,15 @@ fn the_game_offers_its_structs_functions_by_their_offer_ids() {
 
 const INPUT: u32 = 5 << 20;
 
+/// The struct's data bytes as `calls.call-struct` hands them on: their length first.
+fn held(data: &[u8]) -> Vec<u8> {
+    let mut out = Bytes::default().uint(data.len() as u64).done();
+    out.extend_from_slice(data);
+    out
+}
+
 /// The host's call of the struct's offered function, as `calls.call-struct` makes it:
-/// no entity, and the struct's data bytes before the arguments.
+/// no entity, and the struct's data bytes ([`held`]) before the arguments.
 fn call_struct(run: &mut Run<'_>, entry: &str, args: &[u8]) -> Vec<u8> {
     run.m.mem.ensure(INPUT + args.len() as u32 + 8);
     run.m.mem.write(INPUT, args).unwrap();
@@ -545,7 +565,8 @@ fn call_struct(run: &mut Run<'_>, entry: &str, args: &[u8]) -> Vec<u8> {
 
 /// The game's struct answers from the bytes the library hands over: its own fields
 /// (`Harvest(crop: "game:wheat", count: 5)`, as data encodes it), then the
-/// function's arguments; a default the struct left out answers for it.
+/// function's arguments. A default the struct left out is the pack's to answer
+/// [stage 39].
 #[test]
 fn the_games_struct_answers_from_its_bytes() {
     let Some(backend) = backend() else { return };
@@ -553,7 +574,7 @@ fn the_games_struct_answers_from_its_bytes() {
     let mut host = Scripted::new();
     host.server = true;
     let mut run = Run::new(&linked, host);
-    let harvest = Bytes::default().text("game:wheat").int(5).done();
+    let harvest = held(&Bytes::default().text("game:wheat").int(5).done());
     assert_eq!(
         call_struct(&mut run, "Harvest.goal", &harvest),
         Bytes::default().int(5).done()
@@ -572,11 +593,20 @@ fn the_games_struct_answers_from_its_bytes() {
         call_struct(&mut run, "Harvest.counts", &picked("game:night_petal")),
         Bytes::default().int(0).done()
     );
-    // `Fence(height: 2)`: `goal` is the trait's, `counts` its own.
-    let fence = Bytes::default().int(2).done();
-    assert_eq!(
-        call_struct(&mut run, "Fence.goal", &fence),
-        Bytes::default().int(1).done()
+    // `Fence(height: 2)`: `counts` is its own; `goal` is the trait's, served by the
+    // pack, so the game has no entry for it.
+    let fence = held(&Bytes::default().int(2).done());
+    assert!(
+        run.call(
+            "patina.offer.Fence.goal",
+            &[
+                Val::I32(1),
+                Val::I64(0),
+                Val::I32(INPUT as i32),
+                Val::I32(0)
+            ]
+        )
+        .is_err()
     );
     let mut args = fence.clone();
     args.extend(Bytes::default().uint(1).text("game:golem").done());
