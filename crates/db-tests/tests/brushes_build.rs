@@ -557,3 +557,38 @@ fn a_ranges_step_and_unit_are_its_options_info_and_hold_what_it_reads() {
     assert_eq!(xs(&mut run, &req(1000, f64::NAN, 9999.0)), [3]);
     assert_eq!(xs(&mut run, &req(-5, -1.0, 400.0)), Vec::<i64>::new());
 }
+
+/// A mod with editor code and a `pub` trait with a default builds: the trait's
+/// defaults holders are units of the game, so they come before the brush, whose
+/// frame is its own call's [E1; stage 39] (base-logic, with its hinge's gizmo and
+/// `Freezable`'s default, is such a mod).
+#[test]
+fn a_traits_defaults_come_before_editor_code() {
+    let Some(linked) = one(
+        "both.pta",
+        "pub trait Glows {
+    fn lux() -> int
+    fn bright() -> int => lux() * 10
+}
+
+brush Glaze {
+    fn cell(at: BlockPos, now: Block) -> Block? {
+        if now == @base:grass { return @base:glass }
+        return none
+    }
+}
+",
+    ) else {
+        return;
+    };
+    let names: Vec<&str> = linked
+        .pir
+        .functions
+        .iter()
+        .map(|f| f.name.as_str())
+        .collect();
+    assert!(
+        names.iter().any(|n| n.starts_with("Glows#defaults")),
+        "{names:?}"
+    );
+}

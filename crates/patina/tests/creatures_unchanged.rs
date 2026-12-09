@@ -439,7 +439,9 @@ fn mods_without_creatures_are_what_main_builds() {
 /// The agnostic core's stage 39 (2026-12-09): a dependency's trait's default runs in
 /// its trait's mod. The belt's crate leaves base-logic's `is_frozen` out, so the belt
 /// compiles no copy of it and offers none: 368 bytes smaller, 321 shipped (29,347 /
-/// 21,715 before). The towers are 28 larger (72,482 / 59,142): TOWERS_REASON.
+/// 21,715 before). The towers' 28 bytes more (72,482 / 59,142 before) predate this
+/// stage: the oracle's stage 34 record (engine `45ec5b4a82`) already builds them at
+/// 72,510, from the engine's input, not the compiler.
 const MAIN: [(&str, (usize, usize)); 7] = [
     ("patina-nova", (40_613, 31_008)),
     ("patina-belt", (28_979, 21_394)),
