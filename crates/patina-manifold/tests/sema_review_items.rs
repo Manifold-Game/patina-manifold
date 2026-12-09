@@ -260,7 +260,7 @@ fn mod_checks(src: &str) -> Vec<(u32, &'static str, String)> {
          host type Vec3: point\n\
          host type Sound: asset(sound)\n\
          enum Until { itself, released(sound: Sound), after(time: time) }\n\
-         trait Motion { fn step(n: int) -> int }\n",
+         value trait Motion { fn step(n: int) -> int }\n",
         &surface(),
     );
     assert!(diags.is_empty(), "{diags:?}");

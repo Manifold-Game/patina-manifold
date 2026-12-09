@@ -34,7 +34,7 @@ fn has(linked: &patina_manifold::Linked, name: &str) -> bool {
     linked.pir.function(name).is_some()
 }
 
-const SHAPES: &str = "trait Shape {
+const SHAPES: &str = "value trait Shape {
     fn area() -> int
 }
 

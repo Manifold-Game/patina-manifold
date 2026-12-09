@@ -169,7 +169,7 @@ comment of a trait's function is its rule's words: when code that computes only 
 it, the first sentence is the error's reason.
 
 ```patina
-pub trait Scored {
+pub value trait Scored {
     fn points() -> int
     fn bonus() -> int => points() * 2
 }

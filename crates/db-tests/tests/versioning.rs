@@ -146,7 +146,7 @@ fn an_old_case_name_is_no_case_now_and_is_given_once() {
 
 /// A shape noted: its area, its name in a `string` and its names. `note` is `pub`, so
 /// the generic function stays beside the copies the mod's own calls use.
-const KEEPER: &str = "trait Shape {
+const KEEPER: &str = "value trait Shape {
     fn area() -> int => 0
 }
 

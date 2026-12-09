@@ -45,7 +45,7 @@ component K6 {
 #[test]
 fn s8_a_trait_s_function_fails_as_the_trait_says() {
     let Some(o) = probe(
-        "trait Risky {
+        "value trait Risky {
     fn go(n: int) -> int fails Oops
 }
 struct Sure: Risky {

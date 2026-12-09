@@ -1,7 +1,7 @@
 // Kinds of task. Each is a struct the chapter files build (Q2), offering
 // the QuestTask trait (X3). Mods add their own the same way.
 
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
     /// The questbook keeps the progress. It's asked for every open quest each time something happens, so it must not change anything itself.
     fn counts(what: Happened) -> int        // how much this adds

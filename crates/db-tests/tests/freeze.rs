@@ -805,7 +805,7 @@ component Nova {
                 "P0437",
                 10,
                 "Chill(depth: 1)".to_string(),
-                "A struct can't be held as a `Freezable`: no struct offers it, so it holds only a thing found in the world."
+                "A struct can't be held as a `Freezable`: `Freezable` is a trait of things, so it holds only a thing found in the world."
                     .to_string()
             ),
         ]

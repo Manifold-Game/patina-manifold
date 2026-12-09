@@ -102,7 +102,7 @@ fn a_where_is_a_condition() {
 
 // ---- stage 2: a struct's functions under H3's one rule, and `acts` -----------------
 
-const REWARD: &str = "pub trait Prize {
+const REWARD: &str = "pub value trait Prize {
     /// Prizes are given by the questbook. It hands one over when a quest is claimed.
     fn worth() -> int
     fn give(to: Player) acts
@@ -243,7 +243,7 @@ component A5 {{
 fn u1_a_task_kind_that_keeps_its_own_count() {
     let Some(o) = probe(
         "pub enum Happened2 { picked_up(kind: int, amount: int), other }
-pub trait Kind {
+pub value trait Kind {
     fn goal() -> int => 1
     /// The questbook keeps the progress. It's asked for every open quest each time something happens, so it must not change anything itself.
     fn counts(what: Happened2) -> int
@@ -277,7 +277,7 @@ component A6 { var n = 0 }
 #[test]
 fn an_inventory_counts_a_kind_of_item() {
     let Some(o) = probe(
-        "pub trait Credit {
+        "pub value trait Credit {
     fn on_open(player: Player) -> int => 0
 }
 struct Collect: Credit {
@@ -638,7 +638,7 @@ fn what_a_sum_may_be() {
 // ---- stage 2: what a run reads of data: lists, and calls through a trait ----------
 
 const DATA_TYPES: &str = "pub enum Seen { picked(kind: Item, amount: int), other }
-pub trait Kind {
+pub value trait Kind {
     fn goal() -> int => 1
     fn counts(what: Seen) -> int
 }

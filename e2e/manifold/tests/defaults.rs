@@ -60,7 +60,7 @@ fn a_dependencys_default_runs_in_its_mod_for_a_component_and_a_struct() {
         &shapes,
         SHAPES,
         "",
-        "pub trait Shape {
+        "pub value trait Shape {
     fn area() -> int
     fn twice() -> int => area() * 2
     fn quad() -> int => twice() * 2

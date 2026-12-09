@@ -209,7 +209,7 @@ fn d0_a_dependencys_trait_event_is_heard_through_needs() {
 /// A Rust mod's interface as `cargo mod build` writes it (the engine's
 /// `call-provider`): a function that waits, the host's value types, and an event
 /// (the core's stage 23: another toolchain's `@waits` reads as Patina's).
-const RUST_PURSE: &str = "patina-interface 3 producer=cargo-mod/0.2.0 edition=2026 ns=call-provider
+const RUST_PURSE: &str = "patina-interface 4 producer=cargo-mod/0.2.0 edition=2026 ns=call-provider
 pub component Purse {
     @reads(Purse) @changes(Purse)
     @waits pub fn slow_add(n: int, owner: int) -> int
@@ -581,7 +581,7 @@ fn s3_trait_values_cross_a_call() {
     let Some(backend) = backend() else { return };
     let s = belts(
         &backend,
-        "pub trait Goal {
+        "pub value trait Goal {
     fn goal() -> int
 }
 

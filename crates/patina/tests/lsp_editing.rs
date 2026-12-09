@@ -1257,7 +1257,7 @@ fn renamed_cases_and_structs_check_and_names_completes() {
         "// Test-only (versioning-1's language-server check).
 enum Weather { clear, rain was drizzle, storm was [gale, squall] }
 
-trait Shape {
+value trait Shape {
     fn area() -> int => 0
 }
 

@@ -26,7 +26,7 @@ const SPADE: &str = "patina-r9-calls-spade";
 /// base-quests' `CoinReward` offers `QuestReward`: a trait no struct of the mod or its
 /// dependencies offers is a thing found in the world, not a value a field holds
 /// (lang-core-4). No job holds `Hands`.
-const CALLS_SCRIPT: &str = "pub trait Tool {
+const CALLS_SCRIPT: &str = "pub value trait Tool {
     fn work(at: BlockPos) -> int acts
 }
 

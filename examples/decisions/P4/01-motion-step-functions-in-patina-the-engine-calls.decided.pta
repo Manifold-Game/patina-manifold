@@ -1,5 +1,5 @@
 // base library: base:motion
-pub trait Motion {
+pub value trait Motion {
     fn step(body: Body, input: StepInput) -> Step   // computes only
 }
 

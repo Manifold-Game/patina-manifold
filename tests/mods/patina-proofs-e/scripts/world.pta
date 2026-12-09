@@ -95,7 +95,7 @@ component Gauge {
 
 // A trait function marked `acts` on a struct: it changes the world, in the caller's
 // run, and is undone with it.
-trait Gift {
+value trait Gift {
     fn give(to: Player) acts
 }
 

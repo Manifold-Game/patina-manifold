@@ -286,7 +286,7 @@ enum Until { itself, released(action: Action), after(time: time) }
 // A motion: a struct whose `step` the engine calls every movement step, on the
 // server and on the player's machine, to say how the body moves. It computes only,
 // from its own values, the body and the step.
-trait Motion {
+value trait Motion {
     fn step(body: Body, input: StepInput) -> Step
 }
 

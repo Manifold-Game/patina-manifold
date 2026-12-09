@@ -724,7 +724,7 @@ component Moody {
 // ---- the type table in data files and a dependency's aliases ---------------------
 
 /// `one` with a trait its `Pos` offers, and an alias of its `Pos`.
-const SPOTS: &str = "pub trait Spot {
+const SPOTS: &str = "pub value trait Spot {
     fn n() -> int => 0
 }
 

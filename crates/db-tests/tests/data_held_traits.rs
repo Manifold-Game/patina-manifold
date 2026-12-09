@@ -1,6 +1,8 @@
-//! R9-1 (the owner's decision, 2026-12-05): a library's `pub` trait named as the type
-//! of a `pub data` field is a value trait that dependents' structs offer (the
-//! questbook's `CoinReward` pattern), though no struct of the library offers it.
+//! R9-1 (the owner's decision, 2026-12-05): a library's `pub value trait` named as the
+//! type of a `pub data` field is held by dependents' structs that offer it (the
+//! questbook's `CoinReward` pattern), though no struct of the library offers it. Since
+//! stage 41 the declaration says it is a value (`value trait`); what holds it no
+//! longer makes it one.
 //!
 //! - the library's schema names the field `Trait("Tool")` and declares the trait, so
 //!   the engine reads a dependent's struct there, where it once wrote `String`;
@@ -10,8 +12,8 @@
 //!   the library's own, and its schema offers the trait by the library's namespace;
 //! - a mod that depends on the library and offers nothing reads the field as the
 //!   trait's value too;
-//! - a trait that is no value and a data file still holds (not `pub`, held by a kind
-//!   that isn't `pub`, or offered by components alone) is P0632, never a silent string.
+//! - a trait of things (any trait not declared `value trait`) a data file still holds
+//!   is P0632, never a silent string.
 //!
 //! Fails without an engine.
 
@@ -26,7 +28,7 @@ use review_backend_support::*;
 
 /// The library: the trait, a kind of data whose field holds it, and a component that
 /// calls each job's tool. No struct of its offers `Tool`.
-const LIBRARY: &str = "pub trait Tool {
+const LIBRARY: &str = "pub value trait Tool {
     fn work(depth: int) -> int
 }
 
@@ -148,7 +150,7 @@ fn a_dependents_data_holds_its_struct_in_the_librarys_trait_field() {
     let Some(backend) = backend() else { return };
     let (_, surface) = library(&backend, LIBRARY);
     assert!(
-        surface.text.contains("pub trait Tool {"),
+        surface.text.contains("pub value trait Tool {"),
         "{}",
         surface.text
     );
@@ -218,14 +220,13 @@ component Tally {
     );
 }
 
-/// A trait no struct offers is a thing found in the world, which no data file can
-/// hold: a field of one in a kind of data is P0632 at the field, where the schema once
-/// got a string. A kind that isn't `pub` (only this mod writes its files), a trait
-/// that isn't `pub` held through a struct a record holds, and a trait components
-/// alone offer, are each one; a `pub` struct's field of a trait that isn't `pub` is
-/// P0417 alone, whose fix makes the trait a value.
+/// A trait of things (not declared `value trait`) holds things found in the world,
+/// which no data file can write: a field of one in a kind of data is P0632 at the
+/// field, where the schema once got a string, whatever offers it. A value trait is
+/// held by data in a kind that isn't `pub` too; a `pub` struct's field of a trait that
+/// isn't `pub` is P0417 alone.
 #[test]
-fn a_trait_no_struct_can_offer_in_a_kind_of_data_is_p0632() {
+fn a_trait_of_things_in_a_kind_of_data_is_p0632() {
     let Some(backend) = backend() else { return };
     let code = |scripts: &str| {
         let (b, _) = library(&backend, scripts);
@@ -241,15 +242,18 @@ fn a_trait_no_struct_can_offer_in_a_kind_of_data_is_p0632() {
         (
             "P0632",
             format!(
-                "`{field}` holds a `Tool`, which no struct offers: a data file can't write a thing found in the world"
+                "`{field}` holds a `Tool`, a trait of things: a data file can't write a thing found in the world"
             ),
         )
     };
-    // Held by a kind only this mod writes.
+    // Not declared a value: a trait of things, in a `pub` kind.
+    let things_trait = LIBRARY.replace("pub value trait Tool", "pub trait Tool");
+    assert_eq!(code(&things_trait), [held("more"), held("tool")]);
+    // A value trait, held by a kind only this mod writes.
     let own = LIBRARY.replace("pub data Job", "data Job");
-    assert_eq!(code(&own), [held("more"), held("tool")]);
+    assert_eq!(code(&own), []);
     // Not `pub`, in a `pub` struct: P0417 says so.
-    let private = LIBRARY.replace("pub trait Tool", "trait Tool");
+    let private = LIBRARY.replace("pub value trait Tool", "value trait Tool");
     assert_eq!(
         code(&private),
         [(
@@ -257,7 +261,7 @@ fn a_trait_no_struct_can_offer_in_a_kind_of_data_is_p0632() {
             "`Job` is `pub`, and `Tool` isn't: another mod couldn't say what it holds".to_string()
         )]
     );
-    // Not `pub`, through a struct a record holds.
+    // A trait of things, through a struct a record holds.
     let nested = "trait Tool {
     fn work(depth: int) -> int
 }
@@ -274,7 +278,7 @@ struct Hand {
 }
 ";
     assert_eq!(code(nested), [held("tool")]);
-    // Offered by a component alone: a thing, which a data file can't write.
+    // Offered by a component: a thing, which a data file can't write.
     let things = "pub trait Tool {
     fn work(depth: int) -> int
 }

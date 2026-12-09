@@ -112,7 +112,7 @@ pub struct Quest {
     kind: QuestTask
 }
 
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
 }
 

@@ -53,7 +53,7 @@ pub struct TaskEntry {
 
 pub enum Happened { picked_up(kind: Item, amount: int), killed(victim: Archetype) }
 
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
     fn counts(what: Happened) -> int
 }
@@ -177,7 +177,7 @@ fn the_packs_surface_carries_its_kind_and_what_its_structs_offer() {
         "pub data Chapter in \"quests/\"",
         "pub struct Collect: QuestTask {",
         "pub struct TaskEntry {",
-        "pub trait QuestTask {",
+        "pub value trait QuestTask {",
     ] {
         assert!(surface.text.contains(line), "{line}\n---\n{}", surface.text);
     }

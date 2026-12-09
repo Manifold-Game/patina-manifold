@@ -2380,7 +2380,7 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   server tested the instant the input frame claimed and the player's machine held the
   data either side of it; outside those conditions the ordinary undo settles it. Not
   covered: an agent riding a frame, and a body with no yaw. <!-- proof: test e2e/manifold/tests/grapple.rs::a_spotters_entity_trace_agrees_on_both_machines; test e2e/manifold/tests/proofs_r9_presser.rs::a_characters_hit_volumes_are_traced_alike_on_both_machines; test e2e/manifold/tests/proofs_r9_presser.rs::an_agent_on_a_path_is_traced_alike_on_both_machines -->
-- Motions [P4]: the host's surface declares `trait Motion { fn step(body: Body, input:
+- Motions [P4]: the host's surface declares `value trait Motion { fn step(body: Body, input:
   StepInput) -> Step }`, `Body` (position, velocity, on the ground), `StepInput` (the
   step's length and how many steps ran), `Step`, `MotionEnd` and `Until`; a motion kind
   is a struct offering `Motion`, keyed `<mod>:<struct_in_snake>`, its fields its
@@ -3030,18 +3030,19 @@ flags any to change]:
   every `pub` struct offering a `pub` trait offered (bytes in mods whose structs never
   reach data), and every loaded mod's schema searched (a file's meaning depending on what
   else is loaded). <!-- proof: test crates/db-tests/tests/quests_dependents.rs::the_games_own_kind_takes_the_packs_structs_too; test crates/db-tests/tests/quests_dependents.rs::the_pack_offers_its_pub_structs_for_its_own_trait; test crates/db-tests/tests/quests_dependents.rs::a_struct_neither_mod_offers_is_still_an_error; test e2e/manifold/tests/crossmod.rs::a_trait_field_takes_structs_from_either_side_of_a_dependency -->
-- **A library's `pub` trait in its `pub data` is a value no struct of its own need
-  offer.** A `pub` trait named as the type of a field that a `pub data` kind's records
-  hold (through any struct or enum they hold) is a value trait, which a dependent's struct
-  offers (the questbook's `CoinReward` pattern), though no struct of the library offers
-  it: the library's schema names the field `Trait(…)` and declares the trait, so a
-  dependent's data holding one of its structs loads at boot, and the library's code
-  decodes it and calls its functions through the engine. Every mod that sees the kind
-  (the library, a dependent that offers it, one that only reads) holds the trait so. Any
-  other trait a kind of data holds that no struct offers (a kind only the mod writes, a
-  trait components alone offer) is a build error, P0632, never a field the schema writes
-  as a string; a `pub` struct's field of a trait that isn't `pub` stays P0417 [R9-1;
-  decided (owner, 2026-12-05)]. <!-- proof: test crates/db-tests/tests/data_held_traits.rs::a_librarys_pub_trait_in_its_pub_data_is_a_value_no_struct_of_its_offers; test crates/db-tests/tests/data_held_traits.rs::a_dependents_data_holds_its_struct_in_the_librarys_trait_field; test crates/db-tests/tests/data_held_traits.rs::a_mod_that_offers_nothing_holds_the_librarys_trait_as_a_value; test crates/db-tests/tests/data_held_traits.rs::a_trait_no_struct_can_offer_in_a_kind_of_data_is_p0632; error P0632; test e2e/manifold/tests/proofs_r10_lang.rs::a_dependents_struct_in_a_librarys_pub_trait_field_boots_and_is_called_by_the_library -->
+- **A library's `pub` value trait in its `pub data` takes a dependent's struct, though
+  no struct of its own offers it.** A trait's kind is its declaration's (core stage 41):
+  the library declares `pub value trait QuestReward`, and every mod that sees it (the
+  library, a dependent that offers it, one that only reads) holds it as a struct's value.
+  The library's schema names a field of the trait `Trait(…)`, so a dependent's data
+  holding one of its structs loads at boot, and the library's code decodes it and calls
+  its functions through the engine (the questbook's `CoinReward` pattern). A trait of
+  things (any trait not declared `value`) in a kind of data is a build error, P0632,
+  whose help says to declare it `value trait`, never a field the schema writes as a
+  string; a `pub` struct's field of a trait that isn't `pub` stays P0417 [R9-1; decided
+  (owner, 2026-12-05); until stage 41 the kind was inferred from the kinds of data that
+  held the trait, and the declaration replaced the inference (owner-approved fix,
+  2026-12-09)]. <!-- proof: test crates/db-tests/tests/data_held_traits.rs::a_librarys_pub_trait_in_its_pub_data_is_a_value_no_struct_of_its_offers; test crates/db-tests/tests/data_held_traits.rs::a_dependents_data_holds_its_struct_in_the_librarys_trait_field; test crates/db-tests/tests/data_held_traits.rs::a_mod_that_offers_nothing_holds_the_librarys_trait_as_a_value; test crates/db-tests/tests/data_held_traits.rs::a_trait_of_things_in_a_kind_of_data_is_p0632; error P0632; test e2e/manifold/tests/proofs_r10_lang.rs::a_dependents_struct_in_a_librarys_pub_trait_field_boots_and_is_called_by_the_library -->
 - **A `player_joined` handler is sent to the player's realm's carrier and to the
   world's**, each dispatch running only where the carrier carries the component, so a
   library's realm component that a dependent's data lists hears joins (`540a268`). The

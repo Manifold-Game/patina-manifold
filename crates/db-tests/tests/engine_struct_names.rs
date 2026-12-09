@@ -17,7 +17,7 @@ use review_backend_support::*;
 /// against the engine's through `engine.`.
 const FALLS: &str = "struct Body { n: int }
 
-trait Motion {
+value trait Motion {
     fn go() -> int
 }
 
@@ -214,7 +214,7 @@ fn engine_names_the_hidden_struct_wherever_a_type_is_written() {
     let Some(backend) = backend() else { return };
     let src = "struct Body { n: int }
 
-trait Motion {
+value trait Motion {
     fn go() -> int
 }
 

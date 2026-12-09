@@ -49,10 +49,10 @@ pub struct Reward {
     id: string
     kind: QuestReward
 }
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
 }
-pub trait QuestReward {
+pub value trait QuestReward {
     fn worth() -> int => 1
 }
 pub struct Collect: QuestTask {

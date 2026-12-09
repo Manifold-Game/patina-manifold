@@ -2,7 +2,7 @@
 // QuestReward trait (X3). Mods add their own the same way. Giving a reward changes
 // the world, so the trait says its function acts.
 
-pub trait QuestReward {
+pub value trait QuestReward {
     fn give(to: Player, choice: int?) acts
 }
 

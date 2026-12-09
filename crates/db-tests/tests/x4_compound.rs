@@ -818,7 +818,7 @@ const STORE: &str = "pub trait Lit {
     fn brightness() -> int
 }
 
-pub trait Tint {
+pub value trait Tint {
     fn shade() -> int
 }
 

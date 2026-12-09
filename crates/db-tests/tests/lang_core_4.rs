@@ -275,7 +275,7 @@ fn a_gone_thing_drops_out_of_a_kept_map() {
 
 // ---- I4: a mod's own generic functions ------------------------------------------------
 
-const SHAPES: &str = "trait Shape {
+const SHAPES: &str = "value trait Shape {
     fn area() -> int
 }
 
@@ -551,7 +551,7 @@ fn a_struct_with_coins_and_two_stacks_is_kept_in_a_map() {
 #[test]
 fn a_unique_struct_isn_t_passed_as_a_trait() {
     let Some(backend) = backend() else { return };
-    let src = "trait Shape {
+    let src = "value trait Shape {
     fn area() -> int
 }
 

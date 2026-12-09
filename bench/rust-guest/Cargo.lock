@@ -856,7 +856,7 @@ dependencies = [
 [[package]]
 name = "patina-bench-kernels"
 version = "0.0.0"
-source = "git+https://github.com/Manifold-Game/patina-lang?rev=ab1583d9a3a6de2cde85b66b0b09768a7c02696a#ab1583d9a3a6de2cde85b66b0b09768a7c02696a"
+source = "git+https://github.com/Manifold-Game/patina-lang?rev=243df0faac7cb0887527988eb32918fdb857cbf9#243df0faac7cb0887527988eb32918fdb857cbf9"
 
 [[package]]
 name = "patina-wire"

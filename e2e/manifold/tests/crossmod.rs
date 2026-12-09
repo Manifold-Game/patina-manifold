@@ -716,7 +716,7 @@ fn trait_values_cross_a_call() {
         &ledger,
         LEDGER,
         "",
-        "pub trait Goal {
+        "pub value trait Goal {
     fn goal() -> int
 }
 
@@ -1752,7 +1752,7 @@ pub struct Board {
     chore: Chore
 }
 
-pub trait Chore {
+pub value trait Chore {
     fn effort() -> int
 }
 

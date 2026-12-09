@@ -737,7 +737,7 @@ pub struct TaskEntry {
     kind: QuestTask
 }
 
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
 }
 
@@ -789,7 +789,7 @@ pub struct TaskEntry {
     kind: QuestTask
 }
 
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
 }
 
@@ -967,7 +967,7 @@ Renamed cases and structs:
 ```patina
 enum Weather { clear, rain was drizzle, storm was [gale, squall] }
 
-trait Shape {
+value trait Shape {
     fn area() -> int => 0
 }
 

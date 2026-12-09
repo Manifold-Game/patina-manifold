@@ -219,7 +219,7 @@ fn r2_a_trait_function_that_starts_to_fail_reaches_its_callers() {
     let before = inline(&[(
         "scripts/k.pta",
         "enum Oops { bad }
-trait Risky {
+value trait Risky {
     fn go(n: int) -> int
 }
 struct Sure: Risky {

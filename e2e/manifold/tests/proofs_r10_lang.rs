@@ -18,7 +18,7 @@ const TOOLS: &str = "patina-r10-lang-tools";
 const SPADE: &str = "patina-r10-lang-spade";
 
 /// The library: no struct of its offers `Tool`.
-const TOOLS_SCRIPT: &str = "pub trait Tool {
+const TOOLS_SCRIPT: &str = "pub value trait Tool {
     fn work(depth: int) -> int
 }
 
