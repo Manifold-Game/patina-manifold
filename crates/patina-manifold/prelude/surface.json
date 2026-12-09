@@ -244,6 +244,8 @@
     "local hears": "client code hears `on frame` and the `sync` events of what it needs",
     "local hears help": "draw each frame in `on frame(dt: time)`; the server's code hears the rest",
     "local action": "a Local action",
-    "local action help": "handle it in a `client component` (`on press(@…)`, `me.input.held(@…)`), or declare the action `scope: Simulation` for the server to hear it"
+    "local action help": "handle it in a `client component` (`on press(@…)`, `me.input.held(@…)`), or declare the action `scope: Simulation` for the server to hear it",
+    "carrier without": "a dropped item or an arrow",
+    "carriers with": "players carrying one"
   }
 }
