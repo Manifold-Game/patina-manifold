@@ -1907,7 +1907,7 @@ client component GrappleRope {
       opts:[{label:'Its own player\'s predicted things; the rest in server { }',status:'decided',code:'anchor = hit.point              // its own synced vars\nrecharge.start_for(entity)      // a cooldown per player or per item\nentity.motion.pull(…)           // engine motions on its own body\nplay_cue(…)                     // looks\nserver { make_noise(…) }        // anything else: the server only\n\nif charges > 0 { … }            // error: charges isn\'t synced',note:'Predicted code reads only what the player\'s machine has: its own body and aim, settings, synced vars (`sync` or `sync(owner)`, anyone\'s) and loaded blocks; a plain `var` is server-only and is an error to read. It changes only what the engine can predict and undo: this component\'s own synced vars, a `Cooldown` with `per: player` or `per: item` (a `per: everyone` one starts in `server { }`), motions and tags on its own body, and cues. World edits, items, damage, other entities and players, `tell`, `start`, `emit` and `request` go in `server { }`; `wait` isn\'t allowed. `server { }` is a statement, so nothing after it uses its results. Functions it calls are checked the same way, and errors name the line; another mod\'s function can be called only if its interface marks it safe in predicted code. The player\'s machine never decides anything that matters; it only guesses early.'},
             {label:'Anything, server re-checks',status:'rejected',code:'world.set_block(…)   // shown at once, undone if refused',note:'Feels faster still, but undoing world edits, items and damage on a client is fragile, and a cheat client could show itself things.'}]},
      {id:'P4',title:'Moving the body',q:'How does the pull move the player, on both machines?',
-      opts:[{label:'Motion step functions in Patina; the engine calls them',status:'decided',code:'// base library: base:motion\npub trait Motion {\n    fn step(body: Body, input: StepInput) -> Step   // computes only\n}\n\npub struct Tether: Motion {\n    anchor: Vec3\n    length: distance\n    fn step(body: Body, input: StepInput) -> Step {\n        let to_anchor = anchor - body.position\n        if to_anchor.length <= length { return .keep(body.velocity) }\n        return .keep(body.velocity.without(along: to_anchor))   // swing, don\'t stretch\n    }\n}\n\nentity.motion.start(Tether(anchor: hit.point, length: 12m))\nentity.motion.pull(toward: hit.point, speed: speed, until: .released(@game:grapple))   // a base shortcut\non entity.motion.ended(why: MotionEnd) { … }',note:'Revised after the host audit: pull, tether and launch are game ideas, so they belong in the base library, not the engine. The engine provides the mechanism: each movement step, inside its movement code and on both machines, it calls the running motion\'s `step`, a struct function and so compute-only (A4, H3), deterministic by P7. `step` gets the body (position, velocity, grounded) and the step\'s input, and returns `.keep(velocity)` or `.end(reason)`; the engine applies collisions and ground, reports `ended(why)` (`.arrived`, `.released`, `.hit_wall`, `.ledge`, `.replaced`, `.stopped`, `.timed_out` and the motion\'s own reasons), and replays steps on correction. Only the owner\'s machine replays, a few steps per correction, and the server runs each step once. One motion at a time. The base library ships `Pull`, `Tether`, `Dash`, `Leap` and `Launch` with shortcuts; creators write wall-running or jetpacks the same way. Movement settings (gravity, speed) remain a second lever.'},
+      opts:[{label:'Motion step functions in Patina; the engine calls them',status:'decided',code:'// base library: base:motion\npub value trait Motion {\n    fn step(body: Body, input: StepInput) -> Step   // computes only\n}\n\npub struct Tether: Motion {\n    anchor: Vec3\n    length: distance\n    fn step(body: Body, input: StepInput) -> Step {\n        let to_anchor = anchor - body.position\n        if to_anchor.length <= length { return .keep(body.velocity) }\n        return .keep(body.velocity.without(along: to_anchor))   // swing, don\'t stretch\n    }\n}\n\nentity.motion.start(Tether(anchor: hit.point, length: 12m))\nentity.motion.pull(toward: hit.point, speed: speed, until: .released(@game:grapple))   // a base shortcut\non entity.motion.ended(why: MotionEnd) { … }',note:'Revised after the host audit: pull, tether and launch are game ideas, so they belong in the base library, not the engine. The engine provides the mechanism: each movement step, inside its movement code and on both machines, it calls the running motion\'s `step`, a struct function and so compute-only (A4, H3), deterministic by P7. `step` gets the body (position, velocity, grounded) and the step\'s input, and returns `.keep(velocity)` or `.end(reason)`; the engine applies collisions and ground, reports `ended(why)` (`.arrived`, `.released`, `.hit_wall`, `.ledge`, `.replaced`, `.stopped`, `.timed_out` and the motion\'s own reasons), and replays steps on correction. Only the owner\'s machine replays, a few steps per correction, and the server runs each step once. One motion at a time. The base library ships `Pull`, `Tether`, `Dash`, `Leap` and `Launch` with shortcuts; creators write wall-running or jetpacks the same way. Movement settings (gravity, speed) remain a second lever.'},
             {label:'Fixed engine motions',status:'rejected',code:'entity.motion.pull(…)   // pull, tether, dash, leap, launch built into the engine',note:'The first P4: replays for free, but every new kind of movement is engine work, and rope swings are a game idea, not engine mechanism.'},
             {label:'Richer primitives in data',status:'rejected',code:'Motion(toward: p, speed: 18m/s, max_distance: 12m, until: Released)',note:'Declarative and fast, but a new kind of movement can still need a new primitive.'},
             {label:'Script every step, with effects',status:'rejected',code:'predicted on step(input) { entity.velocity = … }',note:'A handler that changes things each step: not replay-safe. Step functions only compute and return a velocity.'}]},
@@ -2281,7 +2281,7 @@ component Questbook {
      {key:'tasks',label:'tasks.pta',code:`// Kinds of task. Each is a struct the chapter files build (Q2), offering
 // the QuestTask trait (X3). Mods add their own the same way.
 
-pub trait QuestTask {
+pub value trait QuestTask {
     fn goal() -> int => 1
     /// The questbook keeps the progress. It's asked for every open quest each time something happens, so it must not change anything itself.
     fn counts(what: Happened) -> int        // how much this adds
@@ -2310,7 +2310,7 @@ pub struct Kill: QuestTask {
         else => 0
     }
 }`,
-      lenses:[{anchor:'pub trait QuestTask',text:'offered by: base Collect, Kill, Visit, Craft · beltworks MoveItems'}],
+      lenses:[{anchor:'pub value trait QuestTask',text:'offered by: base Collect, Kill, Visit, Craft · beltworks MoveItems'}],
       mistakes:[
         {id:'u1',anchor:'.picked_up(kind, amount)',good:'=> amount',bad:'=> { seen += amount; amount }',token:'seen',
          msg:'`counts` only works things out: the questbook keeps the progress.',help:'It\'s asked for every open quest each time something happens, so it must not change anything itself.',fix:'Return the amount'}]},
@@ -2674,7 +2674,7 @@ pub struct Reward {
 // QuestReward trait (X3). Mods add their own the same way. Giving a reward changes
 // the world, so the trait says its function acts.
 
-pub trait QuestReward {
+pub value trait QuestReward {
     fn give(to: Player, choice: int?) acts
 }
 
@@ -2726,7 +2726,7 @@ player_component base:quest_progress`}
      'choice':{sig:'choice: int?',doc:'Which option the player picked, for a Choice reward.',meta:'request parameter'},
      'give':{sig:'fn give(to: Player)',doc:'Gives the reward. Item rewards mint with the quest as the reason (B7).',meta:'QuestReward'},
      'mark_claimed':{sig:'fn mark_claimed(Quest, by: Player)',doc:'Records that this player took the rewards.',meta:'QuestProgress'},
-     'QuestTask':{sig:'pub trait QuestTask',doc:'A kind of task: its goal, and how much each happening counts.',meta:'base:tasks.pta'},
+     'QuestTask':{sig:'pub value trait QuestTask',doc:'A kind of task: its goal, and how much each happening counts.',meta:'base:tasks.pta'},
      'goal':{sig:'fn goal() -> int',doc:'How much progress completes the task. 1 by default.',meta:'QuestTask'},
      'Collect':{sig:'pub struct Collect: QuestTask { item: Item, count: int }',doc:'Pick up this many of an item.',meta:'base task'},
      'Kill':{sig:'pub struct Kill: QuestTask { creature: Archetype, count: int }',doc:'Defeat this many of a creature.',meta:'base task'},
