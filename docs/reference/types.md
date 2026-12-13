@@ -278,14 +278,18 @@ engine to say whether an entity has it, and says so.
 - `thing.Health` is the `Health` component on another entity. The thing's type must say
   it carries one: a handler's parameter filters by it (`on use(by: Player with Health)`
   runs only for players who carry one), and `if let x: Player with Health = thing`
-  narrows. Without a `with`, it might be missing: `thing.Health?` is the component or
-  `none`, and so are `thing.Health?.heal(1.0)` and `if let h = thing.Health { … }`. A call
-  on another entity's component calls its `pub fn`s, and its vars and settings are read
-  (`thing.Health.current`).
+  narrows a `Player` (`if let x: Entity with Health = thing` an `Entity`: the type
+  written is the value's own, P0331). Without a `with`, it might be missing:
+  `thing.Health?` is the component or `none`, and so are `thing.Health?.heal(1.0)` and
+  `if let h = thing.Health { … }`. A call on another entity's component calls its `pub
+  fn`s, and its vars and settings are read (`thing.Health.current`).
 - A var keeps a component on a thing as `var hill: Zone? = none` (the mod's component or
   a dependency's): it is kept as an `Entity?` is, by the entity's lasting id, and is
   `none` once the entity is gone.
-- A player has no name a script can read yet.
+- `player.name` is the name the player shows (over their body, in the player list, in
+  chat), a `string?`: their account's unless a mod renamed them, `none` once they have
+  left. Server code reads it. `player.rename(to: name)` shows them by another name until
+  they leave, and gives back the name as cleaned.
 - `player.teleport(to: spot)` moves the player's body so its feet stand at `spot` and
   gives back where they stand (a body that doesn't fit stands nearby); `yaw: 180deg`
   and `pitch: 0deg` turn them (yaw 0deg looks north, positive turns left), and without

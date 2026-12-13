@@ -337,6 +337,87 @@ fn reach(components: &[UnitSig], c: usize) -> Vec<usize> {
     patina_sema::access::reach(components, c)
 }
 
+/// Handler `h` of component `ci` (its body at `label`) for `event`: with the
+/// component's other handler of the event when it has one, the one for players
+/// beside the one for anything [D21].
+fn add_dispatch<'a>(
+    dispatches: &mut Vec<UseDispatch<'a>>,
+    units: &[UnitSig],
+    ci: usize,
+    event: DispatchEvent,
+    h: &'a patina_sema::items::HandlerSig,
+    label: u32,
+    pressed: bool,
+) {
+    let at = match dispatches
+        .iter()
+        .position(|d| d.component == ci && d.event == event)
+    {
+        Some(i) => i,
+        None => {
+            dispatches.push(UseDispatch {
+                component: ci,
+                event: event.clone(),
+                player: None,
+                other: None,
+                reach: reach(units, ci),
+                pressed,
+            });
+            dispatches.len() - 1
+        }
+    };
+    // A gift's giver is its second value: the one a `Player` filters.
+    let filter = match event {
+        DispatchEvent::Given => h.params.get(1).and_then(|p| p.filter),
+        _ => h.filter(),
+    };
+    if filter.is_some_and(Ty::is_narrowed) {
+        dispatches[at].player = Some((h, label));
+    } else {
+        dispatches[at].other = Some((h, label));
+    }
+}
+
+/// The dispatches of handler `h` when it hears the event of a trait without `pub`
+/// (`on Rings.rang(r)`): one for each of the mod's own components that offers the
+/// trait, heard by that offerer's own event (`game:bell.rang`) as the mod hears its
+/// own events, the thing being the raising entity as that offerer [X3; crossmod-1
+/// E1]. Never by the trait (`raise-trait`), which any mod naming the trait's key may
+/// hear. `None` for any other handler.
+fn own_trait_events(
+    input: &LinkInput<'_>,
+    h: &patina_sema::items::HandlerSig,
+) -> Result<Option<Vec<DispatchEvent>>, String> {
+    let Some((owner, ev)) = &h.script else {
+        return Ok(None);
+    };
+    let Some(name) = patina_sema::items::owner_trait(owner) else {
+        return Ok(None);
+    };
+    let t = input
+        .prelude
+        .traits
+        .iter()
+        .position(|x| x.name == name)
+        .ok_or_else(|| format!("`on {name}.{ev}` names no trait"))?;
+    if offers::crosses(input.prelude, t as u16) {
+        return Ok(None);
+    }
+    let key = format!("{}.{ev}", offers::trait_key(input.prelude, t as u16));
+    let ns = input.key_ns;
+    Ok(Some(
+        input
+            .units
+            .iter()
+            .filter(|o| o.is_attached() && o.offers.iter().any(|(x, _)| usize::from(*x) == t))
+            .map(|o| {
+                let offerer = format!("{ns}:{}", decls::snake(&o.name));
+                DispatchEvent::OwnTrait(key.clone(), format!("{offerer}.{ev}"), type_id(&offerer))
+            })
+            .collect(),
+    ))
+}
+
 /// What a run of a mod with maps is told when it needs more memory than a run may
 /// have.
 pub const OUT_OF_MEMORY: &str = "this run needs more memory than a run may have: its maps hold too much to read and write in one run";
@@ -855,7 +936,9 @@ impl Backend {
             }
         }
         // The events of traits other mods can name, raised by the components that
-        // offer them, on an engine that carries them [X3; crossmod-1 E1].
+        // offer them, on an engine that carries them [X3; crossmod-1 E1]. A trait
+        // without `pub` is no other mod's to hear: its handlers hear its offerers'
+        // own events ([`DispatchEvent::OwnTrait`]), so nothing is raised by it.
         if self.bundle.description.features.get("trait_events") == Some(&true) {
             for c in input.units.iter().filter(|c| c.is_attached()) {
                 let offer = type_id(&format!("{}:{}", input.key_ns, decls::snake(&c.name)));
@@ -962,6 +1045,16 @@ impl Backend {
                 continue;
             }
             for (hi, h) in c.handlers.iter().enumerate() {
+                // The event of a trait without `pub`: heard from each of the mod's
+                // own components that offer it, by its offerer's own event.
+                if let Some(events) = own_trait_events(input, h)? {
+                    if let Some(label) = labels.get(&(ci, BodyRef::Handler(hi))) {
+                        for event in events {
+                            add_dispatch(&mut dispatches, input.units, ci, event, h, *label, false);
+                        }
+                    }
+                    continue;
+                }
                 let event = match &h.script {
                     // A trait's event, keyed under the trait [crossmod-1 E1].
                     Some((owner, ev))
@@ -1085,33 +1178,8 @@ impl Backend {
                 let Some(label) = labels.get(&(ci, BodyRef::Handler(hi))) else {
                     continue;
                 };
-                let at = match dispatches
-                    .iter()
-                    .position(|d| d.component == ci && d.event == event)
-                {
-                    Some(i) => i,
-                    None => {
-                        dispatches.push(UseDispatch {
-                            component: ci,
-                            event: event.clone(),
-                            player: None,
-                            other: None,
-                            reach: reach(input.units, ci),
-                            pressed: h.script.is_none() && self.server_press(c, h),
-                        });
-                        dispatches.len() - 1
-                    }
-                };
-                // A gift's giver is its second value: the one a `Player` filters.
-                let filter = match event {
-                    DispatchEvent::Given => h.params.get(1).and_then(|p| p.filter),
-                    _ => h.filter(),
-                };
-                if filter.is_some_and(Ty::is_narrowed) {
-                    dispatches[at].player = Some((h, *label));
-                } else {
-                    dispatches[at].other = Some((h, *label));
-                }
+                let pressed = h.script.is_none() && self.server_press(c, h);
+                add_dispatch(&mut dispatches, input.units, ci, event, h, *label, pressed);
             }
         }
         // A list operation's bulk read of one var on each entity, before the calls
@@ -2571,6 +2639,9 @@ impl Backend {
         // A trait asked of one entity, or whose event a handler hears: used, so the
         // host searches for it and hands its events from a mod this one doesn't
         // depend on [crossmod-1 E1, E6].
+        // Only a trait other mods can name: one only this mod can name is offered
+        // and heard inside it, and a use of its key would let another mod's offers
+        // of that key reach it.
         traits_used.extend(asked_traits);
         for c in input.units {
             for h in &c.handlers {
@@ -2582,6 +2653,7 @@ impl Backend {
                 }
             }
         }
+        traits_used.retain(|t| offers::crosses(input.prelude, *t));
         traits_used.sort_unstable();
         traits_used.dedup();
 
@@ -3444,7 +3516,9 @@ impl Backend {
                         .iter()
                         .find(|e| e.0 == *event)
                         .map_or(0, |e| 1 << e.2),
-                    DispatchEvent::Script(key) | DispatchEvent::From(key, _) => {
+                    DispatchEvent::Script(key)
+                    | DispatchEvent::From(key, _)
+                    | DispatchEvent::OwnTrait(_, key, _) => {
                         let bit = self
                             .resolved
                             .script_event

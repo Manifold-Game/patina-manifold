@@ -1198,3 +1198,58 @@ fn a_pub_score_taking_a_drop_is_offered_to_other_mods() {
     }
     assert!(!names.iter().any(|n| n == "of"), "{names:?}");
 }
+
+/// [H3, X4] A score, a condition and a target answer in the one call that asks: a
+/// `pub` function that waits is none of them, so it is offered to no other mod's
+/// brain, and the mod builds (it was P0990: the hook called it as one that never
+/// waits). A function that waits and gives `Outcome` is still offered, as a task.
+#[test]
+fn a_pub_function_that_waits_and_gives_a_value_is_no_score() {
+    let Some(backend) = backend() else { return };
+    let linked = linked(build(
+        &backend,
+        &[(
+            "nest.pta",
+            "pub component Nest {
+    pub fn later() -> int {
+        wait 2s
+        return 1
+    }
+
+    pub fn ready() -> bool {
+        wait 1s
+        return true
+    }
+
+    pub fn sooner() -> int {
+        return 2
+    }
+
+    pub fn roost() -> Outcome {
+        wait 1s
+        return .done
+    }
+}
+",
+        )],
+    ));
+    let decls = declared(&backend, &linked);
+    let names: Vec<String> = items(at(&decls, "script.brain_hooks"))
+        .iter()
+        .map(|r| text(at(r, "name")).to_string())
+        .collect();
+    for offered in ["sooner", "Nest.sooner", "roost", "Nest.roost"] {
+        assert!(names.iter().any(|n| n == offered), "{offered}: {names:?}");
+    }
+    for waits in ["later", "Nest.later", "ready", "Nest.ready"] {
+        assert!(!names.iter().any(|n| n == waits), "{waits}: {names:?}");
+    }
+    for f in ["later", "ready"] {
+        let entry = format!("patina.hook.Nest.{f}#hook");
+        assert!(linked.pir.function(&entry).is_none(), "{entry}");
+    }
+    for part in ["start", "resume", "stop"] {
+        let entry = format!("patina.hook.Nest.roost#{part}");
+        assert!(linked.pir.function(&entry).is_some(), "{entry}");
+    }
+}

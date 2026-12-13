@@ -554,6 +554,14 @@ component Uses {
                 "Chain".to_string(),
                 "`Chain` names itself, so it names no type".to_string()
             ),
+            // The core says why `Link` isn't declared, at its field (patina-lang #10:
+            // no struct is left unsaid).
+            (
+                "P0201",
+                4,
+                "Chain?".to_string(),
+                "a struct's field can't be `Chain?` in this compiler".to_string()
+            ),
             (
                 "P0201",
                 8,

@@ -442,13 +442,18 @@ fn mods_without_creatures_are_what_main_builds() {
 /// 21,715 before). The towers' 28 bytes more (72,482 / 59,142 before) predate this
 /// stage: the oracle's stage 34 record (engine `45ec5b4a82`) already builds them at
 /// 72,510, from the engine's input, not the compiler.
+///
+/// The core at `c8d6590f0b05` (2026-12-13, patina-lang #11): a failed call undoes a
+/// map's changes, so the auction, which puts a listing into its map, is 40 bytes larger
+/// (47,331 / 36,718 before); the same with or without this repository's change of that
+/// day, so it is the core's. The others are byte for byte as they were.
 const MAIN: [(&str, (usize, usize)); 7] = [
     ("patina-nova", (40_613, 31_008)),
     ("patina-belt", (28_979, 21_394)),
     ("patina-grapple", (27_675, 20_964)),
     ("patina-towers", (72_510, 59_170)),
     ("patina-coin", (33_699, 25_168)),
-    ("patina-auction", (47_331, 36_718)),
+    ("patina-auction", (47_371, 36_758)),
     ("patina-beltworks", (35_530, 27_021)),
 ];
 

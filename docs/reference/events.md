@@ -39,6 +39,9 @@ raises in one tick at 4,096 events and 1 MiB.
   power_changed(on: bool)`): the offerer raises it with them (`emit
   power_changed(state)`), and a handler is given the thing, then the values
   (`on Powered.power_changed(thing: Powered, state: bool)`). Only server code hears one.
+  A trait without `pub` is heard the same way inside its own mod: `on Rings.rang(r)`
+  hears the mod's own components that offer `Rings` raise `rang`, as the mod hears its
+  own events, and no other mod hears it.
 
 A handler's values are matched by position, and a type on one filters
 ([Handlers](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/events.md#handlers)). On an engine event, `on use(by: Player)` runs only

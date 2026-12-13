@@ -110,7 +110,8 @@ built while it was `pub` can't call it either. Its mod's surface names it in a c
   the events of the `pub` traits a dependency's component offers (`on belt.thawed`, through
   `needs`). A trait's event is heard from whatever offers the trait, in any mod:
   `on Watched.changed(thing: Watched)` runs on the entity that raised it, given the thing
-  that offers the trait there. A component offering the trait raises it with `emit`.
+  that offers the trait there. A component offering the trait raises it with `emit`. A
+  trait without `pub` is its mod's alone: its events are heard only in that mod.
 - **Traits.** A `pub trait` in one mod can be offered by components, blocks and structs of
   any mod that depends on it, and `world.all(Trait)` finds things of every loaded mod
   that offers it. Values cross as plain values and quantities, `bool`, `string`, `text`,

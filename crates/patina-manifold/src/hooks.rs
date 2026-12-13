@@ -279,6 +279,14 @@ pub fn hooks<'a>(
             let Some(shape) = shape_of(prelude, f.ret) else {
                 continue;
             };
+            // A score, a condition and a target answer in the one call that asks
+            // ([`Glue::hook_entry`]): a function that waits is none of them, and
+            // no dependent's brain could name it as one (a wait is a change, so its
+            // surface doesn't say it computes only: P0491). A task (`Outcome`) may
+            // wait: its start, resume and stop carry its frames.
+            if f.waits && shape != SlotShape::Task {
+                continue;
+            }
             let hook = Hook {
                 component: ci,
                 comp: c,

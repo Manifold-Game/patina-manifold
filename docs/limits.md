@@ -1,12 +1,15 @@
 # Limits: what a script meets today
 
 What this compiler and this engine do not do yet, where a creator would expect them
-to, and what a script meets at the engine's limits. As of patina-lang batch T
+to, and what a script meets at the engine's limits. Written as of patina-lang batch T
 (2026-11-22: on batch S's `fa65d64`, with D80's e2e, data-text-keys' compiler half and the
 creator toolchain built locally), against the engine's slice on bulk-19 (`7dd998da91`:
 item behaviour stage 4, D80's rejoin fixes, owner tags) and the base library at `a2b617e`
 (base-lib-4's and ladder-on-base's packs; bulk-19 builds them to the same bytes; a component
 built before bulk-16 is refused at boot, since bulk-16 changed the declarations in place).
+Refreshed on 2026-12-13 against the core at `c8d6590f0b05` (patina-lang #10 to #13) and the
+engine at `9c394a03f0`: "Decided, not built yet", ranges, maps' unique values and traits'
+events were checked with `patina check`; the other sections are as written then.
 Each line says what happens, so that nothing here is a surprise found in play. The
 [language reference](reference/README.md) says what the language is, and its
 [error catalogue](reference/errors/README.md) every error a limit below gives; the slice
@@ -17,8 +20,6 @@ reports say why, and `docs/slice-17-report.md` is the latest.
 Syntax and features [decisions.md](decisions.md) settles that this compiler does not take.
 Each is an error today, with the code it gives.
 
-- **Declarations:** `import` (renaming a dependency's name) and type aliases
-  (`type Critter = Entity with Health`). Neither parses (P0101).
 - **A `pub` function or constant at the top of a file** (P0419): one is its own mod's.
 - **`if mod name { … }`** runs its block when the optional dependency loaded, as the engine
   says for the load (its names exist only inside, P0621). It stands where a statement
@@ -26,15 +27,14 @@ Each is an error today, with the code it gives.
 - **`pub var`'s opt-out inside its mod** isn't built: another component of the mod still
   can't change it, only its own component does. (Other mods read a `pub var`: see
   "Mods working together".)
-- **Reading another component's var** (`c.Counter.count`, or a needed component's) is
-  refused (P0909): call a function of it that gives the value.
-- **A component that may be missing** (`player.CoinPurse?.add(1)`) isn't built. A
-  handler's filter (`on use(by: Player with CoinPurse)`) or `if let p: Player with
-  CoinPurse = who` says the entity carries it, and then `p.CoinPurse.add(1)` is a call.
-- **A type on a loop's name** (`for foe: Entity with Health in found`, skipping the rest)
-  doesn't parse: narrow inside the loop with `if let`.
-- **A narrower type on a mod's own event** (`on health.died(by: Player)` where the event
-  gives an `Entity`) is refused (P0503). A type filters the engine's events only.
+- **`if let` narrows by `with`, never by type.** `if let e: Entity with CoinPurse = who`
+  runs where `who` carries the component; the type written must be the value's own, so
+  `if let p: Player with CoinPurse = who` with `who: Entity` is P0331 ("this value is an
+  Entity when it's there, so it can't be a Player"), and so is `if let p: Player =
+  maybe` with `maybe: Entity?`; `if let p: Player = who` with `who: Entity` is P0326 (the
+  value is always there). Tell a player's body from another entity with `match` (`p:
+  Player with CoinPurse => …`) or a handler's filter (`on use(by: Player with
+  CoinPurse)`).
 - **A default on a function's parameter** is a value written out
   (`fn ready_for(user: Entity, in_group: string = "")`): a call that leaves the
   parameter out passes it, in the mod and in a dependent (its surface writes the
@@ -50,8 +50,8 @@ Each is an error today, with the code it gives.
   shown in text (P0328): choose the words. In a `string` a quantity is refused (P0328):
   `round` it, or divide it by its unit first. A setting's text is fixed: `{…}` in a
   setting's value isn't filled in (P0479).
-- **A name two dependencies share** is in scope from neither (P0609); naming which one
-  (`beltworks.Conveyor`) isn't built.
+- **A name two dependencies share** is in scope from neither (P0609): name which one by
+  its mod (`beltworks.Conveyor`).
 - **A trait function that `fails`** is offered by a struct, a component or a block type
   (its failure crosses as its error's value, crossmod-1; a block's through its cell
   export's `failed`, trait-remainders).
@@ -62,8 +62,6 @@ Each is an error today, with the code it gives.
   engine's item cells on the block (block-cells, B3).
 - **A dependency's function that waits** can't be started (P0215): call it where the
   caller may wait, and the caller waits with it.
-- **Not in the host's prelude yet** (P0206 "has no function", or P0205 for the name):
-  a player's name.
 
 ## Who owns an entity
 
@@ -415,8 +413,9 @@ Limits are for each mod, each tick:
 ## Ranges and loops
 
 - Ranges and loops are the core's
-  ([Ranges](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#ranges), [Loops](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/statements.md#loops)). A range is no
-  component's `var`, and `for` counts only ints.
+  ([Ranges](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/types.md#ranges), [Loops](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/statements.md#loops)). A range is a
+  setting's type only: a component's `var`, a struct's field or an enum case's value of a
+  range is P0933 at its type, and `for` counts only ints.
 
 ## Nesting
 
@@ -548,6 +547,11 @@ Limits are for each mod, each tick:
   line, and nothing of it happens (the seller keeps the item; the house is as it
   was): "the entity holds as many cells as it may: each amount it holds, and each map
   entry's item or coins, takes one".
+- Putting a `unique` value (a `sole` struct of plain values too) where an entry
+  already holds one fails the run at the line, and the run is undone ("`sold[4]` already
+  holds a ticket: putting another there would lose it"; the core's, since patina-lang
+  #11). A failed call's changes to a map, a value put in place of a key's or a key taken
+  out, are undone with the call.
 - Putting an entry where one holds items or coins fails the run at the line:
   "`listings[next_id]` already holds a listing: putting another there would lose its
   item." An entry whose cell doesn't hold what it shows (only an engine fault makes
@@ -751,8 +755,12 @@ Limits are for each mod, each tick:
   entity it was raised on, given the thing, then the values the trait declares its event
   carries, in order (`on Powered.power_changed(thing: Powered, state: bool)`; 2026-12-04).
   An offerer raises it with them (`emit power_changed(state)`); one that declares the
-  event itself declares the same values (P0511). Until the
-  engine widens its host-event mask, it shares the script events' bit (25).
+  event itself declares the same values (P0511). A handler of one hears it by its own
+  host bit (32, `Entity.trait_event`), never by the script events' (25). The event of a
+  trait without `pub` is heard the same way in its own mod only (`on Rings.rang(r)`): the
+  handler hears each of the mod's own components that offer the trait raise it, as that
+  component's own event, and the mod declares nothing of the trait to the engine, so no
+  other mod hears it, whatever it depends on.
 - A contract mod (`kind = "contract"`) holds traits, enums and structs only (P0448). It
   builds no component: its package holds its surface (`interface.pta`), and `patina
   publish` packs it as a mod without code. Its `mod.toml` names no `wasm`, `[runtime]` or
