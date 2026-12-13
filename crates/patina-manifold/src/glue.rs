@@ -276,6 +276,15 @@ pub enum DispatchEvent {
     /// by whatever offers the trait in any mod; the handler is given the thing
     /// [X3; crossmod-1 E1].
     Trait(String),
+    /// The event of a trait without `pub`, heard from one of the mod's own
+    /// components that offers it: the trait's event by its key, as
+    /// [`DispatchEvent::Trait`]'s (`game::Rings.rang`), the offerer's own event by
+    /// its full key (`game:bell.rang`), and the offerer's offer id. No other mod
+    /// can name the trait, so its event never goes by the trait (`raise-trait`,
+    /// which every mod that names the trait's key may hear): the mod hears the
+    /// offerer's own raise by that key, as it hears its own events, and the
+    /// handler is given the thing as [`DispatchEvent::Trait`]'s is.
+    OwnTrait(String, String, u64),
     /// The entity came back after being saved away (`on catch_up`): its
     /// component's timer's missed runs and the time away [B5; catchup-countdown].
     CatchUp,
@@ -319,12 +328,20 @@ impl Vital {
 }
 
 impl DispatchEvent {
-    /// The script event's key, when it is one.
+    /// The script event's key, when it is one: an own trait's event is heard by its
+    /// offerer's.
     pub fn key(&self) -> Option<&str> {
         match self {
-            DispatchEvent::Script(k) | DispatchEvent::From(k, _) => Some(k),
+            DispatchEvent::Script(k)
+            | DispatchEvent::From(k, _)
+            | DispatchEvent::OwnTrait(_, k, _) => Some(k),
             _ => None,
         }
+    }
+
+    /// Whether its handler is given the thing that raised a trait's event.
+    pub fn of_trait(&self) -> bool {
+        matches!(self, DispatchEvent::Trait(_) | DispatchEvent::OwnTrait(..))
     }
 }
 
@@ -4541,12 +4558,23 @@ impl<'a> Glue<'a> {
                 vec![l(kp), l(kn), Operand::Data(data), i32c(full.len() as i32)],
                 &[ValTy::I32],
             );
+            // An own trait's event: the thing is the raising entity as its
+            // offering component, then the values, as a trait's event's dispatch
+            // takes them.
+            let args = match &d.event {
+                DispatchEvent::OwnTrait(_, _, offer) => vec![
+                    l(handle),
+                    l(entity),
+                    l(id),
+                    i64c(*offer as i64),
+                    i64c(0),
+                    vp.clone(),
+                    vn.clone(),
+                ],
+                _ => vec![l(handle), l(entity), l(id), vp.clone(), vn.clone()],
+            };
             b.if_(l(same[0]), |b| {
-                b.call_fn(
-                    &dispatch_name(&frames[d.component], &d.event),
-                    vec![l(handle), l(entity), l(id), vp.clone(), vn.clone()],
-                    &[],
-                );
+                b.call_fn(&dispatch_name(&frames[d.component], &d.event), args, &[]);
             });
         }
         if let Some((g, _)) = total {
@@ -5017,7 +5045,7 @@ impl<'a> Glue<'a> {
             let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64, ValTy::I64, ValTy::I64];
             params.extend([ValTy::I32; 3]);
             FnBuilder::new(name, params, vec![])
-        } else if matches!(d.event, DispatchEvent::Trait(_)) {
+        } else if d.event.of_trait() {
             // The thing's entity and its offering component, then where the bytes
             // of the event's values are and how many [trait events, 2026-12-04].
             let mut params = vec![ValTy::I32, ValTy::I64, ValTy::I64, ValTy::I64, ValTy::I64];
@@ -5133,12 +5161,12 @@ impl<'a> Glue<'a> {
         // player's when there is none (or it doesn't fit), to the handler for
         // anything [D21].
         let script = matches!(d.event, DispatchEvent::Script(_) | DispatchEvent::From(..));
-        let of_trait = matches!(d.event, DispatchEvent::Trait(_));
+        let of_trait = d.event.of_trait();
         if let (Some((h, label)), true) = (d.player, of_trait) {
             // A value of a trait's event that a `Player` filters, as of the mod's own
             // events: the handler runs when each such value is a player's body
             // [T7; P0503].
-            let (args, found) = self.trait_values(&mut b, h, target, target_id, user);
+            let (args, found) = self.trait_values(m, &mut b, d, h, target, target_id, user);
             match found {
                 Some(found) => b.if_(l(found), |b| run(b, h, label, args)),
                 None => run(&mut b, h, label, args),
@@ -5241,10 +5269,15 @@ impl<'a> Glue<'a> {
                 // The thing that raised a trait's event: the entity, as its
                 // component that offers the trait, which `user` carries
                 // [crossmod-1 E1].
-                DispatchEvent::Trait(_) if h.params.is_empty() => vec![],
+                DispatchEvent::Trait(_) | DispatchEvent::OwnTrait(..) if h.params.is_empty() => {
+                    vec![]
+                }
                 // Then the event's values, read from their bytes in the handler's
                 // order, as many as it names [trait events, 2026-12-04].
-                DispatchEvent::Trait(_) => self.trait_values(&mut b, h, target, target_id, user).0,
+                DispatchEvent::Trait(_) | DispatchEvent::OwnTrait(..) => {
+                    self.trait_values(m, &mut b, d, h, target, target_id, user)
+                        .0
+                }
                 // As many as the handler names, by name: `away` the time, any other
                 // the missed runs, as a block's [B5].
                 DispatchEvent::CatchUp => h
@@ -5270,9 +5303,12 @@ impl<'a> Glue<'a> {
     /// as the entity the event gives and handed on as the player whose body it is;
     /// with any such value, the local that says whether each was a player's body
     /// [T7; P0503].
+    #[allow(clippy::too_many_arguments)]
     fn trait_values(
         &self,
+        m: &mut Module,
         b: &mut FnBuilder,
+        d: &UseDispatch<'_>,
         h: &HandlerSig,
         target: Local,
         target_id: Local,
@@ -5295,7 +5331,20 @@ impl<'a> Glue<'a> {
                 .into_iter()
                 .map(|t| b.local(t))
                 .collect();
-            patina_link::wire::decode(b, ty, &outs, &mut 0, p);
+            // An own trait's event is its offerer's raise: a summed record's total
+            // stands for its summed value, as for the mod's own events.
+            let summing = self.sums_of(ty).filter(|_| {
+                matches!(d.event, DispatchEvent::OwnTrait(..))
+                    && d.event.key().is_some_and(|k| self.summed_keys.contains(k))
+            });
+            match summing {
+                Some(sums) => {
+                    let g = self.sum_global(m);
+                    let at = b.set(ValTy::I32, Expr::Op(Operand::Global(g)));
+                    patina_link::wire::decode_summed(b, ty, &outs, &mut 0, p, &sums, at);
+                }
+                None => patina_link::wire::decode(b, ty, &outs, &mut 0, p),
+            }
             if filtered {
                 let r = b.call_fn(
                     FIND_PLAYER,
@@ -5625,6 +5674,7 @@ pub fn dispatch_name(frame: &Frame<'_>, event: &DispatchEvent) -> String {
         DispatchEvent::Reach(e) => format!("patina.dispatch.{c}.{}", e.word()),
         DispatchEvent::Vital(v) => format!("patina.dispatch.{c}.{}", v.word()),
         DispatchEvent::Trait(k) => format!("patina.dispatch.{c}.trait.{k}"),
+        DispatchEvent::OwnTrait(t, k, _) => format!("patina.dispatch.{c}.trait.{t}.by.{k}"),
         DispatchEvent::CatchUp => format!("patina.dispatch.{c}.catch_up"),
     }
 }

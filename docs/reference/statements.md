@@ -8,11 +8,14 @@ looping over entities, `server`, and failures and `defer` in the engine's world.
 
 ## `if`
 
-`if let name: Type = value` runs its block when the value is of that type, or carries
-the components named: `if let p: Player with Purse = who`. A trait alone binds the thing
-on the entity that offers it: `if let f: Freezable = who` runs when `who` offers
-`Freezable`, with `f` the thing. The rest of `if` and `if let` is the core's
-([`if`](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/statements.md#if)).
+`if let name: Type with C = value` runs its block when the value carries the components
+named: `if let p: Player with Purse = who` with `who` a `Player`, or `if let e: Entity
+with Purse = it` with `it` an `Entity`. The type written is the value's own: `if let`
+narrows by `with`, never from one type to another, so `if let p: Player with Purse = it`
+with `it: Entity` is P0331 (tell a player's body from another entity with `match`,
+below). A trait alone binds the thing on the entity that offers it: `if let f: Freezable
+= who` runs when `who` offers `Freezable`, with `f` the thing. The rest of `if` and `if
+let` is the core's ([`if`](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/statements.md#if)).
 
 ```patina
 component Purse {

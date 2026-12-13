@@ -306,7 +306,7 @@ Names are `Kind.name`; a bare name takes the kind before it.
 | `Entity.request`, `Screen.request` | A component's `request` handler, from client code or a screen [A7]. |
 | `Entity.script_event`, `script_event_summed` | `on <event>` for an event a component emits [T7]. |
 | `Entity.synced` | A client component's handler of a `sync` event [C9]. |
-| `Entity.trait_event` | `on Trait.event(thing: Trait)`: a trait's event from whatever offers it, in any mod, the thing rebuilt from the record's entity and offering component; the key is named in the handler system's scope and the trait declared used [X3; crossmod-1 E1]. |
+| `Entity.trait_event` | `on Trait.event(thing: Trait)`: a trait's event from whatever offers it, in any mod, the thing rebuilt from the record's entity and offering component; the key is named in the handler system's scope and the trait declared used [X3; crossmod-1 E1]. A trait without `pub` is never heard by it: its handler hears each of the mod's own offering components' own event (`Entity.script_event`, the key the offerer's), the thing rebuilt from the record's entity and that offerer, and the mod declares nothing of the trait. |
 | `Screen.closed` | `on screen_closed(player:, screen:)`: its record (`HostEvent::ScreenClosed`), which the glue routes to the components of what the screen is about (the prelude binds the event as `Entity.screen_closed`) [C5; items-screens-1]. |
 
 ### Resources
