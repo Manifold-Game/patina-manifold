@@ -35,9 +35,7 @@ on by git (the commit `Cargo.toml` pins).
 > [performance](docs/performance.md) measures it against its
 > [goals](docs/performance-goals.md) (`bench/`).
 >
-> **Patina is a working name.** It has not been cleared as a trademark, so keep this
-> repository private and don't announce the name before legal review. Use `patina-lang`
-> for package and crate names.
+> Packages and crates are named `patina-lang`.
 
 ## A taste
 
