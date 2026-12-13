@@ -266,7 +266,7 @@ a task it starts rather than in the block.
 An entity's gameplay tags read like a list: `entity.tags.contains(@t)`,
 `entity.tags.add(@t)` and `entity.tags.remove(@t)`. Predicted code reads and changes its
 own body's tags, outside `server { }`, through the press, on both machines alike; the
-press's reaction is the only way a script changes a tag (P0825 elsewhere, P0826 inside
+press's reaction is the only way a script changes a tag (P0827 elsewhere, P0826 inside
 `server { }`). Another entity's tags are read in `server { }` (P0845 outside it), and any
 entity's in server code. Client code has none (P0854). A tag predicted code reads must reach the
 presser's machine: declare it `Tag(id: "game:hidden", replicate: Owner)`. One declared for

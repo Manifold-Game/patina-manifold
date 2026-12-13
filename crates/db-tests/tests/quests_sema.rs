@@ -895,12 +895,13 @@ fn print_takes_one_string() {
             (
                 5,
                 "P0221",
-                "`warn` takes one string to write: `print(\"{count} left\")`".to_string()
+                "`print.warn` takes one string, with the values in it: `print.warn(\"twice {2}\")`"
+                    .to_string()
             ),
             (
                 6,
                 "P0221",
-                "`print` takes one string to write: `print(\"{count} left\")`".to_string()
+                "`print` takes one string, with the values in it: `print(\"…\")`".to_string()
             ),
         ]
     );

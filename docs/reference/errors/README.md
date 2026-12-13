@@ -40,7 +40,7 @@ same across releases so the studio, the language server and tests can name it.
 | [P0206](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0206-the-value-has-no-function-by-that-name) | error | The value has no function by that name (core) | `patina-sema/check.rs` |
 | [P0207](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0207-the-enum-has-no-case-by-that-name) | error | The enum has no case by that name (core) | `patina-sema/check.rs`, `patina-sema/items.rs` |
 | [P0208](p02.md#p0208-there-is-no-function-by-that-name) | error | There is no function by that name | `patina-manifold/realm.rs`, `patina-sema/check.rs` |
-| [P0209](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0209-a-case-doesnt-say-which-enum-it-is-from) | error | A `.case` doesn't say which enum it is from (core) | `patina-sema/check.rs`, `patina-sema/items.rs`, `patina-sema/prelude.rs` |
+| [P0209](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0209-a-case-doesnt-say-which-enum-it-is-from) | error | A `.case` doesn't say which enum it is from (core) | `patina-sema/items.rs` |
 | [P0210](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0210-there-is-no-unit-by-that-name) | error | There is no unit by that name (core) | `patina-sema/check.rs`, `patina-sema/items.rs` |
 | [P0211](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0211-a-value-is-called-like-a-function) | error | A value is called like a function (core) | `patina-sema/check.rs` |
 | [P0212](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p02a.md#p0212-a-function-isnt-called-or-a-unit-may-be-missing) | error | A function isn't called, or a unit may be missing (core) | `patina-sema/check.rs` |
@@ -298,8 +298,9 @@ same across releases so the studio, the language server and tests can name it.
 | [P0822](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p08.md#p0822-a-closure-waits) | error | A closure waits (core) | `patina-sema/check.rs` |
 | [P0823](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p08.md#p0823-the-hosts-prelude-says-a-call-needs-a-permission-when-a-parameter-it-lacks-is-given) | error | The host's prelude says a call needs a permission when a parameter it lacks is given (core) | `patina-sema/prelude.rs` |
 | [P0824](p08.md#p0824-a-fill-isnt-waited-for) | error | A fill isn't waited for | `patina-manifold/jobs.rs` |
-| [P0825](p08.md#p0825-a-tag-is-changed-outside-a-press-or-on-another-entity) | error | A tag is changed outside a press, or on another entity | `patina-manifold/handlers.rs` |
+| [P0825](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p08.md#p0825-a-loop-that-waits-never-changes-what-its-condition-reads) | warning | A loop that waits never changes what its condition reads (core) | `patina-sema/endless.rs` |
 | [P0826](p08.md#p0826-a-tag-is-changed-inside-server--) | error | A tag is changed inside `server { }` | `patina-manifold/handlers.rs` |
+| [P0827](p08.md#p0827-a-tag-is-changed-outside-a-press-or-on-another-entity) | error | A tag is changed outside a press, or on another entity | `patina-manifold/handlers.rs` |
 | [P0830](https://github.com/Manifold-Game/patina-lang/blob/HEAD/docs/reference/errors/p08.md#p0830-only-some-handlers-can-be-predicted) | error | Only some handlers can be predicted (core) | `patina-sema/diag.rs` |
 | [P0831](p08.md#p0831-server---outside-a-predicted-handler) | error | `server { }` outside a predicted handler | `patina-manifold/body.rs` |
 | [P0832](p08.md#p0832-predicted-code-reads-a-plain-var) | error | Predicted code reads a plain var | `patina-manifold/handlers.rs` |

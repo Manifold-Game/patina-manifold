@@ -230,7 +230,7 @@ fn t4_a_loop_that_never_waits() {
     );
     assert_eq!(
         e.help,
-        "Use `wait until world.all(Lib).count == 0 || lives <= 0`. It pauses until then, and the rest of the world carries on meanwhile."
+        "if the loop should change `lives`, change it inside the loop, as in `lives -= 1`; if it waits for something else to change it, use `wait until world.all(Lib).count == 0 || lives <= 0`, which pauses until then while the rest of the world carries on"
     );
     assert_eq!(e.fix, "Use wait until");
     assert!(
@@ -886,7 +886,7 @@ fn the_examples_mistakes_are_caught() {
             // compiler does not do yet, and turns `lives > 0` into `lives == 0`; the
             // compiler writes what is true of the condition: `lives <= 0`.
             Some(
-                "Use `wait until world.count(Enemy) == 0 || lives <= 0`. It pauses until then, and the rest of the world carries on meanwhile.",
+                "if the loop should change `lives`, change it inside the loop, as in `lives -= 1`; if it waits for something else to change it, use `wait until world.count(Enemy) == 0 || lives <= 0`, which pauses until then while the rest of the world carries on",
             ),
             None,
         ),

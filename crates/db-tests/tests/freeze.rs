@@ -898,8 +898,7 @@ component Nova {
             "P0906",
             12,
             "radius".to_string(),
-            "`for` loops over a list: one from a query, or one written out (`for n in [3, 2, 1]`)"
-                .to_string(),
+            "`for` goes over a list or a range, and this is a distance".to_string(),
         ),
     ];
     assert_eq!(got, want);

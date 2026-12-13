@@ -195,7 +195,7 @@ fn each_tag_mistake_says_where_tags_change() {
         }
     }",
             (
-                "P0825",
+                "P0827",
                 "`add` changes a tag only on the player's own body (`entity`): the engine changes a tag through the press's reaction, even in `server { }`",
             ),
         ),
@@ -215,7 +215,7 @@ fn each_tag_mistake_says_where_tags_change() {
         entity.tags.add(@game:tag/hidden)
     }",
             (
-                "P0825",
+                "P0827",
                 "`add` changes a tag through a press's reaction: only predicted code changes one, on its own body",
             ),
         ),

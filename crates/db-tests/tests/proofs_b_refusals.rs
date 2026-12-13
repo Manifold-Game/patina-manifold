@@ -245,7 +245,7 @@ component L {
 ",
     );
     assert!(
-        has(&got, "P0409", 6, "a starting value must be"),
+        has(&got, "P0409", 6, "`r` must start at a value written out"),
         "a var: {got:?}"
     );
     assert!(

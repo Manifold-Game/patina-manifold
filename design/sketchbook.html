@@ -872,7 +872,7 @@ component KingOfTheHill {
               {anchor:'            show_results()',after:')',text:' waits 10s'}],
       mistakes:[
         {id:'m1',anchor:'sync var phase',good:'= Phase.waiting',bad:'= .waiting',token:'waiting',
-         msg:'`.waiting` doesn\'t say which enum it comes from.',help:'`phase` gets its type from its starting value, so the starting value has to name it: `Phase.waiting`. After that, `.countdown` works anywhere `phase` is used.',fix:'Write Phase.waiting'},
+         msg:'`.waiting` doesn\'t say which enum it comes from',help:'name the enum in a starting value, `Phase.waiting`; after that, `phase = .countdown` is enough',fix:'Write Phase.waiting'},
         {id:'m2',anchor:'time_left -= 1s',good:'1s',bad:'1',token:'1',
          msg:'`time_left` is a time, but `1` has no unit.',help:'Write `1s`, `1min` or `1ms`. Only `0` works without a unit.',fix:'Change to 1s'},
         {id:'m3',anchor:'Take the hill',good:'.title',bad:'.shout',token:'shout',

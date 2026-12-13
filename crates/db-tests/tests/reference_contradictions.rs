@@ -282,13 +282,14 @@ fn p0328_says_what_text_takes_and_how_to_show_the_rest() {
         [(
             "P0328",
             9,
-            "a yes or no is never shown in text, so each reader reads words the mod chose (the owner's decision of 2026-12-04, decisions.md): choose them with the value, `if x { \"open\" } else { \"shut\" }`"
+            "an `if` picks them, `if lit { \"yes\" } else { \"no\" }`, in a `let` or right inside the `{…}`"
         )],
         "{e:#?}"
     );
+    // The message names the reader's own var and what it is; the help picks words.
     assert_eq!(
         e[0].message,
-        "text shows ints, floats, quantities, strings, text, enum cases, angles, moments, times of day and actions, but this is a bool"
+        "text can't show `lit`, which is a bool: choose words for it"
     );
 }
 

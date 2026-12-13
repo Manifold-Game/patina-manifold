@@ -95,7 +95,7 @@ pub(super) fn check(
                             // [P3; tags-and-cues]. Client code's is P0854.
                             Op::TagWrite { name, .. } if comp.local_side.is_none() => out.push(
                                 Diagnostic::error(
-                                    "P0825",
+                                    "P0827",
                                     at,
                                     format!(
                                         "`{name}` changes a tag through a press's reaction: only predicted code changes one, on its own body"
@@ -162,7 +162,7 @@ pub(super) fn check(
                         name, own: false, ..
                     } => out.push(
                         Diagnostic::error(
-                            "P0825",
+                            "P0827",
                             at,
                             format!(
                                 "`{name}` changes a tag only on the player's own body (`entity`): the engine changes a tag through the press's reaction, even in `server {{ }}`"
