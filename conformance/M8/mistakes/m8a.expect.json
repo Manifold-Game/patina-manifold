@@ -2,6 +2,6 @@
   "line": 18,
   "token": "while",
   "message": "This loop never waits, so it would run forever in one tick.",
-  "help": "Use `wait until time_left <= 0`. It pauses until then, and the rest of the world carries on meanwhile.",
+  "help": "if the loop should change `time_left`, change it inside the loop; if it waits for something else to change it, use `wait until time_left <= 0`, which pauses until then while the rest of the world carries on",
   "fix": ""
 }

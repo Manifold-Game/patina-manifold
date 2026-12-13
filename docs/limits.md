@@ -1761,7 +1761,7 @@ What the engine's contract offered and the prelude didn't, bound on 2026-12-08
   build doesn't check a tag's `replicate`. On the presser's machine a tag's descendants
   aren't counted: it reads the tag itself.
 - `entity.tags.add(@t)` and `remove(@t)` change a tag only through a press's reaction:
-  in predicted code, on its own body, outside `server { }` (P0825 elsewhere, P0826 in a
+  in predicted code, on its own body, outside `server { }` (P0827 elsewhere, P0826 in a
   block). A function that changes a tag, called from server code, fails its run in
   words. The engine has no other way for a script to change a tag, so server code
   can't tag what it spawns or hits.

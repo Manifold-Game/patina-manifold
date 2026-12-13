@@ -228,7 +228,7 @@ fn a_quantity_reads_as_its_number_then_its_unit() {
 }
 
 /// C11, the owner's decision of 2026-12-04: a bool is never shown in text. P0328
-/// says so, and that the words are the mod's to choose.
+/// says so, that the words are the mod's to choose, and how to choose them.
 #[test]
 fn a_bool_never_goes_into_text() {
     let backend = backend().expect("an engine");
@@ -248,10 +248,12 @@ fn a_bool_never_goes_into_text() {
         .find(|d| d.is_error())
         .expect("refused");
     assert_eq!(d.code, "P0328");
+    assert_eq!(
+        d.message,
+        "text can't show `lit`, which is a bool: choose words for it"
+    );
     let help = d.help.clone().unwrap_or_default();
-    assert!(help.contains("never shown in text"), "{help}");
-    assert!(help.contains("2026-12-04"), "{help}");
-    assert!(help.contains("if x {"), "{help}");
+    assert!(help.contains("if lit {"), "{help}");
 }
 
 /// A8, the owner's decision of 2026-12-04: a time of day in text is `HH:MM`, 24-hour,

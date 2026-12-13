@@ -37,6 +37,7 @@ fn counter(audience: Audience) -> UnitSig {
         for_type: None,
         glue_for: None,
         consts: Vec::new(),
+        misnamed: Vec::new(),
     }
 }
 

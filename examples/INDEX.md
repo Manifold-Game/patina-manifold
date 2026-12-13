@@ -30,7 +30,7 @@ Someone in their first hour, making a coin hunt. Coins are scattered around the 
 Someone a few weeks in, making a team minigame for friends. Players gather, a countdown runs, two teams fight over a hill, the winner is announced, and it starts again.
 
 - `scripts/03-minigame/king_of_the_hill.pta` (king_of_the_hill.pta)
-  - mistake `m1`: line 14, `waiting`: `.waiting` doesn't say which enum it comes from.
+  - mistake `m1`: line 14, `waiting`: `.waiting` doesn't say which enum it comes from
   - mistake `m2`: line 63, `1`: `time_left` is a time, but `1` has no unit.
   - mistake `m3`: line 59, `shout`: `Style` has no `shout`.
 - `scripts/03-minigame/compare/nowait.pta` (without wait (comparison): an option a decision rejected, shown to compare; it parses and is not checked)

@@ -252,12 +252,12 @@
         summary: "A fill isn't waited for",
     },
     CodeInfo {
-        code: "P0825",
-        summary: "A tag is changed outside a press, or on another entity",
-    },
-    CodeInfo {
         code: "P0826",
         summary: "A tag is changed inside `server { }`",
+    },
+    CodeInfo {
+        code: "P0827",
+        summary: "A tag is changed outside a press, or on another entity",
     },
     CodeInfo {
         code: "P0831",

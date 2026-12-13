@@ -194,16 +194,16 @@ fn hoard(member: &str) -> String {
 #[test]
 fn a_list_of_placed_things_or_entities_is_refused() {
     for (member, holds) in [
-        ("let spots: [Marker] = []", "a Marker"),
-        ("let pals: [Entity] = []", "an Entity"),
-        ("let names: [string] = [\"a\"]", "a string"),
+        ("let spots: [Marker] = []", "`Marker`s"),
+        ("let pals: [Entity] = []", "`Entity`s"),
+        ("let names: [string] = [\"a\"]", "strings"),
     ] {
         assert_eq!(
             errors_of(&hoard(member)),
             [(
                 "P0418",
                 format!(
-                    "a list setting holds values written out: assets, numbers or enum cases, and this holds {holds}"
+                    "a list in a `let` holds only numbers, bools, enum cases and assets (`@…`), and this one holds {holds}"
                 )
             )],
             "{member}"

@@ -2108,13 +2108,13 @@ E1-E3; each call below PROVISIONAL, owner to confirm, with its alternative]:
   `entity.tags.remove(@t)`, the verbs lists use. Predicted code adds and removes only on
   its own body, through the press's reaction (`predicted#set-tag`), outside
   `server { }` (P0826 inside: the player's machine skips it); elsewhere a change is
-  P0825. Predicted code reads its own body's tags through the press, and another
+  P0827. Predicted code reads its own body's tags through the press, and another
   entity's only in `server { }`, where any entity's are read (`entity#has-tag`). Client
   code has none. `tags` is a view of the entity, as `input` is, not a list value. `has_tag`
   stays as the older spelling outside predicted code; in predicted code `tags.contains`
   is the one spelling [the owner's decision, 2026-12-04; the view, the block rule and keeping `has_tag` decided
   under the owner's delegation, 2026-11-21; the alternative to keeping it, refusing it
-  with a fix, breaks mods for a rename]. <!-- proof: test crates/db-tests/tests/tags_and_cues.rs::predicted_code_reads_and_changes_its_own_bodys_tags_through_the_press; test crates/db-tests/tests/tags_and_cues.rs::each_tag_mistake_says_where_tags_change; test crates/db-tests/tests/tags_and_cues.rs::another_entitys_tags_are_read_in_a_server_block_in_predicted_code; test crates/db-tests/tests/tags_and_cues.rs::client_code_has_no_tags; test crates/db-tests/tests/tags_and_cues.rs::server_code_asks_the_engine_whether_an_entity_has_a_tag; test e2e/manifold/tests/tags_and_cues.rs::a_press_tags_the_body_the_server_reads_it_and_a_kept_cue_stops; error P0825; error P0826 -->
+  with a fix, breaks mods for a rename]. <!-- proof: test crates/db-tests/tests/tags_and_cues.rs::predicted_code_reads_and_changes_its_own_bodys_tags_through_the_press; test crates/db-tests/tests/tags_and_cues.rs::each_tag_mistake_says_where_tags_change; test crates/db-tests/tests/tags_and_cues.rs::another_entitys_tags_are_read_in_a_server_block_in_predicted_code; test crates/db-tests/tests/tags_and_cues.rs::client_code_has_no_tags; test crates/db-tests/tests/tags_and_cues.rs::server_code_asks_the_engine_whether_an_entity_has_a_tag; test e2e/manifold/tests/tags_and_cues.rs::a_press_tags_the_body_the_server_reads_it_and_a_kept_cue_stops; error P0827; error P0826 -->
 - Motions are Patina, run by the engine. A motion is a struct offering the `Motion` trait,
   whose `step(body: Body, input: StepInput) -> Step` returns `.keep(velocity)` or
   `.end(reason)`; as a struct function it computes only (the engine runs it in its pure
