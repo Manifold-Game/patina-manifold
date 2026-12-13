@@ -62,10 +62,6 @@ Each is an error today, with the code it gives.
   engine's item cells on the block (block-cells, B3).
 - **A dependency's function that waits** can't be started (P0215): call it where the
   caller may wait, and the caller waits with it.
-- **A `pub component`'s `pub fn` that waits and gives a value** (`pub fn later() -> int
-  { wait 2s; return 1 }`) doesn't build: P0990 ("could not build this mod (a compiler
-  bug)", at `patina.hook.<Component>.<fn>#hook`), on this core and the one before it. One
-  that waits and gives nothing builds, and so does one of a component without `pub`.
 
 ## Who owns an entity
 
