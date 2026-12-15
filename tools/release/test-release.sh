@@ -344,7 +344,23 @@ if command -v setsid >/dev/null 2>&1 || ! (: < /dev/tty) 2>/dev/null; then
   cp "$fake/git" "$fake/cc" "$nocargo/"
   path=$nocargo
   IFS=: read -r -a dirs <<< "$PATH"
-  for p in "${dirs[@]}"; do [ -x "$p/cargo" ] || [ -x "$p/cargo.exe" ] || path="$path:$p"; done
+  # A folder that holds cargo (on some systems /usr/bin itself) is replaced by a copy of
+  # its links without the Rust tools, so the rest of what it holds stays reachable.
+  n=0
+  for p in "${dirs[@]}"; do
+    if [ -x "$p/cargo" ] || [ -x "$p/cargo.exe" ]; then
+      n=$((n + 1))
+      shadow="$t/no-rust-$n"
+      mkdir -p "$shadow"
+      for f in "$p"/*; do
+        case ${f##*/} in cargo|cargo.exe|rustc|rustc.exe|rustup|rustup.exe) continue ;; esac
+        [ -f "$f" ] && [ -x "$f" ] && ln -s "$f" "$shadow/${f##*/}" 2>/dev/null
+      done
+      path="$path:$shadow"
+    else
+      path="$path:$p"
+    fi
+  done
   runner=()
   if command -v setsid >/dev/null 2>&1; then runner=(setsid -w); fi
   refused "--from-source with no Rust and no terminal" "install Rust from https://rustup.rs" \
