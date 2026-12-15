@@ -307,6 +307,38 @@ fn read_error(path: &Path, e: std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
 
+/// The error for a folder with no `mod.toml`. A folder with a `patina.toml` is another
+/// host's project (the toy's, from patina-lang), which this `patina` doesn't build: say
+/// so, and how to go on, rather than only that a file is missing.
+pub(crate) fn no_mod_toml(disk: &dyn Disk, dir: &Path, path: &Path) -> String {
+    let manifest = dir.join("patina.toml");
+    let Ok(bytes) = disk.read(&manifest) else {
+        return format!(
+            "{}: no such file\n  help: a Manifold mod is a folder with a `mod.toml` and its \
+             scripts under `scripts/`; see https://docs.manifold.quest/",
+            path.display()
+        );
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let host = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("host"))
+        .filter_map(|r| r.trim_start().strip_prefix('='))
+        .map(|v| v.trim().trim_matches(['"', '\'']).to_string())
+        .next();
+    let whose = match host.as_deref() {
+        Some("toy") => "the toy host's project (`host = \"toy\"`)".to_string(),
+        Some(h) => format!("a project for the `{h}` host"),
+        None => "a project for another host".to_string(),
+    };
+    format!(
+        "{}: no such file\n  this folder has a `patina.toml`: it is {whose}, not a Manifold mod\n  \
+         help: check it with that host's `patina` (the toy's is built from patina-lang), or \
+         make it a Manifold mod: a `mod.toml` and its scripts under `scripts/`",
+        path.display()
+    )
+}
+
 /// A path as a message names it: with `/`, on every system.
 fn shown(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
@@ -653,7 +685,7 @@ impl Session {
         let path = self.m.dir.join("mod.toml");
         let text = match reads.text(&path).map_err(|e| read_error(&path, e))? {
             Text::Utf8(t) => t,
-            Text::Missing => return Err(format!("{}: no such file", path.display())),
+            Text::Missing => return Err(no_mod_toml(&*self.disk, &self.m.dir, &path)),
             Text::NotUtf8 { .. } => return Err(format!("{}: not UTF-8 text", path.display())),
         };
         let (id, wasm) = package_of_mod_toml(&text);
