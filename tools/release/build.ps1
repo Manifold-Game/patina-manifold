@@ -110,7 +110,19 @@ $lines = Get-ChildItem -Recurse -File $stage | Where-Object { $_.Name -ne 'MANIF
 [IO.File]::WriteAllText((Join-Path $stage 'MANIFEST.sha256'), (($lines -join "`n") + "`n"), $utf8)
 $archive = Join-Path $Out "$name.zip"
 if (Test-Path $archive) { Remove-Item -Force $archive }
-Compress-Archive -Path $stage -DestinationPath $archive
+# The binaries were just run (the version and packer checks above), and Windows can
+# hold a freshly run .exe open for a moment, often for a virus scan: retry the packing.
+for ($try = 1; ; $try++) {
+    try {
+        Compress-Archive -Path $stage -DestinationPath $archive -ErrorAction Stop
+        break
+    } catch {
+        if (Test-Path $archive) { Remove-Item -Force $archive }
+        if ($try -ge 10) { throw }
+        Write-Host "packing: a file is still in use ($($_.Exception.Message.Split([Environment]::NewLine)[0])); retrying"
+        Start-Sleep -Seconds 3
+    }
+}
 $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
 [IO.File]::WriteAllText("$archive.sha256", "$hash  $name.zip`n", $utf8)
 $all = Get-ChildItem (Join-Path $Out '*.sha256') | ForEach-Object { (Get-Content $_ -TotalCount 1) } | Sort-Object { ($_ -split '\s+', 2)[1] }
