@@ -1304,8 +1304,13 @@ how long.
       (`tools/release/hosting/`);
     - `tools/release/publish.sh`, which would upload it: never run, a dry run by default;
     - `tools/release/test-release.sh`: staging, signing, installing, and refusing tampering.
+  - Ready to publish a first preview, `0.1.0-preview.1` (Windows and Linux), which the owner
+    approved once the name was settled as Patina (Q8): one-line installs of the latest release
+    (`irm …/patina/install.ps1 | iex`, `curl …/patina/install.sh | sh`) from the patina folder,
+    the VS Code extension in each archive and added by the install, and a build from source
+    with the release's SDK where there is no archive (macOS).
   - Waits on the owner:
-    - publishing, with the name (Q8);
+    - uploading each release (`PATINA_PUBLISH_APPROVED`), with the docs site's Caddy route;
     - where the parity gate's browser half runs, so Chromium leaves the creator's machine (Q1).
 - [ ] A creator's guide on the public modding docs (`docs.manifold.quest`). The engine's
   `docs/publication.toml` publishes no Patina page.

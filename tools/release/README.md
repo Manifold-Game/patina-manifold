@@ -1,27 +1,39 @@
 # tools/release: the creator toolchain's archives
 
 These scripts build and install Patina's creator toolchain: one archive per platform that
-holds `patina`, the engine's packer (`cargo-mod`) and the host bundle of each SDK it supports.
-[docs/install.md](../../docs/install.md) says what a creator gets. This page is for whoever
-builds a release.
+holds `patina`, the engine's packer (`cargo-mod`), the host bundle of each SDK it supports and
+the VS Code extension. [docs/install.md](../../docs/install.md) says what a creator gets and
+how to install it:
+
+```powershell
+irm https://docs.manifold.quest/patina/install.ps1 | iex          # Windows
+```
+
+```bash
+curl -fsSL https://docs.manifold.quest/patina/install.sh | sh    # Linux; macOS builds from source
+```
+
+This page is for whoever builds a release.
 
 | Script | Runs on | Does |
 |---|---|---|
-| `build.sh` | Linux (macOS once there is a Mac) | builds `patina` (`--profile dist`) and `cargo-mod` (`--release`, in the engine's own target folder), copies `sdk/<track>/`, and packs `patina-<version>-<target>.tar.gz` with `SHA256SUMS` |
-| `build.ps1` | Windows | the same, as a `.zip` |
-| `install.sh` | Linux, macOS | checks `SHA256SUMS` and `MANIFEST.sha256`, installs to `<prefix>/share/patina/<version>/` and links `<prefix>/bin/patina` |
-| `install.ps1` | Windows | checks the same, installs to `<Prefix>\<version>`, points `<Prefix>\current` at it, and puts its `bin` on the user's `PATH` |
+| `build.sh` | Linux (macOS once there is a Mac) | builds `patina` (`--profile dist`) and `cargo-mod` (`--release`, in the engine's own target folder), copies `sdk/<track>/` and the extension (`--vsix`), and packs `patina-<version>-<target>.tar.gz` with `SHA256SUMS` |
+| `build.ps1` | Windows | the same (`-Vsix`), as a `.zip` |
+| `install.sh` | Linux, macOS | installs the latest release (no arguments), one from `--from` (the patina folder or a version's) or `--archive`, after checking the signature, `SHA256SUMS` and `MANIFEST.sha256`; to `<prefix>/share/patina/<version>/`, linked as `<prefix>/bin/patina`; adds the extension to VS Code, Cursor or VSCodium; builds from source where there is no archive (macOS, Linux arm64) |
+| `install.ps1` | Windows | the same from a release, to `<Prefix>\<version>`, with `<Prefix>\current` pointing at it and its `bin` on the user's `PATH`; works piped into `iex` |
 | `README.txt` | | the archive's README; `@VERSION@`, `@TARGET@`, `@TRACK@`, `@ENGINE@` and `@COMMIT@` are filled in by the build |
-| `stage-site.sh` | Linux | lays out `patina/<version>/` as `docs.manifold.quest` would serve it (archives, install scripts, `release-key.pub`, `index.html`), writes `SHA256SUMS` over them and signs it |
-| `sign.sh`, `verify.sh` | Linux | sign a folder's `SHA256SUMS` with the release key; check the signature and every digest |
-| `publish.sh` | Linux | uploads a staged release to the docs host. **Never run yet**: a dry run by default, and `--apply` needs `PATINA_PUBLISH_APPROVED=<version>` |
+| `stage-site.sh` | Linux | lays out `patina/<version>/` as `docs.manifold.quest` would serve it (archives, install scripts, `release-key.pub`, `index.html`), writes `SHA256SUMS` over them and signs it; puts the release's install scripts, key and `latest.txt` in `patina/` |
+| `sign.sh`, `verify.sh` | Linux | sign a folder's `SHA256SUMS` with the release key; check the signature and every digest (`verify.sh <site>/patina` also checks that the patina folder's files are the latest release's) |
+| `publish.sh` | Linux | uploads a staged release and the patina folder's files to the docs host: a dry run by default, and `--apply` needs `PATINA_PUBLISH_APPROVED=<version>` |
 | `release-key.pub` | | the release key's public half, also written into `install.sh` and `install.ps1` |
 | `hosting/` | | the host's layout and the Caddy route the docs site needs |
-| `test-release.sh` | Linux | the pipeline end to end on a stand-in release: stage, sign, install, refusals, publish's plan |
+| `test-release.sh` | Linux, Git Bash on Windows | the pipeline end to end on a stand-in release (below) |
 
 **Releasing is the owner's call.** The owner decided where releases live
-(`docs.manifold.quest/patina/<version>/`, Q2) and how they are signed (Q3), so the pipeline is
-ready, but nothing has been uploaded or published: that waits on the name (Q8).
+(`docs.manifold.quest/patina/<version>/`, Q2), how they are signed (Q3) and the name, Patina
+(Q8, settled), and approved a first preview, `0.1.0-preview.1`, for Windows and
+Linux. Nothing has been uploaded yet: `publish.sh --apply` needs the owner's
+`PATINA_PUBLISH_APPROVED=<version>` for each release.
 - **Signing.** `SHA256SUMS` is signed with `ssh-keygen -Y sign` (namespace `patina-release`) by
   an ed25519 key kept off every repository, at `~/.config/patina-release/release_ed25519` on the
   release machine (`PATINA_RELEASE_KEY`). Its public half is `release-key.pub`, and the same line
@@ -31,27 +43,68 @@ ready, but nothing has been uploaded or published: that waits on the name (Q8).
   `ssh-keygen -t ed25519 -C patina-release -f ~/.config/patina-release/release_ed25519`, then
   replace `release-key.pub` and the line in both install scripts. Releases signed with the old
   key no longer install with the new scripts.
+- **The one-line installs** run the patina folder's `install.sh` and `install.ps1`, which
+  `stage-site.sh` copies from the release it stages and `publish.sh` replaces with each release.
+  They trust the HTTPS host for the script itself; [docs/install.md](../../docs/install.md#how-the-download-is-trusted)
+  says so, and how to check a script against the key instead.
 - `patina publish` still needs Node and Chromium for the parity gate (Q1).
 
-## Releasing one
+## Releasing one: 0.1.0-preview.1
 
-1. Build each archive with one version: `build.sh --version <v>` on Linux, and `build.ps1
-   -Version <v>` on the desktop (below). Bring the Windows `.zip` and its `SHA256SUMS` to the
-   laptop.
-2. `tools/release/stage-site.sh --version <v> <linux .tar.gz> <windows .zip>` writes
-   `target/release-site/patina/<v>/` and `patina/latest.txt`, and signs `SHA256SUMS`.
-3. Check it: install from the folder (`install.sh --from target/release-site/patina/<v>`), and on
-   Windows `install.ps1 -From <folder> -NoPath`, then the checks below.
-4. `tools/release/publish.sh --version <v>` prints the upload plan. Publishing it is
-   `PATINA_PUBLISH_APPROVED=<v> tools/release/publish.sh --version <v> --apply`, after the docs
-   site's Caddy file has the route in `hosting/manifold-docs.patina.caddy`.
+Build both archives from one commit of patina-manifold that is pushed to `main`: `COMMIT` in
+the archive names it, and a Mac's build from source checks it out. Use one `.vsix` for both.
+
+1. **The extension**, once, from patina-lang (`editors/vscode`, the extension
+   `manifoldgames.patina`); its build prints the `.vsix` path:
+   ```bash
+   vsix=$(<patina-lang>/editors/vscode/build.sh "$PWD/target/vsix" | tail -n 1)
+   ```
+   Copy the same file to the desktop for the Windows build.
+2. **The Linux archive**, on the laptop:
+   ```bash
+   tools/release/build.sh --version 0.1.0-preview.1 --vsix "$vsix"
+   ```
+   It writes `target/release-archives/patina-0.1.0-preview.1-x86_64-unknown-linux-gnu.tar.gz`
+   and `SHA256SUMS`.
+3. **The Windows archive**, on the desktop (from the committed HEAD):
+   ```bash
+   patina-desktop-run <worktree> <slot> "powershell -NoProfile -ExecutionPolicy Bypass -File tools\release\build.ps1 -Version 0.1.0-preview.1 -Vsix <path>\patina.vsix -Out <dir>"
+   ```
+   Bring `<dir>\patina-0.1.0-preview.1-x86_64-pc-windows-msvc.zip` and the `SHA256SUMS`
+   beside it to the laptop, together in one folder (`<win>` below): `stage-site.sh` checks the
+   archive against it.
+4. **Stage and sign**, on the laptop:
+   ```bash
+   tools/release/stage-site.sh --version 0.1.0-preview.1 \
+     target/release-archives/patina-0.1.0-preview.1-x86_64-unknown-linux-gnu.tar.gz \
+     <win>/patina-0.1.0-preview.1-x86_64-pc-windows-msvc.zip
+   tools/release/verify.sh target/release-site/patina
+   ```
+   That writes `target/release-site/patina/0.1.0-preview.1/` and the patina folder's
+   `install.sh`, `install.ps1`, `release-key.pub` and `latest.txt`.
+5. **Check it** (below): on Linux,
+   `sh target/release-site/patina/install.sh --from target/release-site/patina --prefix <scratch>`;
+   on Windows, `install.ps1 -From <copy of target\release-site\patina> -Prefix <scratch> -NoPath`.
+6. **The host**, once, before the first upload: the docs site's Caddy file needs the route in
+   `hosting/manifold-docs.patina.caddy` ([hosting](hosting/README.md)).
+7. **Publish**:
+   ```bash
+   tools/release/publish.sh --version 0.1.0-preview.1        # the plan; nothing is sent
+   PATINA_PUBLISH_APPROVED=0.1.0-preview.1 tools/release/publish.sh --version 0.1.0-preview.1 --apply
+   ```
+   Then run each one-line install on a clean machine.
 
 ## Building one
 
 - **The engine** is the `engine` link (or `--engine` / `-Engine`). Its commit is the one the
   archive's `sdk/<track>/SDK.toml` and `cargo-mod --version` name.
 - **The version** is `--version` / `-Version` (or `PATINA_RELEASE_VERSION`). With none, it is
-  `0.0.0-local.<commit>`.
+  `0.0.0-local.<commit>`. A version starts with a digit and holds only letters, digits, `.`,
+  `+` and `-`; `patina --version`, `VERSION`, the archive's and the folder's names carry it as
+  given, and nothing sorts versions: `latest.txt` is the one staged last.
+- **The extension** is `--vsix` / `-Vsix`: the `.vsix` patina-lang's `editors/vscode/build.sh`
+  (or `build.ps1`) makes, copied to `editors/patina.vsix`. Without one the build warns, and the
+  archive has no extension.
 - **On the desktop**, a Windows archive builds from the committed HEAD:
 
   ```bash
@@ -70,9 +123,19 @@ ready, but nothing has been uploaded or published: that waits on the name (Q8).
   - run `patina fmt --check`;
   - run a real `patina publish` of a test mod, which goes through the installed packer, its
     in-process transpile and the parity gate;
-  - uninstall.
-- **Tampering is refused.** `test-release.sh` covers it with a stand-in release: an archive
-  changed after signing, a `SHA256SUMS` changed or signed by another key, and no signature.
-- **The tests:** `cargo test -p patina --test install_cli` and the library's unit tests. On the
-  engine: `manifold-jco-glue`'s golden test and cargo-mod's suite with
-  `MANIFOLD_RUN_JCO_TESTS=1`.
+  - open a mod in VS Code: the extension is installed (`code --list-extensions` lists
+    `manifoldgames.patina`) and shows `patina lsp`'s diagnostics;
+  - uninstall, and check the extension went with it.
+- **The tests:**
+  - `tools/release/test-release.sh`: staging, signing, the patina folder, installing (from a
+    version folder, the patina folder, no arguments, piped into `sh`, an archive, an unpacked
+    release), the editor extension and `--no-editor`, uninstalling, tampering (an archive
+    changed after signing, a `SHA256SUMS` changed or signed by another key, no signature, a
+    `latest.txt` naming a forged or misnamed release), a build from source with stand-in git
+    and cargo, and `publish.sh`'s plan. On Windows (Git Bash) it also runs `install.ps1`: from
+    a file and from its text (as `irm | iex`), `-NoEditor`, `-Uninstall`, and the tampered
+    `latest.txt`. With no release key on the machine it runs a copy of the scripts that
+    trusts a throwaway key. Editors are a stand-in (`PATINA_EDITOR_CMD`).
+  - `cargo test -p patina --test install_cli` and the library's unit tests.
+  - On the engine: `manifold-jco-glue`'s golden test and cargo-mod's suite with
+    `MANIFOLD_RUN_JCO_TESTS=1`.

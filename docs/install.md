@@ -1,16 +1,68 @@
 # Installing Patina: the creator toolchain
 
-A creator installs one archive per platform, and needs nothing else to check, build, format,
-edit and publish a mod. That means no engine checkout, cargo, Node or jco. Publishing still
-runs the packer's browser parity gate, which needs Node and Chromium until it can run
-somewhere else. The [1.0 checklist](patina-1.0.md) (criterion 6) tracks that, with the
-open questions in the creator-toolchain spec.
+On Windows, in PowerShell:
 
-No release is published yet: publishing waits on the owner. Releases will live at
-`https://docs.manifold.quest/patina/<version>/`, each with a signed `SHA256SUMS`, and the
-scripts build, sign and install one locally.
+```powershell
+irm https://docs.manifold.quest/patina/install.ps1 | iex
+```
 
-## What an archive holds
+On Linux (x86_64), or macOS:
+
+```bash
+curl -fsSL https://docs.manifold.quest/patina/install.sh | sh
+```
+
+Each installs the latest release, checked against its signature, with the VS Code extension.
+Neither needs Rust, git or C++ build tools on Windows or Linux. Then run `patina --version` in a
+new terminal. macOS (and Linux on arm64) has no release archive yet, so the Linux and macOS
+command builds `patina` from source there: see [macOS: building from source](#macos-building-from-source).
+
+A release holds everything needed to check, build, format, edit and publish a mod: there is
+no engine checkout, cargo, Node or jco to install. Publishing still runs the packer's browser
+parity gate, which needs Node and Chromium until it can run somewhere else.
+
+Releases live at `https://docs.manifold.quest/patina/<version>/`, each with a signed
+`SHA256SUMS`, and `https://docs.manifold.quest/patina/latest.txt` names the newest. The first
+releases are previews (`0.1.0-preview.1`).
+
+## Options
+
+To pass options to the one-line installs:
+
+```powershell
+& ([scriptblock]::Create((irm https://docs.manifold.quest/patina/install.ps1))) -NoEditor
+```
+
+```bash
+curl -fsSL https://docs.manifold.quest/patina/install.sh | sh -s -- --no-editor
+```
+
+| Linux, macOS | Windows | Does |
+|---|---|---|
+| `--from <where>` | `-From <where>` | install from a release: the patina folder (`https://docs.manifold.quest/patina/`, whose `latest.txt` names the newest) or one version's folder (`…/patina/0.1.0-preview.1/`), as a URL or a local folder |
+| `--archive <file>` | `-Archive <file>` | install an archive with its `SHA256SUMS` and `SHA256SUMS.sig` beside it |
+| `--prefix <dir>` | `-Prefix <dir>` | install somewhere else (below) |
+| `--no-link` | `-NoPath` | leave `patina` off the `PATH` |
+| `--no-editor` | `-NoEditor` | leave the editor extension out (and, with the uninstall, in) |
+| `--unsigned` | `-Unsigned` | install a local build with no signature |
+| `--uninstall` | `-Uninstall` | remove everything the script installed |
+| `--from-source` | | build `patina` from source (below) |
+
+Run from inside an unpacked release folder (`./install.sh`, or `install.ps1` there), a script
+installs that release; with no options anywhere else, it installs the latest.
+
+## What gets installed, and where
+
+| | Linux, macOS | Windows |
+|---|---|---|
+| The release | `~/.local/share/patina/<version>/` (`<prefix>/share/patina/<version>/`) | `%LOCALAPPDATA%\Programs\Patina\<version>\` (`<Prefix>\<version>\`) |
+| `patina` on the `PATH` | the link `~/.local/bin/patina` (add `~/.local/bin` to your `PATH` if the script says so) | the junction `…\Patina\current`, whose `bin` goes on your user `PATH` (new terminals see it) |
+| The editor extension | added to each of VS Code (`code`), Cursor (`cursor`) and VSCodium (`codium`) found | the same, found on the `PATH` or in each editor's usual install folder |
+
+Installing a new release replaces the link (or junction), so `patina` is always the one
+installed last.
+
+A release folder holds:
 
 ```
 patina-<version>-<target>/
@@ -22,12 +74,102 @@ patina-<version>-<target>/
     crates/manifold-contract/signatures.txt
     docs/engine-content/*.ron            the keys the engine ships
     SDK.toml                             the engine commit and contract it was copied from
+  editors/patina.vsix     the VS Code extension (Cursor and VSCodium take it too)
   install.sh | install.ps1
-  README.txt, VERSION, MANIFEST.sha256   (every file's SHA-256, which the install checks)
+  README.txt, VERSION, COMMIT, MANIFEST.sha256   (MANIFEST.sha256: every file's SHA-256,
+                                                  which the install checks)
 ```
 
 An SDK folder has an engine checkout's layout for the three paths the host bundle is read
 from, so `patina` uses it exactly as it would use `--engine <checkout>`.
+
+## The editor extension
+
+The install adds `editors/patina.vsix` with `<editor> --install-extension <file> --force` to
+each editor it finds, and says which. It gives the editor Patina's highlighting and runs
+`patina lsp` for diagnostics, completion and the rest. With no editor found it says so, and
+how to add it later:
+
+```bash
+code --install-extension ~/.local/share/patina/<version>/editors/patina.vsix
+```
+
+`--no-editor` (`-NoEditor`) leaves it out. An editor installed somewhere the script doesn't
+look takes the same command with its own path.
+
+## Uninstalling
+
+```bash
+curl -fsSL https://docs.manifold.quest/patina/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://docs.manifold.quest/patina/install.ps1))) -Uninstall
+```
+
+This removes every installed version, the link (or the junction and the `PATH` entry), and
+the extension from the editors the script added it to. An extension an editor had before the
+script ran is left alone. Give the same `--prefix` (`-Prefix`) the install had.
+
+## macOS: building from source
+
+There is no macOS archive yet, so on a Mac (and on Linux arm64) `install.sh` builds `patina`
+from source. It does so by itself when the release has no archive for the machine, or with
+`--from-source` anywhere:
+
+1. It checks for git, a C linker and Rust. Missing git or a linker, it says how to get them
+   (on a Mac, `xcode-select --install`). Missing Rust, it offers to install it with rustup's
+   official installer (`https://sh.rustup.rs`), and runs it only on your yes (`--yes` answers
+   for you, and runs it without its prompts).
+2. It clones `https://github.com/Manifold-Game/patina-manifold` into `./patina-manifold`, in
+   the folder you run it from (`--source-dir <dir>` for another), or fetches into the checkout
+   already there.
+3. It checks out the commit the release was built from, so the compiler matches the release's
+   SDK (`--source-ref <ref>` for another; `--source-ref HEAD` builds the checkout as it is). It
+   leaves the checkout detached, and refuses a checkout with uncommitted changes.
+4. It runs `cargo build --release -p patina`, and installs the binary to
+   `~/.local/share/patina/source/`, linked as `~/.local/bin/patina`.
+
+A build from source has no SDK of its own. The SDK is the same on every platform, so the
+script takes it and the editor extension from the release's Linux archive, after checking
+that archive's signature, digest and manifest as an install does. The build then checks and
+builds mods with no engine named, as a release does. Two things differ:
+- **No packer.** `patina publish` needs Manifold's `cargo-mod` on the `PATH`, which only a
+  release carries for now.
+- **No release reachable** (offline, or `--from` a folder with none): the build has no SDK,
+  and needs an engine checkout named with `--engine <checkout>` or `PATINA_MANIFOLD_ENGINE`.
+
+`install.ps1` has no build from source: Windows has a release.
+
+## How the download is trusted
+
+The install scripts trust one key: the release key, whose public half is written into each
+script and is `release-key.pub` in every release folder. Before installing anything, a script:
+- checks that `SHA256SUMS` is signed by the release key, using `ssh-keygen` from OpenSSH (on
+  Windows, its built-in OpenSSH client);
+- checks the archive against its digest in `SHA256SUMS`, and every file in it against
+  `MANIFEST.sha256`;
+- refuses an archive with no signature, unless given `--unsigned` (`-Unsigned`) for a local
+  build.
+
+`latest.txt` isn't signed. A script installs the version it names only if that version's
+`SHA256SUMS` is signed and its archive (and the `VERSION` inside) is that version.
+
+**The one-line installs trust the host.** `curl … | sh` and `irm … | iex` run the script
+`docs.manifold.quest` serves over HTTPS, and that script holds the key it checks against.
+Someone who could change files on the host could serve a different script, and the signature
+check would not catch it. The signature still protects against a damaged or swapped archive,
+and makes the archive checkable on its own. Without the host, `latest.txt` could at most name
+an older signed release. To trust the key rather than the host:
+1. download the script and the version's `SHA256SUMS` and `SHA256SUMS.sig`;
+2. check the signature with a `release-key.pub` from somewhere else, such as this repository
+   (`tools/release/release-key.pub`):
+   ```bash
+   echo "patina-release namespaces=\"patina-release\" $(cut -d' ' -f1,2 release-key.pub)" > signers
+   ssh-keygen -Y verify -f signers -I patina-release -n patina-release -s SHA256SUMS.sig < SHA256SUMS
+   ```
+3. check that `install.sh` (or `install.ps1`) matches its line in `SHA256SUMS`. The patina
+   folder's install scripts are the newest release's own copies.
 
 ## How an installed `patina` finds what it needs
 
@@ -42,69 +184,32 @@ from, so `patina` uses it exactly as it would use `--engine <checkout>`.
 - **`patina --version`** prints the version and the commit it was built from, each SDK with its
   contract and engine commit, and the packer.
 
-A `patina` built from source (`cargo build`) sits outside an install's `bin/`. It has none of
-this and needs `--engine`, as before.
+A `patina` built with plain `cargo build` sits outside an install's `bin/`. It has none of
+this and needs `--engine`.
 
 ## Building an archive
 
-On Linux (and macOS, once there is a Mac):
+For whoever builds a release ([tools/release](../tools/release/README.md) has the whole
+process). On Linux (and macOS, once there is a Mac):
 
 ```bash
-tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>]
+tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>] [--vsix <file>]
 ```
 
 On Windows:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\release\build.ps1 [-Engine <checkout>] [-Out <dir>] [-Version <v>]
+powershell -ExecutionPolicy Bypass -File tools\release\build.ps1 [-Engine <checkout>] [-Out <dir>] [-Version <v>] [-Vsix <file>]
 ```
 
 Each script:
 - builds `patina` with the `dist` profile (`release` with thin LTO and no symbols);
 - builds `cargo-mod` with the engine's `release` profile, in the engine's own target folder;
-- copies the SDK and writes the manifest;
+- copies the SDK, the editor extension (`--vsix`, the `.vsix` patina-lang's
+  `editors/vscode/build.sh` makes; without one it warns, and the archive has no `editors/`) and
+  writes the manifest;
 - checks that the packer packs for the bundle's SDK;
 - packs `patina-<version>-<target>.tar.gz` (or `.zip`) with its digest in `SHA256SUMS`.
 
 The engine is the `engine` link unless named, and its commit is the one the archive's SDK
 names. Without `--version`, the version is `0.0.0-local.<commit>`.
-
-## Installing
-
-On Linux, from a release folder (a URL or a path), an archive, or run inside an unpacked
-release:
-
-```bash
-sh install.sh --from https://docs.manifold.quest/patina/<version>/
-./install.sh --archive <patina-….tar.gz> [--unsigned]
-./install.sh [--prefix <dir>] [--no-link]
-```
-
-It installs to `<prefix>/share/patina/<version>/` (default prefix `~/.local`) and links
-`<prefix>/bin/patina` to it.
-
-On Windows:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1 -From https://docs.manifold.quest/patina/<version>/
-powershell -ExecutionPolicy Bypass -File install.ps1 -Archive <patina-….zip> [-Unsigned]
-powershell -ExecutionPolicy Bypass -File install.ps1 [-Prefix <dir>] [-NoPath]
-```
-
-It installs to `<Prefix>\<version>` (default `%LOCALAPPDATA%\Programs\Patina`), points the
-junction `<Prefix>\current` at it, and puts `<Prefix>\current\bin` on the user's `PATH`.
-
-Both scripts:
-- with `--from` or `--archive`, check that `SHA256SUMS` is signed by the release key (its
-  public half is written into each script, and is `release-key.pub` in every release folder),
-  using `ssh-keygen` from OpenSSH (on Windows, its built-in OpenSSH client);
-- then check the archive against its digest in `SHA256SUMS`, and every file against
-  `MANIFEST.sha256`, before installing anything;
-- refuse an archive with no signature, unless given `--unsigned` (`-Unsigned`) for a local build;
-- inside an unpacked release, have no signature to check, and check the files against the
-  manifest only;
-- run the installed `patina --version`;
-- remove what they installed when given `--uninstall` (`-Uninstall`).
-
-`--from` downloads `SHA256SUMS`, its signature and this platform's archive from the release
-folder, and nothing else.

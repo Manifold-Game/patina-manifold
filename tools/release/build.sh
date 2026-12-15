@@ -3,13 +3,15 @@
 # (Linux; macOS once there is a Mac), built locally. Nothing is uploaded or published:
 # releasing is the owner's call (creator-toolchain spec, Q2).
 #
-#   tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>]
+#   tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>] [--vsix <file>]
 #
 # It builds `patina` (profile `dist`) from this checkout and the engine's packer,
 # `cargo-mod` (the engine's `release` profile), from the engine checkout (default: the
 # `engine` link). It copies the host bundle of the engine's SDK into `sdk/<track>/` (the
-# three paths `patina` reads from a checkout) with `SDK.toml`, adds `install.sh`, the README,
-# `VERSION` and `MANIFEST.sha256` (every file's digest, which the install checks), packs
+# three paths `patina` reads from a checkout) with `SDK.toml`, adds the VS Code extension
+# (`--vsix`, built by patina-lang's editors/vscode/build.sh) as `editors/patina.vsix`,
+# `install.sh`, the README, `VERSION`, `COMMIT` and `MANIFEST.sha256` (every file's digest,
+# which the install checks), packs
 # `patina-<version>-<target>.tar.gz` into <out> (default `target/release-archives`) and
 # writes its digest into `<out>/SHA256SUMS`.
 #
@@ -22,16 +24,26 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 engine="$root/engine"
 out="$root/target/release-archives"
 version="${PATINA_RELEASE_VERSION:-}"
+vsix=""
+usage="usage: tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>] [--vsix <file>]"
 while [ $# -gt 0 ]; do
   case "$1" in
     --engine) engine="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --version) version="$2"; shift 2 ;;
-    *) echo "usage: tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>]" >&2; exit 2 ;;
+    --vsix) vsix="$2"; shift 2 ;;
+    *) echo "$usage" >&2; exit 2 ;;
   esac
 done
 engine=$(readlink -f "$engine")
 [ -f "$engine/crates/manifold-wit/wit/host.json" ] || { echo "build.sh: no engine checkout at $engine" >&2; exit 2; }
+# The editor extension: a .vsix is a zip.
+if [ -n "$vsix" ]; then
+  [ -f "$vsix" ] && [ "$(head -c 2 "$vsix")" = PK ] || { echo "build.sh: $vsix is not a .vsix" >&2; exit 2; }
+  vsix=$(readlink -f "$vsix")
+else
+  echo "build.sh: warning: no --vsix: the archive will have no editor extension (editors/patina.vsix)" >&2
+fi
 
 # The commits: given (PATINA_BUILD_COMMIT, PATINA_ENGINE_COMMIT), else asked of git.
 commit="${PATINA_BUILD_COMMIT:-}"
@@ -76,11 +88,17 @@ track = "$track"
 contract = "$contract"
 engine = "$engine_commit"
 TOML
+if [ -n "$vsix" ]; then
+  mkdir -p "$stage/editors"
+  cp "$vsix" "$stage/editors/patina.vsix"
+fi
 cp "$here/install.sh" "$stage/install.sh"
 chmod +x "$stage/install.sh" "$stage/bin/patina" "$stage/bin/cargo-mod"
 sed -e "s/@VERSION@/$version/g" -e "s/@TARGET@/$target/g" -e "s/@TRACK@/$track/g" \
   -e "s/@ENGINE@/$engine_commit/g" -e "s/@COMMIT@/$commit/g" "$here/README.txt" > "$stage/README.txt"
 echo "$version" > "$stage/VERSION"
+# The commit, which a source build on a platform with no archive checks out (install.sh).
+echo "$commit" > "$stage/COMMIT"
 
 # What the archive holds, checked: the packer packs for the SDK the bundle is.
 "$stage/bin/patina" --version

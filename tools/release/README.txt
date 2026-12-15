@@ -8,9 +8,12 @@ toolchain: everything needed to check, build, format, edit and publish a mod.
                   (patina lsp, for an editor)
   bin/cargo-mod   Manifold's packer, which patina publish runs (you never run it yourself)
   sdk/@TRACK@/       the Manifold SDK @TRACK@ host bundle mods are checked against (engine @ENGINE@)
+  editors/patina.vsix  the VS Code extension (Cursor and VSCodium take it too), which the
+                  install adds to each of those editors it finds
 
-Install: run ./install.sh (Linux, macOS) or install.ps1 (Windows). It checks every file
-against MANIFEST.sha256 first. Then:
+Install: run ./install.sh (Linux) or install.ps1 (Windows). It checks every file against
+MANIFEST.sha256 first. Pass --no-editor (-NoEditor) to leave the editor extension out, and
+--uninstall (-Uninstall) to remove it all again. Then:
 
   patina --version             what is installed
   patina check <mod folder>    check a mod against its SDK ([package] sdk in mod.toml)
