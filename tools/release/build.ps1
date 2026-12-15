@@ -2,12 +2,14 @@
 # tools/release/build.sh builds Linux's. Nothing is uploaded or published: releasing is the
 # owner's call (creator-toolchain spec, Q2).
 #
-#   powershell -ExecutionPolicy Bypass -File tools\release\build.ps1 [-Engine <checkout>] [-Out <dir>] [-Version <v>]
+#   powershell -ExecutionPolicy Bypass -File tools\release\build.ps1 [-Engine <checkout>] [-Out <dir>] [-Version <v>] [-Vsix <file>]
 #
 # It builds patina.exe (profile `dist`) from this checkout and the engine's packer,
 # cargo-mod.exe (the engine's `release` profile), from the engine checkout (default: the
 # `engine` link or junction). It copies the host bundle of the engine's SDK into
-# sdk\<track>\ with SDK.toml, adds install.ps1, the README, VERSION and MANIFEST.sha256,
+# sdk\<track>\ with SDK.toml, adds the VS Code extension (-Vsix, built by patina-lang's
+# editors\vscode\build.ps1) as editors\patina.vsix, install.ps1, the README, VERSION, COMMIT
+# and MANIFEST.sha256,
 # packs patina-<version>-<target>.zip into <Out> (default target\release-archives) and
 # writes its digest into <Out>\SHA256SUMS. The engine builds in its own target folder
 # (ENGINE_TARGET_DIR, default <engine>\target; with CARGO_TARGET_DIR set, that plus
@@ -15,7 +17,8 @@
 param(
     [string]$Engine = '',
     [string]$Out = '',
-    [string]$Version = $env:PATINA_RELEASE_VERSION
+    [string]$Version = $env:PATINA_RELEASE_VERSION,
+    [string]$Vsix = ''
 )
 $ErrorActionPreference = 'Stop'
 function Run([string]$what, [scriptblock]$block) {
@@ -30,6 +33,15 @@ $Engine = (Get-Item $Engine).FullName
 if ((Get-Item $Engine).LinkType -eq 'Junction') { $Engine = (Get-Item $Engine).Target | Select-Object -First 1 }
 if (-not (Test-Path (Join-Path $Engine 'crates\manifold-wit\wit\host.json'))) { Write-Error "build.ps1: no engine checkout at $Engine"; exit 2 }
 if ($Out -eq '') { $Out = Join-Path $root 'target\release-archives' }
+# The editor extension: a .vsix is a zip.
+if ($Vsix -ne '') {
+    if (-not (Test-Path $Vsix -PathType Leaf)) { Write-Error "build.ps1: no .vsix at $Vsix"; exit 2 }
+    $Vsix = (Resolve-Path $Vsix).Path
+    $head = [IO.File]::ReadAllBytes($Vsix)[0..1]
+    if ($head[0] -ne 0x50 -or $head[1] -ne 0x4B) { Write-Error "build.ps1: $Vsix is not a .vsix"; exit 2 }
+} else {
+    Write-Warning "build.ps1: no -Vsix: the archive will have no editor extension (editors\patina.vsix)"
+}
 
 # The commits: given (PATINA_BUILD_COMMIT, PATINA_ENGINE_COMMIT), else asked of git.
 $commit = $env:PATINA_BUILD_COMMIT
@@ -74,10 +86,16 @@ Copy-Item (Join-Path $Engine 'crates\manifold-contract\signatures.txt') (Join-Pa
 Copy-Item (Join-Path $Engine 'docs\engine-content\*.ron') (Join-Path $sdk 'docs\engine-content\')
 $utf8 = New-Object System.Text.UTF8Encoding $false
 [IO.File]::WriteAllText((Join-Path $sdk 'SDK.toml'), "# The host bundle of SDK $track, copied by tools\release\build.ps1 from an engine checkout.`ntrack = `"$track`"`ncontract = `"$contract`"`nengine = `"$engineCommit`"`n", $utf8)
+if ($Vsix -ne '') {
+    New-Item -ItemType Directory -Force (Join-Path $stage 'editors') | Out-Null
+    Copy-Item $Vsix (Join-Path $stage 'editors\patina.vsix')
+}
 Copy-Item (Join-Path $here 'install.ps1') (Join-Path $stage 'install.ps1')
 $readme = (Get-Content -Raw (Join-Path $here 'README.txt')) -replace '@VERSION@', $Version -replace '@TARGET@', $target -replace '@TRACK@', $track -replace '@ENGINE@', $engineCommit -replace '@COMMIT@', $commit
 [IO.File]::WriteAllText((Join-Path $stage 'README.txt'), $readme, $utf8)
 [IO.File]::WriteAllText((Join-Path $stage 'VERSION'), "$Version`n", $utf8)
+# The commit, which a source build on a platform with no archive checks out (install.sh).
+[IO.File]::WriteAllText((Join-Path $stage 'COMMIT'), "$commit`n", $utf8)
 
 # What the archive holds, checked: the packer packs for the SDK the bundle is.
 Run 'patina --version' { & (Join-Path $stage 'bin\patina.exe') --version }

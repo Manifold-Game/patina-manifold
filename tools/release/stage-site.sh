@@ -15,9 +15,15 @@
 #     index.html                       what the folder holds and how to install from it
 #     SHA256SUMS                       every file above
 #     SHA256SUMS.sig                   SHA256SUMS signed by the release key (sign.sh)
-#   <site>/patina/latest.txt           <v>: publish.sh uploads it last
+#   <site>/patina/                     the patina folder, which the one-line installs read
+#     install.sh, install.ps1          the same install scripts as <v>/'s (each run with no
+#                                      arguments installs the latest release)
+#     release-key.pub                  the same key as <v>/'s
+#     latest.txt                       <v>: publish.sh uploads it last
 #
-# <site> defaults to target/release-site.
+# The patina folder's files are the newest release's: `verify.sh <site>/patina` checks the
+# version latest.txt names, and that the folder's install scripts and key are the ones that
+# version's signed SHA256SUMS lists. <site> defaults to target/release-site.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -35,8 +41,14 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$version" ] && [ ${#archives[@]} -gt 0 ] \
   || { echo "usage: tools/release/stage-site.sh --version <v> [--out <site>] <archive>..." >&2; exit 2; }
+# A version starts with a digit (the host's route and the install scripts expect it) and
+# holds only letters, digits, `.`, `+` and `-`: 0.1.0-preview.1.
 case "$version" in
-  *[!0-9A-Za-z.+-]*|.*) echo "stage-site.sh: $version is not a version" >&2; exit 2 ;;
+  [0-9]*) ;;
+  *) echo "stage-site.sh: $version is not a version" >&2; exit 2 ;;
+esac
+case "$version" in
+  *[!0-9A-Za-z.+-]*) echo "stage-site.sh: $version is not a version" >&2; exit 2 ;;
 esac
 
 dir="$out/patina/$version"
@@ -83,12 +95,14 @@ cat > "$dir/index.html" <<HTML
   <h1>Patina $version</h1>
   <p>The creator toolchain for Manifold mods: the compiler, formatter, language server and packer.</p>
   <h2>Install</h2>
-  <p>Linux:</p>
-  <pre>curl -fsSLO ${url}install.sh
-sh install.sh --from $url</pre>
-  <p>Windows (PowerShell):</p>
-  <pre>Invoke-WebRequest -UseBasicParsing ${url}install.ps1 -OutFile install.ps1
-powershell -ExecutionPolicy Bypass -File install.ps1 -From $url</pre>
+  <p>The latest release, on Windows (PowerShell):</p>
+  <pre>irm https://docs.manifold.quest/patina/install.ps1 | iex</pre>
+  <p>On Linux, or macOS (which builds <code>patina</code> from source):</p>
+  <pre>curl -fsSL https://docs.manifold.quest/patina/install.sh | sh</pre>
+  <p>This release, $version, on Windows:</p>
+  <pre>&amp; ([scriptblock]::Create((irm ${url}install.ps1))) -From $url</pre>
+  <p>On Linux:</p>
+  <pre>curl -fsSL ${url}install.sh | sh -s -- --from $url</pre>
   <p>The install scripts check that <code>SHA256SUMS</code> is signed by the release key
   (<a href="release-key.pub">release-key.pub</a>, also written into each script), then the archive
   and every file in it, before they install anything.</p>
@@ -109,5 +123,9 @@ chmod 644 "$dir/index.html"
   | xargs sha256sum > SHA256SUMS)
 "$here/sign.sh" "$dir"
 chmod 644 "$dir/SHA256SUMS" "$dir/SHA256SUMS.sig"
+# The patina folder: this release's install scripts and key, and latest.txt.
+cp "$dir/install.sh" "$dir/install.ps1" "$dir/release-key.pub" "$out/patina/"
 echo "$version" > "$out/patina/latest.txt"
-echo "stage-site.sh: $dir ($(find "$dir" -type f | wc -l) files), latest.txt = $version"
+chmod 644 "$out/patina/install.sh" "$out/patina/install.ps1" "$out/patina/release-key.pub" "$out/patina/latest.txt"
+"$here/verify.sh" "$out/patina" >/dev/null
+echo "stage-site.sh: $dir ($(find "$dir" -type f | wc -l) files), and $out/patina/ (install.sh, install.ps1, release-key.pub, latest.txt = $version)"

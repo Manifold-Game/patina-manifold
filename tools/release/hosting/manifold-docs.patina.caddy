@@ -1,13 +1,26 @@
 # The route docs.manifold.quest needs to serve Patina's releases, for the engine's
 # deploy/docs/manifold-docs.caddy: add these lines inside its `docs.manifold.quest { … }`
-# block, before the final `handle { … }` (a docs deploy then installs it, validated). Not
-# added yet: it waits with the first release (tools/release/publish.sh).
+# block, before the final `handle { … }` (a docs deploy then installs it, validated). It
+# goes in before the first release is uploaded (tools/release/publish.sh).
 #
 # /patina/<version>/ serves /srv/patina-releases/<version>/, which publish.sh never
-# changes once written; /patina/latest.txt names the newest release.
+# changes once written: cached for a year. /patina/latest.txt names the newest release,
+# and /patina/install.sh, install.ps1 and release-key.pub are that release's: each new
+# release replaces them, so they are never served from a cache without asking.
+# The install scripts are served as text, which `irm … | iex` and `curl … | sh` read
+# (Caddy would otherwise send .ps1 with no Content-Type).
 
 	@patinaRelease path_regexp ^/patina/[0-9][^/]*/
 	header @patinaRelease Cache-Control "public, max-age=31536000, immutable"
+
+	@patinaLatest path /patina/latest.txt /patina/install.sh /patina/install.ps1 /patina/release-key.pub
+	header @patinaLatest Cache-Control "no-cache"
+
+	@patinaText {
+		path /patina/*
+		path_regexp \.(sh|ps1|pub|txt)$
+	}
+	header @patinaText Content-Type "text/plain; charset=utf-8"
 
 	redir /patina /patina/latest.txt 302
 	redir /patina/ /patina/latest.txt 302
