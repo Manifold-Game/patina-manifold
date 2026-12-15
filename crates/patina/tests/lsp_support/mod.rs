@@ -565,6 +565,35 @@ impl Client {
         }
     }
 
+    /// The params of every `window/showMessage` holding `needle` that has arrived so
+    /// far (taking them). Make a request first, so that what came before its answer
+    /// is here.
+    pub fn shown_so_far(&mut self, needle: &str) -> Vec<Value> {
+        while let Ok(v) = self.from_server.try_recv() {
+            self.pending.push(v);
+        }
+        let says = |v: &Value| {
+            v["method"] == "window/showMessage"
+                && v["params"]["message"]
+                    .as_str()
+                    .is_some_and(|m| m.contains(needle))
+        };
+        let (shown, rest): (Vec<Value>, Vec<Value>) = std::mem::take(&mut self.pending)
+            .into_iter()
+            .partition(says);
+        self.pending = rest;
+        shown.iter().map(|v| v["params"].clone()).collect()
+    }
+
+    /// Close a document.
+    pub fn close(&mut self, uri: &str) {
+        self.texts.remove(uri);
+        self.notify(
+            "textDocument/didClose",
+            json!({ "textDocument": { "uri": uri } }),
+        );
+    }
+
     /// Whether a `window/logMessage` holding `needle` has arrived (taking it).
     pub fn pending_log(&mut self, needle: &str) -> bool {
         while let Ok(v) = self.from_server.try_recv() {
