@@ -389,16 +389,24 @@ fn a_reload_warning_follows_the_edit() {
 }
 
 #[test]
-fn a_file_in_no_mod_gets_its_syntax_errors_and_nothing_else() {
+fn a_file_in_no_mod_gets_its_syntax_errors_and_its_notice() {
     let dir = folder("loose");
     write(&dir, "loose.pta", "component A {\n    var = 1\n}\n");
     let mut c = Client::start(None, json!({}));
     let u = c.open(&dir.join("loose.pta"));
+    // The notice that the file is in no mod (`lsp_not_a_mod`) comes first.
     let d = c.diagnostics(&u);
-    assert_eq!(d.len(), 1, "{d:#?}");
-    assert_eq!(d[0]["code"], "P0101");
+    assert_eq!(d.len(), 2, "{d:#?}");
+    assert!(
+        d[0]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("this file is in no Manifold mod"),
+        "{d:#?}"
+    );
+    assert_eq!(d[1]["code"], "P0101");
     c.change(&u, "component A {\n    var a = 1\n}\n");
-    assert_eq!(c.diagnostics(&u), Vec::<Value>::new());
+    assert_eq!(c.diagnostics(&u).len(), 1);
     // Formatting needs no mod and no engine.
     c.change(&u, "component A {\n  var a = 1\n}\n");
     let r = c.request(
