@@ -92,7 +92,8 @@ fn a_file_in_no_mod_is_told_what_its_folder_is() {
     assert!(
         m.starts_with(
             "the folder `garden` has a `patina.toml`: it is the toy host's project \
-             (`host = \"toy\"`), not a Manifold mod\nhelp: check it with that host's `patina`"
+             (`host = \"toy\"`), not a Manifold mod\nhelp: `patina check` runs it with the \
+             toy host's own program, `patina-toy`"
         ),
         "{m}"
     );
@@ -109,6 +110,7 @@ fn a_file_in_no_mod_is_told_what_its_folder_is() {
         .unwrap()
         .to_string();
     assert!(m.contains("it is a project for the `bevy` host"), "{m}");
+    assert!(m.contains("that host's own program, `patina-bevy`"), "{m}");
 
     // A `mod.toml` above it: nothing to tell.
     std::fs::write(dir.join("garden/mod.toml"), "[package]\nid = \"garden\"\n").unwrap();

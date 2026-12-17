@@ -57,9 +57,10 @@ fn a_toy_project_is_named_on_each_file_and_shown_once() {
         assert_eq!(
             n["message"],
             "the folder `garden` has a `patina.toml`: it is the toy host's project \
-             (`host = \"toy\"`), not a Manifold mod\nhelp: check it with that host's `patina` \
-             (the toy's is built from patina-lang), or make it a Manifold mod: a `mod.toml` \
-             and its scripts under `scripts/`"
+             (`host = \"toy\"`), not a Manifold mod\nhelp: `patina check` runs it with the \
+             toy host's own program, `patina-toy` (built from patina-lang; `patina hosts link \
+             toy <path>` names a build), or make it a Manifold mod: a `mod.toml` and its \
+             scripts under `scripts/`"
         );
     }
     // An edit keeps the notice, beside the file's syntax errors, and shows nothing again.

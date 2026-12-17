@@ -1,11 +1,12 @@
-//! What an installed `patina` ships with, found beside its own binary (the creator
-//! toolchain, FL T02): the host bundle of each SDK it carries, so no engine checkout is
-//! needed, and the engine's packer, so `patina publish` needs no `cargo install`.
+//! What an installed `patina-manifold` ships with, found beside its own binary (the
+//! creator toolchain, FL T02): the host bundle of each SDK it carries, so no engine
+//! checkout is needed, and the engine's packer, so `patina publish` needs no `cargo install`.
 //!
 //! An install is a folder, as the release archive unpacks:
 //!
 //! ```text
-//! bin/patina(.exe)
+//! bin/patina(.exe)                                  the front-end, which runs the next
+//! bin/patina-manifold(.exe)                         Manifold's host program: this one
 //! bin/cargo-mod(.exe)                               the engine's packer for the SDK
 //! sdk/<track>/crates/manifold-wit/wit/…        host.json, contract.json, ORDER, the packages
 //! sdk/<track>/crates/manifold-contract/signatures.txt
@@ -34,7 +35,8 @@ pub fn commit() -> Option<&'static str> {
 /// The install folder of the running binary.
 pub fn root() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    // A link to the binary (`~/.local/bin/patina`) names the install it points into.
+    // A link to the binary (`~/.local/bin/patina-manifold`) names the install it points
+    // into.
     // Windows reaches an install through a junction (`current`), which names it as it
     // is, and its canonical paths are verbatim (`\\?\C:\…`): there the path is kept.
     #[cfg(not(windows))]
@@ -157,9 +159,10 @@ pub fn sdk_origin(dir: &Path) -> (Option<String>, Option<String>) {
     (value("engine"), value("contract"))
 }
 
-/// `patina --version`: the version, then each SDK the install carries and its packer.
+/// `patina-manifold --version` (and its line in the front-end's `patina --version`): the
+/// version, then each SDK the install carries and its packer.
 pub fn describe() -> String {
-    let mut out = format!("patina {}", version());
+    let mut out = format!("patina-manifold {}", version());
     if let Some(c) = commit() {
         out.push_str(&format!(" ({c})"));
     }

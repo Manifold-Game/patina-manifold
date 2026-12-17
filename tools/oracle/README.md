@@ -11,7 +11,7 @@ export PATINA_MANIFOLD_ENGINE=E:/manifold-worktrees/engine-names
 export PATINA_MANIFOLD_BASE=E:/manifold-worktrees/base-combined-r2
 
 # Record what a binary does (about two minutes at 12 jobs).
-python tools/oracle/oracle.py capture --patina target/release/patina.exe --out target/oracle/now.json
+python tools/oracle/oracle.py capture --patina target/release/patina-manifold.exe --out target/oracle/now.json
 
 # Compare with the baseline: prints the differences by case; exits 1 on any.
 python tools/oracle/oracle.py compare tools/oracle/baseline-7f714520.json target/oracle/now.json

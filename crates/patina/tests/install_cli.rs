@@ -1,7 +1,8 @@
-//! An installed `patina` (the creator toolchain, FL T02): the binary in an install's
-//! `bin/`, the SDK's host bundle in `sdk/<track>/` and the packer beside it. It checks a
-//! mod with no engine named, says what it carries, and publishes with the packer it was
-//! installed with.
+//! An installed `patina` (the creator toolchain, FL T02): the front-end `patina` and
+//! Manifold's host program `patina-manifold` side by side in an install's `bin/`, the
+//! SDK's host bundle in `sdk/<track>/` and the packer beside them. `patina-manifold` checks
+//! a mod with no engine named, says what it carries, and publishes with the packer it was
+//! installed with; the front-end finds it beside itself and runs it for a mod.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -38,18 +39,28 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
+/// A program's file name on this system (`patina-manifold.exe` on Windows).
+fn exe(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
 /// A fresh install under the target folder (never the system's temporary folder): the
-/// test's `patina` in `bin/`, and SDK 0.2's bundle copied from the engine checkout.
+/// test's `patina` and `patina-manifold` in `bin/`, and SDK 0.2's bundle copied from the
+/// engine checkout.
 fn install(name: &str, engine: &Path) -> PathBuf {
     let at = root().join("target/install-cli").join(name);
     let _ = std::fs::remove_dir_all(&at);
     std::fs::create_dir_all(at.join("bin")).unwrap();
-    let exe = if cfg!(windows) {
-        "patina.exe"
-    } else {
-        "patina"
-    };
-    std::fs::copy(env!("CARGO_BIN_EXE_patina"), at.join("bin").join(exe)).unwrap();
+    std::fs::copy(
+        env!("CARGO_BIN_EXE_patina-manifold"),
+        at.join("bin").join(exe("patina-manifold")),
+    )
+    .unwrap();
+    std::fs::copy(
+        env!("CARGO_BIN_EXE_patina"),
+        at.join("bin").join(exe("patina")),
+    )
+    .unwrap();
     let sdk = at.join("sdk/0.2");
     copy_dir(
         &engine.join("crates/manifold-wit/wit"),
@@ -73,15 +84,21 @@ fn install(name: &str, engine: &Path) -> PathBuf {
     at
 }
 
-/// The installed `patina`, with no engine named anywhere.
+/// The installed `patina-manifold`, run on its own, with no engine named anywhere.
 fn installed(at: &Path) -> Command {
-    let exe = if cfg!(windows) {
-        "patina.exe"
-    } else {
-        "patina"
-    };
-    let mut c = Command::new(at.join("bin").join(exe));
+    let mut c = Command::new(at.join("bin").join(exe("patina-manifold")));
     c.env_remove("PATINA_MANIFOLD_ENGINE");
+    c
+}
+
+/// The installed front-end, `patina`, as a person runs it: no engine named, and its own
+/// settings (host links, the describe cache) in a folder of the install's, not the user's.
+fn front(at: &Path) -> Command {
+    let mut c = Command::new(at.join("bin").join(exe("patina")));
+    c.env_remove("PATINA_MANIFOLD_ENGINE")
+        .env_remove("PATINA_PROGRAM")
+        .env_remove("PATINA_DISPATCH")
+        .env("PATINA_HOME", at.join("home"));
     c
 }
 
@@ -128,7 +145,7 @@ fn a_mod_for_an_sdk_the_install_lacks_is_told_which_it_has() {
 
 #[test]
 fn a_patina_outside_an_install_still_needs_an_engine() {
-    let out = Command::new(env!("CARGO_BIN_EXE_patina"))
+    let out = Command::new(env!("CARGO_BIN_EXE_patina-manifold"))
         .env_remove("PATINA_MANIFOLD_ENGINE")
         .arg("check")
         .arg(root().join("tests/mods/patina-counter"))
@@ -149,14 +166,14 @@ fn version_names_the_sdk_and_the_packer() {
     let out = installed(&at).arg("--version").output().unwrap();
     let said = String::from_utf8_lossy(&out.stdout);
     assert!(out.status.success(), "{said}");
-    assert!(said.starts_with("patina "), "{said}");
+    assert!(said.starts_with("patina-manifold "), "{said}");
     assert!(
         said.contains("SDK 0.2, contract 0.2.0, engine test\n"),
         "{said}"
     );
     assert!(said.contains("no packer"), "{said}");
     // Outside an install it says so.
-    let out = Command::new(env!("CARGO_BIN_EXE_patina"))
+    let out = Command::new(env!("CARGO_BIN_EXE_patina-manifold"))
         .arg("--version")
         .output()
         .unwrap();
@@ -213,5 +230,71 @@ fn publish_runs_the_installed_packer() {
     assert_eq!(
         std::fs::read_to_string(m.join("patina-counter.mod")).unwrap(),
         "packed by the installed packer\n"
+    );
+}
+
+#[test]
+fn the_front_end_builds_a_mod_through_patina_manifold_beside_it() {
+    let Some(engine) = engine() else { return };
+    let at = install("front", &engine);
+    let m = a_mod(&at, "patina-counter", |t| t);
+
+    // Which host, and how it was found: Manifold's, beside the front-end.
+    let out = front(&at)
+        .arg("which")
+        .arg(&m)
+        .arg("--json")
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{said}");
+    let which: serde_json::Value = serde_json::from_str(said.trim()).unwrap();
+    assert_eq!(which["host"], "manifold", "{which:#}");
+    assert_eq!(which["found"], "sibling", "{which:#}");
+    assert!(
+        which["manifest"]
+            .as_str()
+            .is_some_and(|p| p.ends_with("mod.toml")),
+        "{which:#}"
+    );
+
+    // `patina build <mod>`: patina-manifold builds it with the installed SDK.
+    let out = front(&at).arg("build").arg(&m).output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{err}\n{stdout}");
+    let sep = std::path::MAIN_SEPARATOR;
+    assert!(
+        err.contains(&format!("{sep}sdk{sep}0.2 (contract ")),
+        "{err}"
+    );
+    assert!(stdout.contains("patina: built "), "{stdout}");
+    assert!(m.join("patina_counter.component.wasm").is_file());
+
+    // `patina check` inside the mod, with no folder: the mod around the current folder.
+    let out = front(&at)
+        .arg("check")
+        .current_dir(m.join("scripts"))
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{err}");
+
+    // `patina --version`: the front-end's, then Manifold's line.
+    let out = front(&at).arg("--version").output().unwrap();
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{said}");
+    assert!(said.starts_with("patina "), "{said}");
+    assert!(said.contains("manifold (sibling, "), "{said}");
+    assert!(said.contains("patina-manifold "), "{said}");
+    assert!(said.contains("SDK 0.2, contract 0.2.0"), "{said}");
+
+    // Through the front-end, patina-manifold's usage names `patina`.
+    let out = front(&at).arg("bogus").arg(&m).output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(
+        err.starts_with("usage: patina build|check|watch|publish [<mod folder>]"),
+        "{err}"
     );
 }

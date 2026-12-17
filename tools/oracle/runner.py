@@ -173,6 +173,9 @@ def run_cli(patina: Path, cmd: str, folder: Path, engine: Path, with_dirs: list[
     # The engine is named on the command line; nothing else chooses it.
     env.pop("PATINA_MANIFOLD_ENGINE", None)
     env["MANIFOLD_MUTE"] = "1"
+    # The program is Manifold's host, `patina-manifold`; its messages name the command a
+    # person types, `patina`, as they do when the front-end runs it.
+    env["PATINA_PROGRAM"] = "patina"
     before = snapshot(folder)
     proc = subprocess.run(args, capture_output=True, env=env, timeout=600)
     after = snapshot(folder)

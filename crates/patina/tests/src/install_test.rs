@@ -23,10 +23,13 @@ fn bundle(at: &Path) {
 #[test]
 fn an_install_is_the_folder_above_bin() {
     assert_eq!(
-        root_of(Path::new("/opt/patina/bin/patina")),
+        root_of(Path::new("/opt/patina/bin/patina-manifold")),
         Some(PathBuf::from("/opt/patina"))
     );
-    assert_eq!(root_of(Path::new("/work/target/release/patina")), None);
+    assert_eq!(
+        root_of(Path::new("/work/target/release/patina-manifold")),
+        None
+    );
 }
 
 #[test]

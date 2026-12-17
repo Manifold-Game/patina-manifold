@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The compatibility oracle: what the `patina` command line says of every source.
 
-    python tools/oracle/oracle.py capture --patina <patina.exe> --out <record.json>
+    python tools/oracle/oracle.py capture --patina <patina-manifold.exe> --out <record.json>
     python tools/oracle/oracle.py compare <baseline.json> <new.json>
     python tools/oracle/oracle.py list
 
@@ -142,7 +142,7 @@ def main() -> int:
     base_default = os.environ.get("PATINA_MANIFOLD_BASE")
 
     c = sub.add_parser("capture", help="check and build every case; write the record")
-    c.add_argument("--patina", required=True, help="the patina executable")
+    c.add_argument("--patina", required=True, help="Manifold's host program, patina-manifold")
     c.add_argument("--out", required=True, help="the JSON record to write")
     c.add_argument("--engine", default=engine_default, required=engine_default is None,
                    help="engine checkout (default: PATINA_MANIFOLD_ENGINE)")

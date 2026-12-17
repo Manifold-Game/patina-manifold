@@ -1,9 +1,22 @@
 [package]
 name = "patina"
-description = "The patina command: build, check and watch a Patina mod."
+description = "Manifold's host program, patina-manifold (build, check and watch a Patina mod), and the patina front-end that runs it."
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+# Manifold's host program: `patina_cli::main_with(&[&ManifoldHost])`. The front-end runs it
+# for a project with a `mod.toml`; it also runs on its own (`patina-manifold build <mod>`).
+[[bin]]
+name = "patina-manifold"
+path = "src/main.rs"
+
+# The front-end a person types, `patina`: the core's (`patina_cli::front::main`), built here
+# so a release ships it at the same core commit as `patina-manifold`, which it finds beside
+# itself. It routes every project to its host's program, `patina-<id>`.
+[[bin]]
+name = "patina"
+path = "src/bin/patina.rs"
 
 [dependencies]
 patina-backend.workspace = true

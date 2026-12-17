@@ -463,7 +463,7 @@ fn the_protocol_rules_hold() {
 fn exit_without_shutdown_is_exit_code_1_and_requests_wait_for_initialize() {
     use std::io::Write;
     use std::process::{Command, Stdio};
-    let mut child = Command::new(env!("CARGO_BIN_EXE_patina"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_patina-manifold"))
         .arg("lsp")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
