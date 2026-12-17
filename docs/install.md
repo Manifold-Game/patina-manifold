@@ -29,6 +29,19 @@ A release holds everything needed to check, build, format, edit and publish a mo
 no engine checkout, cargo, Node or jco to install. Publishing still runs the packer's browser
 parity gate, which needs Node and Chromium until it can run somewhere else.
 
+To start a mod, make one and build it:
+
+```sh
+patina new my-mod
+patina build my-mod
+```
+
+`patina new <folder>` makes a mod that builds at once and shows something in game: the click
+counter of [Make your first Patina mod](https://docs.manifold.quest/next/scripting/getting-started.html),
+a post whose uses count up on the HUD. The folder's name is the mod's id (`--id <id>` gives
+another), and the mod is built for the SDK the release carries. Its `README.md` says what
+each file is and how to try the mod in game.
+
 Releases live at `https://docs.manifold.quest/patina/<version>/`, each with a signed
 `SHA256SUMS`, and `https://docs.manifold.quest/patina/latest.txt` names the newest. The first
 releases are previews (`0.1.0-preview.1`).

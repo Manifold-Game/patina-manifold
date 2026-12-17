@@ -1,0 +1,20 @@
+// Every counter the player can see, with its clicks.
+UiDocument(
+    format_version: 1,
+    root: HudLayer(
+        visible_when: Bind("InputModeState.gameplay_hud"),
+        root: Anchor(
+            position: Position(anchor: TopLeft, offset: (x: 24.0, y: 24.0)),
+            child: ForEach(
+                binding: "all({{id}}:counter, first: 4)",
+                item_var: "e",
+                direction: Vertical,
+                spacing: 4.0,
+                template: HBox(spacing: 8.0, align: Center, children: [
+                    Label(text: Literal("Clicks"), style_class: Some("manifold:hud_panel")),
+                    Label(text: Bind("e/{{id}}:counter.clicks"), style_class: Some("manifold:hud_panel")),
+                ]),
+            ),
+        ),
+    ),
+)

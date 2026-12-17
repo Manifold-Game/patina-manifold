@@ -12,6 +12,7 @@
 //! patina fmt [--check] [paths]
 //! patina lsp [--engine <engine checkout>] [--with <mod folder>]...
 //! patina interface check <file> [--engine <engine checkout>] [--mod <id>]
+//! patina new <path> [--id <id>] [--engine <engine checkout>]
 //! patina --version
 //! ```
 //!
@@ -22,7 +23,8 @@
 //! `fmt` formats scripts and needs no engine (`patina_cli::fmt`); `--version` lists
 //! what this patina carries ([`crate::install::describe`]); `interface check` reads an
 //! interface file another toolchain wrote as a dependent would
-//! ([`crate::interface_cmd`]).
+//! ([`crate::interface_cmd`]); `new` makes a mod that builds at once, the first
+//! tutorial's click counter ([`crate::new_cmd`]).
 //!
 //! The assets a script names (`@test:brass_key`) are the mod's own and those of the
 //! mods named with `--with`: the entries of their `data/` folders and their
@@ -65,7 +67,10 @@ use crate::publish::CargoMod;
 /// The usage message, naming the command as the person typed it ([`program`]), and exit 2.
 fn usage() -> ! {
     let name = program();
-    let mut lines = USAGE.lines().chain(["fmt [--check] [paths]", "--version"]);
+    let mut lines =
+        USAGE
+            .lines()
+            .chain([crate::new_cmd::USAGE, "fmt [--check] [paths]", "--version"]);
     let mut out = format!("usage: {name} {}\n", lines.next().unwrap_or_default());
     for line in lines {
         out.push_str(&format!("       {name} {line}\n"));
@@ -176,6 +181,9 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
     }
     if cmd == "interface" {
         return crate::interface_cmd::run(args);
+    }
+    if cmd == "new" {
+        return crate::new_cmd::run(args);
     }
     if !matches!(cmd.as_str(), "build" | "check" | "watch" | "publish") {
         usage();
@@ -309,13 +317,14 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
     }
 }
 
-/// What the usage line lists of Manifold's commands. The mod folder is the one around
-/// the current folder when none is named ([`mod_around`]).
+/// What the usage line lists of Manifold's commands on a mod, before `new`'s
+/// ([`crate::new_cmd::USAGE`]). The mod folder is the one around the current folder when
+/// none is named ([`mod_around`]).
 const USAGE: &str = "build|check|watch|publish [<mod folder>] [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\nlsp [--engine <engine checkout>] [--with <mod folder>]...\ninterface check <file> [--engine <engine checkout>] [--mod <id>]";
 
 /// Manifold, as a host of the `patina` command: it claims a mod folder (one with
-/// `mod.toml`) and runs `build`, `check`, `watch`, `publish` and `lsp` on it, and
-/// `interface check` on an interface file.
+/// `mod.toml`) and runs `build`, `check`, `watch`, `publish` and `lsp` on it,
+/// `interface check` on an interface file, and `new`, which makes a mod.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ManifoldHost;
 
@@ -335,7 +344,7 @@ impl HostFactory for ManifoldHost {
     }
 
     fn usage(&self) -> String {
-        format!("{USAGE}\n")
+        format!("{USAGE}\n{}\n", crate::new_cmd::USAGE)
     }
 
     fn version(&self) -> String {
