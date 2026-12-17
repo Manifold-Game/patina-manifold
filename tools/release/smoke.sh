@@ -159,7 +159,7 @@ if [ -n "$toy" ]; then
   [ -f "$PATINA_HOME/hosts.toml" ] || fail "hosts link wrote no hosts.toml in PATINA_HOME"
   # Two hosts now: `patina new` asks which, and `--host` picks.
   out=$(cd "$t/new" && "$patina" new both 2>&1) && fail "patina new with two hosts succeeded: $out"
-  says "patina new with two hosts" "$out" "manifold" "toy" "--host"
+  says "patina new with two hosts" "$out" "several hosts are installed" "toy" "manifold" "pick one with"
   [ -e "$t/new/both" ] && fail "patina new with two hosts made a folder"
   out=$(cd "$t/new" && "$patina" new garden --host toy 2>&1) || fail "patina new --host toy: $out"
   out=$("$patina" run "$(w "$t/new/garden")" 2>&1) || fail "patina run of the new toy project: $out"
