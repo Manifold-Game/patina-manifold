@@ -30,7 +30,7 @@ This page is for whoever builds a release.
 | `release-key.pub` | | the release key's public half, also written into `install.sh` and `install.ps1` |
 | `hosting/` | | the host's layout and the Caddy route the docs site needs |
 | `test-release.sh` | Linux, Git Bash on Windows | the pipeline end to end on a stand-in release (below) |
-| `smoke.sh` | Linux, Git Bash on Windows | a real archive installed into a scratch prefix and used: `patina build` of a real mod through `patina-manifold` with no engine checkout, `patina which --json`, and with `--toy <patina-toy>` a toy project run through a host link (below) |
+| `smoke.sh` | Linux, Git Bash on Windows | a real archive installed into a scratch prefix and used: `patina build` of a real mod through `patina-manifold` with no engine checkout, `patina new` and a build of the mod it makes, `patina which --json`, and with `--toy <patina-toy>` a toy project run through a host link (below) |
 
 **Releasing is the owner's call.** The owner decided where releases live
 (`docs.manifold.quest/patina/<version>/`, Q2), how they are signed (Q3) and the name, Patina
@@ -127,7 +127,8 @@ the archive names it, and a Mac's build from source checks it out. Use one `.vsi
   Windows, with the `.zip`): it installs the archive with its own installer into
   `target/release-smoke`, then, with no engine named and a scratch `PATINA_HOME`, builds
   `tests/mods/patina-counter` with the installed `patina` (by its folder, and from inside
-  it), checks `patina which <mod> --json` names `manifold` found as `sibling`, links the
+  it), checks `patina which <mod> --json` names `manifold` found as `sibling`, makes a mod
+  with `patina --host manifold new` and builds it for the installed SDK, links the
   toy (`patina hosts link toy <path>`) and runs a toy project with `patina run`, and
   uninstalls. Build the toy from patina-lang (`cargo build -p patina-toy --bin patina-toy`)
   at the core commit the release pins.

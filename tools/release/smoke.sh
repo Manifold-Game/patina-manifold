@@ -12,7 +12,9 @@
 #   - builds a real mod (tests/mods/patina-counter) through `patina-manifold`, with the
 #     installed SDK and no engine checkout, named by its folder and from inside it;
 #   - says, in `patina which <mod> --json`, that the mod is Manifold's, found as `sibling`;
-#   - and `patina-manifold --describe` owns `mod.toml`.
+#   - makes a new mod with `patina --host manifold new` and builds it with `patina build`,
+#     for the installed SDK and with no engine checkout;
+#   - and `patina-manifold --describe` owns `mod.toml` and lists `new`.
 # - With --toy, it links that `patina-toy` (`patina hosts link toy <path>`) and runs a toy
 #   project with `patina run <project>`: the front-end routes it by its `patina.toml`.
 # - It uninstalls, and checks both programs went and the links file stayed.
@@ -96,10 +98,10 @@ unset PATINA_MANIFOLD_ENGINE PATINA_PROGRAM PATINA_DISPATCH
 
 # --- Manifold, through the front-end -------------------------------------------------------
 desc=$("$bin/patina-manifold$exe" --describe)
-for want in '"patina-host":1' '"id":"manifold"' '"manifests":["mod.toml"]'; do
+for want in '"patina-host":1' '"id":"manifold"' '"manifests":["mod.toml"]' '"new <path>'; do
   says "patina-manifold --describe" "$desc" "$want"
 done
-ok "patina-manifold --describe owns mod.toml"
+ok "patina-manifold --describe owns mod.toml and lists new"
 
 out=$("$patina" --version)
 says "patina --version" "$out" "patina " "manifold (sibling, "
@@ -130,6 +132,21 @@ rm -f "$m/$wasm"
 out=$(cd "$m/scripts" && "$patina" build 2>&1) || fail "patina build, inside the mod: $out"
 [ -f "$m/$wasm" ] || fail "patina build inside the mod wrote no $wasm: $out"
 ok "patina build with no folder, inside the mod, built it"
+
+# A new mod, through the front-end: there is no project yet, so the host is named. It names
+# the installed SDK (the newest, when there are several), and builds with no engine.
+newest=$(ls "$real/../sdk" | sort -t. -k1,1n -k2,2n | tail -n 1)
+mkdir -p "$t/new"
+out=$(cd "$t/new" && "$patina" --host manifold new lamp-post 2>&1) || fail "patina new: $out"
+says "patina new" "$out" "patina: made mod \`lamp-post\` for SDK $newest in lamp-post" \
+  "scripts/lamp-post.pta" "next: patina build lamp-post"
+grep -q "^sdk = \"$newest\"$" "$t/new/lamp-post/mod.toml" || fail "patina new: the mod doesn't name SDK $newest"
+ok "patina --host manifold new made a mod for SDK $newest"
+
+out=$(cd "$t/new" && "$patina" build lamp-post 2>&1) || fail "patina build of the new mod: $out"
+says "patina build of the new mod" "$out" "host bundle from " "sdk" "patina: built lamp-post"
+[ -f "$t/new/lamp-post/lamp_post.component.wasm" ] || fail "patina build wrote no lamp_post.component.wasm: $out"
+ok "patina build built the new mod with the installed SDK"
 
 out=$("$patina" bogus "$(w "$m")" 2>&1) && fail "patina bogus succeeded: $out"
 says "a command patina-manifold doesn't know" "$out" "usage: patina build"

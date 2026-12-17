@@ -17,7 +17,7 @@ on by git (the commit `Cargo.toml` pins).
 > survive reloads, saves and releases; predicted code runs on the player's machine and the
 > server from one source, natively and in the browser; blocks, creatures' brain hooks,
 > traits across mods, lists, maps, conserved amounts and items, data files and screens
-> are checked against the scripts. The tools are `patina build`, `check`, `watch`,
+> are checked against the scripts. The tools are `patina new`, `build`, `check`, `watch`,
 > `publish`, `fmt` and `lsp` (a language server), installable as one archive with its SDK
 > ([install](docs/install.md)). What is left before 1.0 is the
 > [1.0 checklist](docs/patina-1.0.md).
@@ -51,12 +51,26 @@ component LockedDoor {
 }
 ```
 
+## Start a mod
+
+With Patina [installed](docs/install.md):
+
+```sh
+patina new my-mod      # a mod that builds at once: a post whose uses count up on the HUD
+patina build my-mod
+```
+
+`patina new` makes the click counter of
+[Make your first Patina mod](https://docs.manifold.quest/next/scripting/getting-started.html),
+for the SDK the install carries (or the engine checkout's, from source). The mod's
+`README.md` says what each file is and how to try it in game.
+
 ## What lives here
 
 | Piece | Purpose |
 |---|---|
 | `crates/patina-manifold` | Manifold's backend: the prelude and dialect, bindings, parts, declarations, glue, the package |
-| `crates/patina` | Two programs: `patina-manifold`, Manifold's host (`build`, `check`, `watch`, `publish`, `install`, `fmt`, `lsp`), and `patina`, the core's front-end, built at the same core commit, which runs `patina-manifold` for a mod |
+| `crates/patina` | Two programs: `patina-manifold`, Manifold's host (`new`, `build`, `check`, `watch`, `publish`, `install`, `fmt`, `lsp`), and `patina`, the core's front-end, built at the same core commit, which runs `patina-manifold` for a mod |
 | `crates/patina-corpus` | The conformance ladder, and the decisions' proofs |
 | `crates/patina-web` | The compiler as a wasm module, for the browser studio |
 | `crates/patina-manifold-interp` | Manifold's engine stubbed for the PIR interpreter, for tests |

@@ -1,0 +1,10 @@
+// A post to use, carrying the script's Counter: its part on the server and the
+// part that carries its synced vars to players (`--public`).
+Archetype(id: "{{id}}:post", persistence: Saved,
+    components: {
+        "manifold-sim:position": (),
+        "manifold-gameplay:usable": (action: "{{id}}:use",
+            volumes: [(min: (-3.0, -2.0, -3.0), max: (3.0, 3.0, 3.0), reach: 6.0, from_inside: true)]),
+        "{{id}}:counter": (),
+        "{{id}}:counter--public": (),
+    })

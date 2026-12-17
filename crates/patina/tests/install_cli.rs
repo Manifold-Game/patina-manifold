@@ -298,3 +298,47 @@ fn the_front_end_builds_a_mod_through_patina_manifold_beside_it() {
         "{err}"
     );
 }
+
+/// `patina new` through the installed front-end, with no engine anywhere: the host is named
+/// (`--host manifold`, as there is no project yet), the new mod names the installed SDK, and
+/// `patina build` builds it with that SDK.
+#[test]
+fn the_front_end_makes_a_new_mod_that_builds_with_the_installed_sdk() {
+    let Some(engine) = engine() else { return };
+    let at = install("new", &engine);
+    std::fs::create_dir_all(at.join("mods")).unwrap();
+    let out = front(&at)
+        .current_dir(at.join("mods"))
+        .args(["--host", "manifold", "new", "lamp-post"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{err}\n{stdout}");
+    assert!(
+        stdout.starts_with("patina: made mod `lamp-post` for SDK 0.2 in lamp-post\n"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("\nnext: patina build lamp-post\n"),
+        "{stdout}"
+    );
+    let m = at.join("mods/lamp-post");
+    let manifest = std::fs::read_to_string(m.join("mod.toml")).unwrap();
+    assert!(manifest.contains("sdk = \"0.2\"\n"), "{manifest}");
+
+    let out = front(&at)
+        .current_dir(at.join("mods"))
+        .args(["build", "lamp-post"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{err}\n{stdout}");
+    let sep = std::path::MAIN_SEPARATOR;
+    assert!(
+        err.contains(&format!("{sep}sdk{sep}0.2 (contract ")),
+        "{err}"
+    );
+    assert!(m.join("lamp_post.component.wasm").is_file());
+}

@@ -1,0 +1,6 @@
+# Written by `patina build`.
+*.component.wasm
+contract.toml
+*.patina-tmp
+# The catalog of the text the scripts show players, also written by `patina build`.
+patina-text.ftl

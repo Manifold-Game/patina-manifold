@@ -1,0 +1,18 @@
+# Made by `patina new`: a post that counts every use, with the count on the HUD.
+[package]
+id = "{{id}}"
+name = "{{id}}"
+display_name = "{{name}}"
+version = "0.1.0"
+sdk = "{{sdk}}"
+side = "both"
+kind = "game-module"
+wasm = "{{wasm}}"
+data_format = 1
+
+[assets]
+dir = "assets"
+
+# Patina mods keep nothing in their own memory between calls.
+[runtime]
+memory = "scratch"
