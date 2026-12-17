@@ -9,7 +9,7 @@ const UNFORMATTED: &str = "component C {\n  let a=1\n}\n";
 const BROKEN: &str = "component C {\n    let = 1\n}\n";
 
 fn patina() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_patina"))
+    Command::new(env!("CARGO_BIN_EXE_patina-manifold"))
 }
 
 /// A fresh folder for one test.

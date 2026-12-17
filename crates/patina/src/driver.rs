@@ -344,22 +344,33 @@ impl NotAMod {
         let whose = match host.as_deref() {
             Some("toy") => "the toy host's project (`host = \"toy\"`)".to_string(),
             Some(h) => format!("a project for the `{h}` host"),
-            None => "a project for another host".to_string(),
+            None => "a project that names no host".to_string(),
         };
         Some(format!("it is {whose}, not a Manifold mod"))
     }
 
-    /// How to go on.
-    pub(crate) fn help(&self) -> &'static str {
+    /// How to go on. The `patina` front-end runs a project's own host's program, so this
+    /// is said only where Manifold's is run on another host's project itself
+    /// (`patina-manifold check`, `--host manifold`) or a file outside a mod reaches its
+    /// language server.
+    pub(crate) fn help(&self) -> String {
+        const OR_A_MOD: &str =
+            "or make it a Manifold mod: a `mod.toml` and its scripts under `scripts/`";
         match self {
-            NotAMod::Project(_) => {
-                "check it with that host's `patina` (the toy's is built from patina-lang), or \
-                 make it a Manifold mod: a `mod.toml` and its scripts under `scripts/`"
-            }
-            NotAMod::Bare => {
-                "a Manifold mod is a folder with a `mod.toml` and its scripts under \
-                 `scripts/`; see https://docs.manifold.quest/"
-            }
+            NotAMod::Project(Some(h)) if h == "toy" => format!(
+                "`patina check` runs it with the toy host's own program, `patina-toy` (built \
+                 from patina-lang; `patina hosts link toy <path>` names a build), {OR_A_MOD}"
+            ),
+            NotAMod::Project(Some(h)) => format!(
+                "`patina check` runs it with that host's own program, `patina-{h}`, {OR_A_MOD}"
+            ),
+            NotAMod::Project(None) => format!(
+                "name its host in its `patina.toml` (`host = \"<id>\"` under `[package]`), \
+                 and `patina check` runs it with that host's program, {OR_A_MOD}"
+            ),
+            NotAMod::Bare => "a Manifold mod is a folder with a `mod.toml` and its scripts \
+                              under `scripts/`; see https://docs.manifold.quest/"
+                .to_string(),
         }
     }
 }

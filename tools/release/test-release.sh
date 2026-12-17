@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # tools/release/test-release.sh: the release pipeline end to end on a stand-in release (a
-# `bin/patina` that prints its version, a dummy editor extension, a stand-in SDK), with no
-# build and no network:
+# `bin/patina` and a `bin/patina-manifold` that print their versions, a dummy editor
+# extension, a stand-in SDK), with no build and no network (tools/release/smoke.sh runs a
+# real build):
 # - stage-site.sh lays it out and signs it, with the patina folder's install scripts, key
 #   and latest.txt, and verify.sh checks both folders;
 # - install.sh installs it from the version folder (`--from <path>`, `--from file://`), from
 #   the patina folder (latest.txt), with no arguments (the latest, as `curl … | sh` runs it),
-#   and from the archive; adds the extension to an editor (a stand-in, PATINA_EDITOR_CMD),
-#   or not with --no-editor, and removes it on --uninstall only where it added it;
+#   and from the archive; installs and links both programs, and --uninstall removes both and
+#   leaves the user's host links (hosts.toml); adds the extension to an editor (a stand-in,
+#   PATINA_EDITOR_CMD), or not with --no-editor, and removes it on --uninstall only where it
+#   added it;
 # - it refuses a SHA256SUMS that isn't the signed one, an archive that doesn't match its
 #   digest, one with no signature, and a patina folder whose latest.txt is tampered with;
 # - a platform with no archive builds from source (stand-in git and cargo): the release's
@@ -109,19 +112,23 @@ for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
   r="$t/build/patina-$v-$target"
   mkdir -p "$r/bin" "$r/sdk/0.2" "$r/editors"
   printf '#!/bin/sh\necho "patina %s (stand-in)"\n' "$v" > "$r/bin/patina"
-  chmod +x "$r/bin/patina"
+  printf '#!/bin/sh\necho "patina-manifold %s (stand-in)"\n' "$v" > "$r/bin/patina-manifold"
+  chmod +x "$r/bin/patina" "$r/bin/patina-manifold"
   printf 'track = "0.2"\n' > "$r/sdk/0.2/SDK.toml"
   printf 'PK\003\004 a stand-in extension\n' > "$r/editors/patina.vsix"
   echo "$v" > "$r/VERSION"
   echo "$commit" > "$r/COMMIT"
 done
-# Windows: a patina.exe that prints its version, where there is a compiler for one.
+# Windows: a patina.exe and a patina-manifold.exe that print their versions, where there is
+# a compiler for them.
 win=0
 if command -v powershell.exe >/dev/null 2>&1; then
   win=1
-  rm "$t/build/patina-$v-x86_64-pc-windows-msvc/bin/patina"
-  powershell.exe -NoProfile -Command "Add-Type -OutputType ConsoleApplication -OutputAssembly '$(cygpath -w "$t/build/patina-$v-x86_64-pc-windows-msvc/bin/patina.exe")' -TypeDefinition 'public static class P { public static void Main() { System.Console.WriteLine(\"patina $v (stand-in)\"); } }'" \
-    || fail "couldn't build the stand-in patina.exe"
+  for p in patina patina-manifold; do
+    rm "$t/build/patina-$v-x86_64-pc-windows-msvc/bin/$p"
+    powershell.exe -NoProfile -Command "Add-Type -OutputType ConsoleApplication -OutputAssembly '$(cygpath -w "$t/build/patina-$v-x86_64-pc-windows-msvc/bin/$p.exe")' -TypeDefinition 'public static class P { public static void Main() { System.Console.WriteLine(\"$p $v (stand-in)\"); } }'" \
+      || fail "couldn't build the stand-in $p.exe"
+  done
 fi
 for target in x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
   r="$t/build/patina-$v-$target"
@@ -159,7 +166,7 @@ refused "stage-site.sh with a version that doesn't start with a digit" "is not a
 # --- Installing ----------------------------------------------------------------------------
 out=$("$d/install.sh" --from "$d" --prefix "$t/p1" --no-link)
 says "--from <version folder>" "$out" "checked SHA256SUMS's signature" "checked patina-$v-x86_64-unknown-linux-gnu.tar.gz against SHA256SUMS" "installed patina $v" "added the Patina extension to editor"
-[ -x "$t/p1/share/patina/$v/bin/patina" ] || fail "--from <path> installed nothing"
+[ -x "$t/p1/share/patina/$v/bin/patina" ] && [ -x "$t/p1/share/patina/$v/bin/patina-manifold" ] || fail "--from <path> didn't install both programs"
 [ -f "$t/p1/share/patina/$v/editors/patina.vsix" ] && [ -f "$t/p1/share/patina/$v/COMMIT" ] || fail "--from <path> left out editors/ or COMMIT"
 grep -qxF -- "--install-extension $t/p1/share/patina/$v/editors/patina.vsix --force" "$t/editor.log" || fail "the editor wasn't asked to install the extension: $(cat "$t/editor.log")"
 grep -qxF "$t/bin/editor" "$t/p1/share/patina/.editors" || fail "the editor it added the extension to isn't recorded"
@@ -174,14 +181,20 @@ if command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1; then
   rm -f "$t/editor.has"
   out=$("$d/install.sh" --from "$(furl "$d")/" --prefix "$t/p2")
   says "--from file://" "$out" "fetched patina-$v-x86_64-unknown-linux-gnu.tar.gz" "patina $v (stand-in)"
-  [ -L "$t/p2/bin/patina" ] || fail "--from file:// linked nothing"
-  ok "install --from file://<version folder>"
+  says "--from file:// links" "$out" "linked $t/p2/bin/patina" "linked $t/p2/bin/patina-manifold"
+  [ -L "$t/p2/bin/patina" ] && [ -L "$t/p2/bin/patina-manifold" ] || fail "--from file:// didn't link both programs"
+  ok "install --from file://<version folder>, both programs linked"
   : > "$t/editor.log"
-  out=$("$d/install.sh" --prefix "$t/p2" --uninstall)
-  says "--uninstall" "$out" "removed the Patina extension from editor" "removed $t/p2/share/patina"
-  [ ! -e "$t/p2/share/patina" ] && [ ! -e "$t/p2/bin/patina" ] || fail "--uninstall left files"
+  # The user's host links (`patina hosts link`) are theirs: an uninstall leaves them.
+  mkdir -p "$t/config/patina"
+  printf '[hosts]\ntoy = "/somewhere/patina-toy"\n' > "$t/config/patina/hosts.toml"
+  out=$(XDG_CONFIG_HOME="$t/config" "$d/install.sh" --prefix "$t/p2" --uninstall)
+  says "--uninstall" "$out" "removed the Patina extension from editor" "removed $t/p2/bin/patina" \
+    "removed $t/p2/bin/patina-manifold" "removed $t/p2/share/patina" "left your host links"
+  [ ! -e "$t/p2/share/patina" ] && [ ! -e "$t/p2/bin/patina" ] && [ ! -e "$t/p2/bin/patina-manifold" ] || fail "--uninstall left files"
+  [ -f "$t/config/patina/hosts.toml" ] || fail "--uninstall removed the user's host links"
   grep -qxF -- "--uninstall-extension manifoldgames.patina" "$t/editor.log" || fail "--uninstall didn't remove the extension"
-  ok "uninstall, with the extension"
+  ok "uninstall, with the extension; both programs removed, the host links left"
 
   # With no arguments, outside a release: the latest from PATINA_RELEASES (the docs site's
   # patina folder by default), as `curl … | sh` runs it.
@@ -296,7 +309,8 @@ cat > "$fake/cargo" <<SH
 echo "cargo \$* (PATINA_RELEASE_VERSION=\$PATINA_RELEASE_VERSION)" >> "$t/source.log"
 mkdir -p target/release
 printf '#!/bin/sh\necho "patina %s (stand-in source build)"\n' "\$PATINA_RELEASE_VERSION" > target/release/patina
-chmod +x target/release/patina
+printf '#!/bin/sh\necho "patina-manifold %s (stand-in source build)"\n' "\$PATINA_RELEASE_VERSION" > target/release/patina-manifold
+chmod +x target/release/patina target/release/patina-manifold
 SH
 printf '#!/bin/sh\nexit 0\n' > "$fake/cc"
 chmod +x "$fake/git" "$fake/cargo" "$fake/cc"
@@ -312,7 +326,7 @@ says "no archive for the platform" "$out" "the latest release is $v" \
   "its SDK is release $v's" "it has no packer" "linked $t/p8/bin/patina" \
   "patina $v+source (stand-in source build)" "added the Patina extension to editor"
 grep -qxF "cargo build --release --locked -p patina (PATINA_RELEASE_VERSION=$v+source)" "$t/source.log" || fail "cargo wasn't asked to build patina: $(cat "$t/source.log")"
-for f in bin/patina sdk/0.2/SDK.toml editors/patina.vsix VERSION; do
+for f in bin/patina bin/patina-manifold sdk/0.2/SDK.toml editors/patina.vsix VERSION; do
   [ -f "$t/p8/share/patina/source/$f" ] || fail "the source install has no $f"
 done
 [ ! -e "$t/p8/share/patina/source/bin/cargo-mod" ] || fail "the source install took Linux's packer"
@@ -395,11 +409,15 @@ if [ "$win" = 1 ]; then
     "checked patina-$v-x86_64-pc-windows-msvc.zip against SHA256SUMS" "installed patina $v" "patina $v (stand-in)" \
     "added the Patina extension to editor.cmd"
   [ -f "$t/w1/$v/editors/patina.vsix" ] && [ -d "$t/w1/current" ] || fail "install.ps1 installed nothing"
+  [ -f "$t/w1/current/bin/patina.exe" ] && [ -f "$t/w1/current/bin/patina-manifold.exe" ] || fail "install.ps1 didn't install both programs"
   grep -qF -- "--install-extension" "$t/editor-ps.log" || fail "install.ps1 didn't ask the editor"
-  ok "install.ps1 -From <patina folder>, with the editor extension"
-  out=$(ps -File "$(w "$s/install.ps1")" -Prefix "$(w "$t/w1")" -NoPath -Uninstall 2>&1)
-  says "install.ps1 -Uninstall" "$out" "removed the Patina extension from editor.cmd" "removed"
+  ok "install.ps1 -From <patina folder>, both programs, with the editor extension"
+  mkdir -p "$t/appdata/patina"
+  printf '[hosts]\ntoy = "C:/somewhere/patina-toy.exe"\n' > "$t/appdata/patina/hosts.toml"
+  out=$(APPDATA="$(w "$t/appdata")" ps -File "$(w "$s/install.ps1")" -Prefix "$(w "$t/w1")" -NoPath -Uninstall 2>&1)
+  says "install.ps1 -Uninstall" "$out" "removed the Patina extension from editor.cmd" "removed" "left your host links"
   [ ! -e "$t/w1" ] || fail "install.ps1 -Uninstall left $t/w1"
+  [ -f "$t/appdata/patina/hosts.toml" ] || fail "install.ps1 -Uninstall removed the user's host links"
   grep -qF -- "--uninstall-extension manifoldgames.patina" "$t/editor-ps.log" || fail "install.ps1 -Uninstall didn't remove the extension"
   ok "install.ps1 -Uninstall, with the extension"
   out=$(ps -File "$(w "$d/install.ps1")" -From "file:///$(cygpath -m "$d")" -Prefix "$(w "$t/w2")" -NoPath -NoEditor 2>&1)

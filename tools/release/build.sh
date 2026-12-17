@@ -5,10 +5,14 @@
 #
 #   tools/release/build.sh [--engine <checkout>] [--out <dir>] [--version <v>] [--vsix <file>]
 #
-# It builds `patina` (profile `dist`) from this checkout and the engine's packer,
-# `cargo-mod` (the engine's `release` profile), from the engine checkout (default: the
-# `engine` link). It copies the host bundle of the engine's SDK into `sdk/<track>/` (the
-# three paths `patina` reads from a checkout) with `SDK.toml`, adds the VS Code extension
+# It builds the two programs of crate `patina` (profile `dist`) from this checkout:
+# `patina`, the front-end a person types, which runs each project's host program, and
+# `patina-manifold`, Manifold's host program, which the front-end finds beside itself. Both
+# are built in one `cargo build`, at one core commit, with the release's version and commit.
+# It builds the engine's packer, `cargo-mod` (the engine's `release` profile), from the
+# engine checkout (default: the `engine` link). It copies the host bundle of the engine's
+# SDK into `sdk/<track>/` (the three paths `patina-manifold` reads from a checkout) with
+# `SDK.toml`, adds the VS Code extension
 # (`--vsix`, built by patina-lang's editors/vscode/build.sh) as `editors/patina.vsix`,
 # `install.sh`, the README, `VERSION`, `COMMIT` and `MANIFEST.sha256` (every file's digest,
 # which the install checks), packs
@@ -63,10 +67,11 @@ track=$(echo "$contract" | cut -d. -f1,2)
 name="patina-$version-$target"
 echo "build.sh: $name (SDK $track, contract $contract, engine $engine_commit)"
 
-# patina.
+# patina and patina-manifold: the version and commit reach both (the front-end's are
+# read by patina-cli, the host's by crate patina).
 patina_target="${CARGO_TARGET_DIR:-$root/target}"
 (cd "$root" && PATINA_RELEASE_VERSION="$version" PATINA_BUILD_COMMIT="$commit" \
-  cargo build --locked --profile dist -p patina)
+  cargo build --locked --profile dist -p patina --bin patina --bin patina-manifold)
 # The engine's packer, in the engine's own toolchain and target folder.
 engine_target="${ENGINE_TARGET_DIR:-$engine/target}"
 (cd "$engine" && CARGO_TARGET_DIR="$engine_target" cargo build --locked --release -p cargo-mod)
@@ -75,6 +80,7 @@ stage="$out/stage/$name"
 rm -rf "$stage"
 mkdir -p "$stage/bin" "$stage/sdk/$track/crates/manifold-contract" "$stage/sdk/$track/docs"
 cp "$patina_target/dist/patina" "$stage/bin/patina"
+cp "$patina_target/dist/patina-manifold" "$stage/bin/patina-manifold"
 cp "$engine_target/release/cargo-mod" "$stage/bin/cargo-mod"
 # The host bundle, in an engine checkout's layout.
 mkdir -p "$stage/sdk/$track/crates/manifold-wit"
@@ -93,15 +99,23 @@ if [ -n "$vsix" ]; then
   cp "$vsix" "$stage/editors/patina.vsix"
 fi
 cp "$here/install.sh" "$stage/install.sh"
-chmod +x "$stage/install.sh" "$stage/bin/patina" "$stage/bin/cargo-mod"
+chmod +x "$stage/install.sh" "$stage/bin/patina" "$stage/bin/patina-manifold" "$stage/bin/cargo-mod"
 sed -e "s/@VERSION@/$version/g" -e "s/@TARGET@/$target/g" -e "s/@TRACK@/$track/g" \
   -e "s/@ENGINE@/$engine_commit/g" -e "s/@COMMIT@/$commit/g" "$here/README.txt" > "$stage/README.txt"
 echo "$version" > "$stage/VERSION"
 # The commit, which a source build on a platform with no archive checks out (install.sh).
 echo "$commit" > "$stage/COMMIT"
 
-# What the archive holds, checked: the packer packs for the SDK the bundle is.
-"$stage/bin/patina" --version
+# What the archive holds, checked: the front-end finds Manifold's host beside it, and the
+# packer packs for the SDK the bundle is.
+"$stage/bin/patina-manifold" --describe
+front=$(PATINA_HOME="$out/stage/.patina-home" "$stage/bin/patina" --version)
+echo "$front"
+case "$front" in
+  *"manifold (sibling, "*) ;;
+  *) echo "build.sh: the front-end doesn't find patina-manifold beside it: $front" >&2; exit 1 ;;
+esac
+rm -rf "$out/stage/.patina-home"
 packs=$("$stage/bin/cargo-mod" mod --version)
 echo "$packs"
 case "$packs" in

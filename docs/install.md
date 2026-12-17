@@ -17,6 +17,14 @@ Neither needs Rust, git or C++ build tools on Windows or Linux. Then run `patina
 new terminal. macOS (and Linux on arm64) has no release archive yet, so the Linux and macOS
 command builds `patina` from source there: see [macOS: building from source](#macos-building-from-source).
 
+A release installs two programs side by side. `patina` is the command you type: the
+front-end, which works out the host of the project a command names and runs that host's own
+program. `patina-manifold` is Manifold's: the front-end runs it for a mod (a folder with a
+`mod.toml`), so `patina build <mod>` builds it, and inside a mod's folder `patina build` with
+no folder does too. Other hosts join by their own `patina-<host>` program (the toy host of
+the Patina book, `patina-toy`, for one): `patina hosts` lists the hosts it finds, and
+`patina which <folder>` says which one a folder belongs to.
+
 A release holds everything needed to check, build, format, edit and publish a mod: there is
 no engine checkout, cargo, Node or jco to install. Publishing still runs the packer's browser
 parity gate, which needs Node and Chromium until it can run somewhere else.
@@ -42,11 +50,11 @@ curl -fsSL https://docs.manifold.quest/patina/install.sh | sh -s -- --no-editor
 | `--from <where>` | `-From <where>` | install from a release: the patina folder (`https://docs.manifold.quest/patina/`, whose `latest.txt` names the newest) or one version's folder (`…/patina/0.1.0-preview.1/`), as a URL or a local folder |
 | `--archive <file>` | `-Archive <file>` | install an archive with its `SHA256SUMS` and `SHA256SUMS.sig` beside it |
 | `--prefix <dir>` | `-Prefix <dir>` | install somewhere else (below) |
-| `--no-link` | `-NoPath` | leave `patina` off the `PATH` |
+| `--no-link` | `-NoPath` | leave `patina` and `patina-manifold` off the `PATH` |
 | `--no-editor` | `-NoEditor` | leave the editor extension out (and, with the uninstall, in) |
 | `--unsigned` | `-Unsigned` | install a local build with no signature |
 | `--uninstall` | `-Uninstall` | remove everything the script installed |
-| `--from-source` | | build `patina` from source (below) |
+| `--from-source` | | build `patina` and `patina-manifold` from source (below) |
 
 Run from inside an unpacked release folder (`./install.sh`, or `install.ps1` there), a script
 installs that release; with no options anywhere else, it installs the latest.
@@ -56,18 +64,26 @@ installs that release; with no options anywhere else, it installs the latest.
 | | Linux, macOS | Windows |
 |---|---|---|
 | The release | `~/.local/share/patina/<version>/` (`<prefix>/share/patina/<version>/`) | `%LOCALAPPDATA%\Programs\Patina\<version>\` (`<Prefix>\<version>\`) |
-| `patina` on the `PATH` | the link `~/.local/bin/patina` (add `~/.local/bin` to your `PATH` if the script says so) | the junction `…\Patina\current`, whose `bin` goes on your user `PATH` (new terminals see it) |
+| `patina` and `patina-manifold` on the `PATH` | the links `~/.local/bin/patina` and `~/.local/bin/patina-manifold` (add `~/.local/bin` to your `PATH` if the script says so) | the junction `…\Patina\current`, whose `bin` (holding both) goes on your user `PATH` (new terminals see it) |
 | The editor extension | added to each of VS Code (`code`), Cursor (`cursor`) and VSCodium (`codium`) found | the same, found on the `PATH` or in each editor's usual install folder |
 
-Installing a new release replaces the link (or junction), so `patina` is always the one
+Installing a new release replaces the links (or junction), so `patina` is always the one
 installed last.
+
+Your host links (`patina hosts link <host> <program>`, for a development build of a host) are
+yours: they live in `hosts.toml` in your user config folder (`%APPDATA%\patina` on Windows,
+`~/.config/patina` on Linux, `~/Library/Application Support/patina` on macOS; `PATINA_HOME`
+overrides it), and installing or uninstalling leaves them alone. A link for `manifold` comes
+before the `patina-manifold` installed beside `patina`.
 
 A release folder holds:
 
 ```
 patina-<version>-<target>/
-  bin/patina(.exe)        the compiler, the formatter (`patina fmt`), the language server
-                          (`patina lsp`) and `patina publish`
+  bin/patina(.exe)        the front-end: the command you type, which runs each project's
+                          host program, and the formatter (`patina fmt`)
+  bin/patina-manifold(.exe)  Manifold's host program: the compiler, the language server
+                          (`patina lsp`) and `patina publish`, for a mod
   bin/cargo-mod(.exe)     Manifold's packer for the SDK, which `patina publish` runs
   sdk/<track>/            the host bundle of each SDK the release supports
     crates/manifold-wit/wit/        host.json, contract.json, ORDER, the WIT packages
@@ -81,7 +97,7 @@ patina-<version>-<target>/
 ```
 
 An SDK folder has an engine checkout's layout for the three paths the host bundle is read
-from, so `patina` uses it exactly as it would use `--engine <checkout>`.
+from, so `patina-manifold` uses it exactly as it would use `--engine <checkout>`.
 
 ## The editor extension
 
@@ -107,14 +123,15 @@ curl -fsSL https://docs.manifold.quest/patina/install.sh | sh -s -- --uninstall
 & ([scriptblock]::Create((irm https://docs.manifold.quest/patina/install.ps1))) -Uninstall
 ```
 
-This removes every installed version, the link (or the junction and the `PATH` entry), and
-the extension from the editors the script added it to. An extension an editor had before the
-script ran is left alone. Give the same `--prefix` (`-Prefix`) the install had.
+This removes every installed version (both programs), the links (or the junction and the
+`PATH` entry), and the extension from the editors the script added it to. An extension an
+editor had before the script ran is left alone, and so are your host links. Give the same
+`--prefix` (`-Prefix`) the install had.
 
 ## macOS: building from source
 
 There is no macOS archive yet, so on a Mac (and on Linux arm64) `install.sh` builds `patina`
-from source. It does so by itself when the release has no archive for the machine, or with
+and `patina-manifold` from source. It does so by itself when the release has no archive for the machine, or with
 `--from-source` anywhere:
 
 1. It checks for git, a C linker and Rust. Missing git or a linker, it says how to get them
@@ -127,8 +144,9 @@ from source. It does so by itself when the release has no archive for the machin
 3. It checks out the commit the release was built from, so the compiler matches the release's
    SDK (`--source-ref <ref>` for another; `--source-ref HEAD` builds the checkout as it is). It
    leaves the checkout detached, and refuses a checkout with uncommitted changes.
-4. It runs `cargo build --release -p patina`, and installs the binary to
-   `~/.local/share/patina/source/`, linked as `~/.local/bin/patina`.
+4. It runs `cargo build --release -p patina`, which builds both programs, and installs them
+   to `~/.local/share/patina/source/`, linked as `~/.local/bin/patina` and
+   `~/.local/bin/patina-manifold`.
 
 A build from source has no SDK of its own. The SDK is the same on every platform, so the
 script takes it and the editor extension from the release's Linux archive, after checking
@@ -173,6 +191,9 @@ an older signed release. To trust the key rather than the host:
 
 ## How an installed `patina` finds what it needs
 
+- **The host.** `patina` runs a mod's commands with Manifold's program: a link for
+  `manifold` if you made one, else the `patina-manifold` beside it, else one on the `PATH`.
+  `patina which <mod> --json` says which, and how it was found.
 - **The host bundle.** `check`, `build`, `watch`, `publish` and `lsp` use `--engine`, then
   `PATINA_MANIFOLD_ENGINE`, then (`lsp` only) an `engine/` checkout above the mod. With none
   of those, they use the install's `sdk/<track>/`, where the track is the mod's own
@@ -181,11 +202,12 @@ an older signed release. To trust the key rather than the host:
 - **The packer.** `publish` runs `--cargo-mod <path>` when given, then the install's
   `bin/cargo-mod`, then `cargo-mod` on the `PATH`. The packer must pack for the SDK of the host
   bundle, as before.
-- **`patina --version`** prints the version and the commit it was built from, each SDK with its
+- **`patina --version`** prints the front-end's version and the commit it was built from, then
+  each host it finds: Manifold's line is `patina-manifold`'s version, each SDK with its
   contract and engine commit, and the packer.
 
-A `patina` built with plain `cargo build` sits outside an install's `bin/`. It has none of
-this and needs `--engine`.
+A `patina-manifold` built with plain `cargo build` sits outside an install's `bin/`. It has
+none of this and needs `--engine`.
 
 ## Building an archive
 
@@ -203,12 +225,14 @@ powershell -ExecutionPolicy Bypass -File tools\release\build.ps1 [-Engine <check
 ```
 
 Each script:
-- builds `patina` with the `dist` profile (`release` with thin LTO and no symbols);
+- builds `patina` and `patina-manifold` with the `dist` profile (`release` with thin LTO and no
+  symbols), in one `cargo build`, so both carry the release's version and commit;
 - builds `cargo-mod` with the engine's `release` profile, in the engine's own target folder;
 - copies the SDK, the editor extension (`--vsix`, the `.vsix` patina-lang's
   `editors/vscode/build.sh` makes; without one it warns, and the archive has no `editors/`) and
   writes the manifest;
-- checks that the packer packs for the bundle's SDK;
+- checks that the front-end finds `patina-manifold` beside it, and that the packer packs for
+  the bundle's SDK;
 - packs `patina-<version>-<target>.tar.gz` (or `.zip`) with its digest in `SHA256SUMS`.
 
 The engine is the `engine` link unless named, and its commit is the one the archive's SDK

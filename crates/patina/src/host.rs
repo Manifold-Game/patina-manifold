@@ -1,16 +1,23 @@
-//! Manifold's host for the `patina` command ([`patina_cli::main_with`]): build,
-//! check and watch a Patina mod for Manifold.
+//! Manifold's host, the program `patina-manifold` ([`patina_cli::main_with`]): build,
+//! check and watch a Patina mod for Manifold. A person types `patina`, the front-end,
+//! which runs this program for a project with a `mod.toml` (the manifest this host owns,
+//! [`ManifoldHost::manifests`]) and says so in `PATINA_PROGRAM`, so the messages name
+//! `patina`; run on its own, it names itself.
 //!
 //! ```text
-//! patina build <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--emit pir]
-//! patina check <mod folder> [--engine <engine checkout>] [--with <mod folder>]...
-//! patina watch <mod folder> [--engine <engine checkout>] [--with <mod folder>]...
-//! patina publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]
+//! patina build [<mod folder>] [--engine <engine checkout>] [--with <mod folder>]... [--emit pir]
+//! patina check [<mod folder>] [--engine <engine checkout>] [--with <mod folder>]...
+//! patina watch [<mod folder>] [--engine <engine checkout>] [--with <mod folder>]...
+//! patina publish [<mod folder>] [--engine <engine checkout>] [--with <mod folder>]... [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]
 //! patina fmt [--check] [paths]
 //! patina lsp [--engine <engine checkout>] [--with <mod folder>]...
 //! patina interface check <file> [--engine <engine checkout>] [--mod <id>]
 //! patina --version
 //! ```
+//!
+//! The mod is the folder named, or, with none, the mod around the current folder: the
+//! nearest folder at or above it with a `mod.toml` ([`mod_around`]), as the front-end
+//! finds the host. So `patina build` inside a mod's `scripts/` builds that mod.
 //!
 //! `fmt` formats scripts and needs no engine (`patina_cli::fmt`); `--version` lists
 //! what this patina carries ([`crate::install::describe`]); `interface check` reads an
@@ -55,11 +62,91 @@ use crate::disk::RealDisk;
 use crate::driver::{EngineCheckout, Outcome, Session, Watcher};
 use crate::publish::CargoMod;
 
+/// The usage message, naming the command as the person typed it ([`program`]), and exit 2.
 fn usage() -> ! {
-    eprintln!(
-        "usage: patina build|check|watch|publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\n       patina fmt [--check] [paths]\n       patina lsp [--engine <engine checkout>] [--with <mod folder>]...\n       patina interface check <file> [--engine <engine checkout>] [--mod <id>]\n       patina --version"
-    );
+    let name = program();
+    let mut lines = USAGE.lines().chain(["fmt [--check] [paths]", "--version"]);
+    let mut out = format!("usage: {name} {}\n", lines.next().unwrap_or_default());
+    for line in lines {
+        out.push_str(&format!("       {name} {line}\n"));
+    }
+    eprint!("{out}");
     std::process::exit(2)
+}
+
+/// The command's name, for its messages: the one the person typed. The front-end says
+/// it in `PATINA_PROGRAM` (`patina`); run on its own, this program is called as its
+/// binary is (`patina-manifold`), as `patina_cli::main_with` names it.
+pub fn program() -> String {
+    std::env::var("PATINA_PROGRAM")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| {
+            std::env::args()
+                .next()
+                .as_deref()
+                .map(Path::new)
+                .and_then(Path::file_stem)
+                .and_then(|s| s.to_str())
+                .map_or_else(|| "patina-manifold".into(), str::to_string)
+        })
+}
+
+/// The mod around `start` (a folder or a file): `start` itself when it holds a
+/// `mod.toml`, else the nearest folder above it that holds a project manifest, as the
+/// front-end routes a command to its host. A nearer `patina.toml` is another host's
+/// project, and is returned so that the build says so ([`crate::driver`]'s `NotAMod`)
+/// rather than building a mod further up. `None` when no folder at or above it holds
+/// either.
+pub fn mod_around(start: &Path) -> Option<PathBuf> {
+    if start.join("mod.toml").is_file() {
+        return Some(start.to_path_buf());
+    }
+    let at = absolute(start)?;
+    let from = if at.is_file() { at.parent()? } else { &at };
+    from.ancestors()
+        .find(|d| d.join("mod.toml").is_file() || d.join("patina.toml").is_file())
+        .map(Path::to_path_buf)
+}
+
+/// `path` made absolute against the current folder, with `.` and `..` taken out by
+/// their names, so its ancestors are the folders above it.
+fn absolute(path: &Path) -> Option<PathBuf> {
+    use std::path::Component;
+    let joined = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().ok()?.join(path)
+    };
+    let mut out = PathBuf::new();
+    for c in joined.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    Some(out)
+}
+
+/// The mod a command works on: the folder named (or the mod around it, for a folder or
+/// file inside one), else the mod around the current folder.
+fn mod_folder(cmd: &str, named: Option<PathBuf>) -> Result<PathBuf, String> {
+    if let Some(dir) = named {
+        // A folder in no mod is named as given: the build says what it is.
+        return Ok(mod_around(&dir).unwrap_or(dir));
+    }
+    let here = std::env::current_dir().map_err(|e| format!("the current folder: {e}"))?;
+    mod_around(&here).ok_or_else(|| {
+        format!(
+            "no mod here: neither {} nor a folder above it has a `mod.toml`\n  help: run `{} {cmd}` inside a mod's folder, or name the folder: `{} {cmd} <mod folder>`",
+            here.display(),
+            program(),
+            program()
+        )
+    })
 }
 
 /// Print what a build said. True when it built.
@@ -89,6 +176,9 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
     }
     if cmd == "interface" {
         return crate::interface_cmd::run(args);
+    }
+    if !matches!(cmd.as_str(), "build" | "check" | "watch" | "publish") {
+        usage();
     }
     let mut dir = None;
     let mut engine = std::env::var_os("PATINA_MANIFOLD_ENGINE").map(PathBuf::from);
@@ -122,7 +212,13 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
             _ => usage(),
         }
     }
-    let dir = dir.unwrap_or_else(|| usage());
+    let dir = mod_folder(&cmd, dir)?;
+    // A folder that is no mod (another host's project, a bare folder) is said as such
+    // before an engine is asked for: it needs none.
+    let manifest = dir.join("mod.toml");
+    if !manifest.is_file() {
+        return Err(crate::driver::no_mod_toml(&RealDisk, &dir, &manifest));
+    }
     // Named, or the installed SDK the mod is built for.
     let engine = match engine.or_else(|| crate::install::engine_for_mod(&dir)) {
         Some(e) => e,
@@ -213,8 +309,9 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
     }
 }
 
-/// What the usage line lists of Manifold's commands.
-const USAGE: &str = "build|check|watch|publish <mod folder> [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\nlsp [--engine <engine checkout>] [--with <mod folder>]...\ninterface check <file> [--engine <engine checkout>] [--mod <id>]";
+/// What the usage line lists of Manifold's commands. The mod folder is the one around
+/// the current folder when none is named ([`mod_around`]).
+const USAGE: &str = "build|check|watch|publish [<mod folder>] [--engine <engine checkout>] [--with <mod folder>]... [--dependent <mod folder>]... [--emit pir] [--ship] [--cargo-mod <path>] [--allow-uncompared] [--strip-debug]\nlsp [--engine <engine checkout>] [--with <mod folder>]...\ninterface check <file> [--engine <engine checkout>] [--mod <id>]";
 
 /// Manifold, as a host of the `patina` command: it claims a mod folder (one with
 /// `mod.toml`) and runs `build`, `check`, `watch`, `publish` and `lsp` on it, and
@@ -229,6 +326,12 @@ impl HostFactory for ManifoldHost {
 
     fn claims(&self, dir: &Path) -> bool {
         dir.join("mod.toml").is_file()
+    }
+
+    /// A folder with a `mod.toml` is a mod, whatever else is in it: the front-end routes
+    /// it here (`patina-manifold --describe` says so).
+    fn manifests(&self) -> &[&str] {
+        &["mod.toml"]
     }
 
     fn usage(&self) -> String {

@@ -1,5 +1,7 @@
-# install.ps1: install Patina's creator toolchain (patina.exe, its SDK and packer, and the
-# VS Code extension) on Windows from a release.
+# install.ps1: install Patina's creator toolchain (patina.exe and patina-manifold.exe, its SDK
+# and packer, and the VS Code extension) on Windows from a release. patina.exe is the
+# front-end a person types: it runs each project's host program, and finds Manifold's,
+# patina-manifold.exe, beside itself.
 #
 #   irm https://docs.manifold.quest/patina/install.ps1 | iex             the latest release
 #   & ([scriptblock]::Create((irm https://docs.manifold.quest/patina/install.ps1))) <options>
@@ -25,12 +27,15 @@
 #   the manifest only.
 # - It installs the release to <Prefix>\<version> (default %LOCALAPPDATA%\Programs\Patina),
 #   points the junction <Prefix>\current at it, and puts <Prefix>\current\bin on the user's
-#   PATH (unless -NoPath). The release's patina.exe finds its SDK and packer beside itself.
+#   PATH (unless -NoPath): both programs are in that bin. The release's patina-manifold.exe
+#   finds its SDK and packer beside itself.
 # - The release's editors\patina.vsix is added to each of VS Code, Cursor and VSCodium that is
 #   found (on the PATH or in its usual install folder), with `<editor> --install-extension`,
 #   unless -NoEditor. PATINA_EDITOR_CMD names the one editor command to use instead of looking.
-# - -Uninstall removes the junction, every installed version, the PATH entry, and the editor
-#   extension from the editors this script added it to (unless -NoEditor).
+# - -Uninstall removes the junction, every installed version (both programs), the PATH entry,
+#   and the editor extension from the editors this script added it to (unless -NoEditor). It
+#   leaves the user's own host links (`patina hosts link`, in %APPDATA%\patina\hosts.toml)
+#   alone.
 # - PATINA_RELEASES replaces https://docs.manifold.quest/patina/ (where releases live).
 #
 # Piped into iex it runs in the caller's session: everything is one function, called on the
@@ -55,6 +60,8 @@ function Invoke-PatinaInstall([string]$Prefix, [string]$Archive, [string]$From, 
     # Where releases live: latest.txt names the newest, <version>/ holds each.
     $Latest = if ($env:PATINA_RELEASES) { $env:PATINA_RELEASES } else { 'https://docs.manifold.quest/patina/' }
     $ExtensionId = 'manifoldgames.patina'
+    # The programs a release holds, side by side in bin\: the front-end and Manifold's host.
+    $Programs = @('patina.exe', 'patina-manifold.exe')
     $Target = 'x86_64-pc-windows-msvc'
 
     function Say([string]$m) { Write-Host "install.ps1: $m" }
@@ -149,6 +156,7 @@ function Invoke-PatinaInstall([string]$Prefix, [string]$Archive, [string]$From, 
         if (Test-Path $Prefix) { Remove-Item -Recurse -Force $Prefix }
         if (-not $NoPath) { Set-UserPath $false }
         Say "removed $Prefix"
+        Say "left your host links (patina hosts link) as they are"
         return
     }
 
@@ -272,9 +280,11 @@ function Invoke-PatinaInstall([string]$Prefix, [string]$Archive, [string]$From, 
         }
 
         $versionFile = Join-Path $src 'VERSION'
-        $exe = Join-Path $src 'bin\patina.exe'
         $manifest = Join-Path $src 'MANIFEST.sha256'
-        if (-not (Test-Path $versionFile) -or -not (Test-Path $exe)) { Die "$src is not an unpacked release (no VERSION or bin\patina.exe)" }
+        if (-not (Test-Path $versionFile)) { Die "$src is not an unpacked release (no VERSION)" }
+        foreach ($p in $Programs) {
+            if (-not (Test-Path (Join-Path $src "bin\$p") -PathType Leaf)) { Die "$src is not an unpacked release (no bin\$p)" }
+        }
         if (-not (Test-Path $manifest)) { Die "$src has no MANIFEST.sha256 to check its files by" }
         $version = (Get-Content $versionFile -TotalCount 1).Trim()
         $bad = $false

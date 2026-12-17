@@ -1,7 +1,8 @@
 #!/bin/sh
-# install.sh: install Patina's creator toolchain (`patina`, its SDK and packer, and the VS Code
-# extension) from a release, on Linux; build `patina` from source where no release is built
-# (macOS, Linux on arm64).
+# install.sh: install Patina's creator toolchain (`patina` and `patina-manifold`, its SDK and
+# packer, and the VS Code extension) from a release, on Linux; build them from source where no
+# release is built (macOS, Linux on arm64). `patina` is the front-end a person types: it runs
+# each project's host program, and finds Manifold's, `patina-manifold`, beside itself.
 #
 #   curl -fsSL https://docs.manifold.quest/patina/install.sh | sh                  the latest release
 #   curl -fsSL https://docs.manifold.quest/patina/install.sh | sh -s -- <options>
@@ -9,7 +10,7 @@
 #   ./install.sh --from <where>     a release: the patina folder (its latest.txt names the newest
 #                                   version) or one version's folder, as a URL or a path
 #   ./install.sh --archive <patina-….tar.gz>    an archive with SHA256SUMS and SHA256SUMS.sig beside it
-#   ./install.sh --from-source      build `patina` from source (see below)
+#   ./install.sh --from-source      build `patina` and `patina-manifold` from source (see below)
 #   options: [--prefix <dir>] [--no-link] [--no-editor] [--unsigned] [--uninstall]
 #            [--source-dir <dir>] [--source-ref <ref>] [--yes]
 #
@@ -26,8 +27,8 @@
 # - Inside an unpacked release there is no signature to check: the files are checked against
 #   the manifest only.
 # - It installs the release to <prefix>/share/patina/<version>/ (default prefix ~/.local) and
-#   links <prefix>/bin/patina to it, replacing an earlier link. The release's `patina` finds
-#   its SDK and its packer beside itself.
+#   links <prefix>/bin/patina and <prefix>/bin/patina-manifold to it, replacing earlier links.
+#   The release's `patina-manifold` finds its SDK and its packer beside itself.
 # - The release's editors/patina.vsix is added to each of VS Code (`code`), Cursor (`cursor`)
 #   and VSCodium (`codium`) that is found, with `<editor> --install-extension`, unless
 #   --no-editor. PATINA_EDITOR_CMD names the one editor command to use instead of looking.
@@ -35,7 +36,7 @@
 #   https://github.com/Manifold-Game/patina-manifold into --source-dir (default
 #   ./patina-manifold), or fetches into the checkout already there, checks out the commit the
 #   release was built from (--source-ref <ref> for another; HEAD builds the checkout as it
-#   is), runs `cargo build --release -p patina` and installs the binary to
+#   is), runs `cargo build --release -p patina` and installs its two programs to
 #   <prefix>/share/patina/source/. It needs git, a C linker and Rust; it offers to install Rust
 #   with rustup's official installer (https://sh.rustup.rs), which it runs without asking only
 #   with --yes. The SDK and the editor extension are the release's: the SDK is the same on
@@ -43,8 +44,11 @@
 #   source build has no packer (`patina publish` needs `cargo-mod` on the PATH); with no
 #   release reachable it has no SDK either, and needs `--engine <checkout>` or
 #   PATINA_MANIFOLD_ENGINE.
-# - --uninstall removes the link, every installed version, and the editor extension from the
-#   editors this script added it to (unless --no-editor).
+# - --uninstall removes the links, every installed version, and the editor extension from the
+#   editors this script added it to (unless --no-editor). It leaves the user's own host links
+#   (`patina hosts link`, in hosts.toml in the user's config folder) alone.
+#
+# The programs it installs, side by side in bin/: the front-end and Manifold's host.
 # - PATINA_RELEASES replaces https://docs.manifold.quest/patina/ (where releases live), and
 #   PATINA_INSTALL_TARGET this machine's target (x86_64-unknown-linux-gnu, …).
 #
@@ -58,6 +62,7 @@ RELEASE_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrcXcMrs98GFVe5oflveJF6vwzMxoD
 LATEST="${PATINA_RELEASES:-https://docs.manifold.quest/patina/}"
 SOURCE_REPO="https://github.com/Manifold-Game/patina-manifold"
 EXTENSION_ID="manifoldgames.patina"
+PROGRAMS="patina patina-manifold"
 
 say() { echo "install.sh: $*"; }
 die() { echo "install.sh: $*" >&2; exit 1; }
@@ -179,7 +184,10 @@ unpack_archive() {
 
 # Check every file of the release folder $1 against its manifest; set `version`.
 check_release() {
-  [ -f "$1/VERSION" ] && [ -x "$1/bin/patina" ] || die "$1 is not an unpacked release (no VERSION or bin/patina)"
+  [ -f "$1/VERSION" ] || die "$1 is not an unpacked release (no VERSION)"
+  for p in $PROGRAMS; do
+    [ -x "$1/bin/$p" ] || die "$1 is not an unpacked release (no bin/$p)"
+  done
   [ -f "$1/MANIFEST.sha256" ] || die "$1 has no MANIFEST.sha256 to check its files by"
   version=$(cat "$1/VERSION")
   bad=0
@@ -232,12 +240,15 @@ add_editor_extension() {
   [ "$added" = 1 ] || say "no VS Code, Cursor or VSCodium found: to add the Patina extension later, run <editor> --install-extension $vsix"
 }
 
-# Link <prefix>/bin/patina to the install $1, run it, and add the editor extension.
+# Link <prefix>/bin/patina and patina-manifold to the install $1, run the front-end (which
+# finds patina-manifold beside it), and add the editor extension.
 finish_install() {
   if [ "$link" = 1 ]; then
     mkdir -p "$prefix/bin"
-    ln -sfn "$1/bin/patina" "$prefix/bin/patina"
-    say "linked $prefix/bin/patina"
+    for p in $PROGRAMS; do
+      ln -sfn "$1/bin/$p" "$prefix/bin/$p"
+      say "linked $prefix/bin/$p"
+    done
     "$prefix/bin/patina" --version
   else
     "$1/bin/patina" --version
@@ -278,14 +289,16 @@ uninstall_all() {
       say "left the Patina extension in your editors (--no-editor)"
     fi
   fi
-  if [ -L "$prefix/bin/patina" ]; then
-    case "$(readlink "$prefix/bin/patina")" in
-      "$prefix/share/patina/"*) rm -f "$prefix/bin/patina"; say "removed $prefix/bin/patina" ;;
-      *) say "left $prefix/bin/patina: it points elsewhere" ;;
+  for p in $PROGRAMS; do
+    [ -L "$prefix/bin/$p" ] || continue
+    case "$(readlink "$prefix/bin/$p")" in
+      "$prefix/share/patina/"*) rm -f "$prefix/bin/$p"; say "removed $prefix/bin/$p" ;;
+      *) say "left $prefix/bin/$p: it points elsewhere" ;;
     esac
-  fi
+  done
   rm -rf "$prefix/share/patina"
   say "removed $prefix/share/patina"
+  say "left your host links (patina hosts link) as they are"
 }
 
 # --- Building from source -------------------------------------------------------------------
@@ -395,15 +408,17 @@ build_from_source() {
   say "building patina $label in $dir (cargo build --release -p patina; a first build takes a few minutes)"
   (cd "$dir" && PATINA_RELEASE_VERSION="$label" PATINA_BUILD_COMMIT="$short" cargo build --release --locked -p patina) \
     || die "the build failed"
-  built="${CARGO_TARGET_DIR:-$dir/target}/release/patina"
-  [ -f "$built" ] || built="$built.exe"
-  [ -f "$built" ] || die "the build made no ${built%.exe}"
 
   dest="$prefix/share/patina/source"
   rm -rf "$dest.new"
   mkdir -p "$dest.new/bin"
-  cp "$built" "$dest.new/bin/patina"
-  chmod 755 "$dest.new/bin/patina"
+  for p in $PROGRAMS; do
+    built="${CARGO_TARGET_DIR:-$dir/target}/release/$p"
+    [ -f "$built" ] || built="$built.exe"
+    [ -f "$built" ] || die "the build made no ${built%.exe}"
+    cp "$built" "$dest.new/bin/$p"
+    chmod 755 "$dest.new/bin/$p"
+  done
   if [ -n "$sdk_src" ]; then
     cp -R "$sdk_src/sdk" "$dest.new/sdk"
     [ ! -d "$sdk_src/editors" ] || cp -R "$sdk_src/editors" "$dest.new/editors"

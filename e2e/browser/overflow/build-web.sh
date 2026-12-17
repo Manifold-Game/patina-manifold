@@ -39,9 +39,9 @@ fi
 mods="$repo/target/browser-overflow-mods"
 rm -rf "$mods"
 mkdir -p "$mods"
-(cd "$repo" && env -u CARGO_TARGET_DIR cargo build -q --release -p patina --target-dir "$repo/target")
+(cd "$repo" && env -u CARGO_TARGET_DIR cargo build -q --release -p patina --bin patina-manifold --target-dir "$repo/target")
 cp -r "$here/patina-overflow" "$mods/patina-overflow"
-"$repo/target/release/patina" build "$mods/patina-overflow" --engine "$engine"
+"$repo/target/release/patina-manifold" build "$mods/patina-overflow" --engine "$engine"
 
 # The game crate beside canary-web in the tree, with canary-web's lock.
 crate="$tree/tools/test-games/patina-overflow-web"

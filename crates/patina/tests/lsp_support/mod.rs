@@ -209,7 +209,7 @@ pub fn questbook(dir: &Path) -> PathBuf {
 /// `patina build` of the mod in `dir`, as a developer's `patina watch` would leave
 /// it: the component and the shape ledger the reload check compares with.
 pub fn build(engine: &Path, dir: &Path, with: &[&Path]) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_patina"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_patina-manifold"));
     cmd.arg("build").arg(dir).arg("--engine").arg(engine);
     for w in with {
         cmd.arg("--with").arg(w);
@@ -245,7 +245,7 @@ pub const WAIT: Duration = Duration::from_secs(60);
 impl Client {
     /// Start the server and initialize it. `engine` is passed with `--engine`.
     pub fn start(engine: Option<&Path>, options: Value) -> Client {
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_patina"));
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_patina-manifold"));
         cmd.arg("lsp");
         if let Some(e) = engine {
             cmd.arg("--engine").arg(e);

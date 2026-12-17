@@ -77,7 +77,7 @@ impl Drop for Folder {
 }
 
 fn patina(cmd: &str, dir: &Path, engine: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_patina"))
+    Command::new(env!("CARGO_BIN_EXE_patina-manifold"))
         .arg(cmd)
         .arg(dir)
         .arg("--engine")
