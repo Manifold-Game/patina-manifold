@@ -109,7 +109,9 @@ m="$t/mods/patina-counter"
 mkdir -p "$t/mods"
 cp -R "$root/tests/mods/patina-counter" "$m"
 # The mod is built for the SDK the archive carries.
-track=$(ls "$bin/../sdk" | head -n 1)
+# On Linux and macOS `$bin` holds links: the SDK is beside the real programs.
+real=$(cd "$(dirname "$(readlink -f "$bin/patina-manifold$exe" 2>/dev/null || echo "$bin/patina-manifold$exe")")" && pwd)
+track=$(ls "$real/../sdk" | head -n 1)
 sed -i "s/^sdk = .*/sdk = \"$track\"/" "$m/mod.toml"
 wasm=$(sed -n 's/^wasm *= *"\(.*\)"/\1/p' "$m/mod.toml" | head -n 1)
 [ -n "$wasm" ] || wasm=patina-counter.wasm
