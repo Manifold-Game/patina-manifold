@@ -1463,8 +1463,9 @@ A `string` is for keys and ids; `text` is for players, and has none of these.
   the installed `cargo-mod` (or the one `--cargo-mod <path>` names), and it must be
   the engine's for the host bundle's SDK: one for another SDK, or one that can't say
   its SDK (an old install), is refused before anything is built. An installed `patina`
-  ([install](install.md)) runs the packer installed beside it and checks against the SDK
-  it carries, so it needs no engine checkout or cargo. Publishing needs what the engine's
+  ([install](install.md)) runs Manifold's program installed beside it, `patina-manifold`,
+  which runs the packer installed beside it and checks against the SDK it carries, so it
+  needs no engine checkout or cargo. Publishing needs what the engine's
   packer needs. With the engine's in-process transpile (creator toolchain E-a, on the
   engine branch `patina/creator-toolchain`), that is Node and Playwright's Chromium for
   its parity gate's browser half alone. Without it, the pinned jco through npx too.

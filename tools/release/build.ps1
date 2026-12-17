@@ -4,9 +4,12 @@
 #
 #   powershell -ExecutionPolicy Bypass -File tools\release\build.ps1 [-Engine <checkout>] [-Out <dir>] [-Version <v>] [-Vsix <file>]
 #
-# It builds patina.exe (profile `dist`) from this checkout and the engine's packer,
-# cargo-mod.exe (the engine's `release` profile), from the engine checkout (default: the
-# `engine` link or junction). It copies the host bundle of the engine's SDK into
+# It builds the two programs of crate `patina` (profile `dist`) from this checkout, in one
+# `cargo build`, at one core commit, with the release's version and commit: patina.exe, the
+# front-end a person types, which runs each project's host program, and
+# patina-manifold.exe, Manifold's host program, which the front-end finds beside itself. It
+# builds the engine's packer, cargo-mod.exe (the engine's `release` profile), from the
+# engine checkout (default: the `engine` link or junction). It copies the host bundle of the engine's SDK into
 # sdk\<track>\ with SDK.toml, adds the VS Code extension (-Vsix, built by patina-lang's
 # editors\vscode\build.ps1) as editors\patina.vsix, install.ps1, the README, VERSION, COMMIT
 # and MANIFEST.sha256,
@@ -65,7 +68,7 @@ $patinaTarget = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join
 $env:PATINA_RELEASE_VERSION = $Version
 $env:PATINA_BUILD_COMMIT = $commit
 Push-Location $root
-Run 'building patina' { cargo build --locked --profile dist -p patina }
+Run 'building patina and patina-manifold' { cargo build --locked --profile dist -p patina --bin patina --bin patina-manifold }
 Pop-Location
 $engineTarget = if ($env:ENGINE_TARGET_DIR) { $env:ENGINE_TARGET_DIR } elseif ($env:CARGO_TARGET_DIR) { "$($env:CARGO_TARGET_DIR)-engine" } else { Join-Path $Engine 'target' }
 $saved = $env:CARGO_TARGET_DIR
@@ -80,6 +83,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 $sdk = Join-Path $stage "sdk\$track"
 New-Item -ItemType Directory -Force (Join-Path $stage 'bin'), (Join-Path $sdk 'crates\manifold-wit'), (Join-Path $sdk 'crates\manifold-contract'), (Join-Path $sdk 'docs\engine-content') | Out-Null
 Copy-Item (Join-Path $patinaTarget 'dist\patina.exe') (Join-Path $stage 'bin\patina.exe')
+Copy-Item (Join-Path $patinaTarget 'dist\patina-manifold.exe') (Join-Path $stage 'bin\patina-manifold.exe')
 Copy-Item (Join-Path $engineTarget 'release\cargo-mod.exe') (Join-Path $stage 'bin\cargo-mod.exe')
 Copy-Item -Recurse (Join-Path $Engine 'crates\manifold-wit\wit') (Join-Path $sdk 'crates\manifold-wit\wit')
 Copy-Item (Join-Path $Engine 'crates\manifold-contract\signatures.txt') (Join-Path $sdk 'crates\manifold-contract\')
@@ -97,8 +101,19 @@ $readme = (Get-Content -Raw (Join-Path $here 'README.txt')) -replace '@VERSION@'
 # The commit, which a source build on a platform with no archive checks out (install.sh).
 [IO.File]::WriteAllText((Join-Path $stage 'COMMIT'), "$commit`n", $utf8)
 
-# What the archive holds, checked: the packer packs for the SDK the bundle is.
-Run 'patina --version' { & (Join-Path $stage 'bin\patina.exe') --version }
+# What the archive holds, checked: the front-end finds Manifold's host beside it, and the
+# packer packs for the SDK the bundle is. A scratch PATINA_HOME, so the builder's own host
+# links don't stand in for the sibling.
+Run 'patina-manifold --describe' { & (Join-Path $stage 'bin\patina-manifold.exe') --describe }
+$scratchHome = Join-Path $Out 'stage\.patina-home'
+$savedHome = $env:PATINA_HOME
+$env:PATINA_HOME = $scratchHome
+$front = (& (Join-Path $stage 'bin\patina.exe') --version) -join "`n"
+$frontCode = $LASTEXITCODE
+$env:PATINA_HOME = $savedHome
+if (Test-Path $scratchHome) { Remove-Item -Recurse -Force $scratchHome }
+Write-Host $front
+if ($frontCode -ne 0 -or $front -notmatch 'manifold \(sibling, ') { Write-Error "build.ps1: the front-end doesn't find patina-manifold.exe beside it: $front"; exit 1 }
 $packs = (& (Join-Path $stage 'bin\cargo-mod.exe') mod --version) -join ' '
 Write-Host $packs
 if ($packs -notmatch "\(SDK $([regex]::Escape($track))[,)]") { Write-Error "build.ps1: the packer ($packs) doesn't pack for SDK $track"; exit 1 }

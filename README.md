@@ -1,8 +1,8 @@
 # Patina for Manifold
 
 The Manifold host for Patina: the backend that compiles Patina mods onto
-[Manifold](https://github.com/Manifold-Game/manifold)'s engine, the `patina` command
-creators use, and the corpus, conformance ladder and end-to-end tests that hold it to the
+[Manifold](https://github.com/Manifold-Game/manifold)'s engine, Manifold's host program
+`patina-manifold` (which the `patina` command creators type runs for a mod), and the corpus, conformance ladder and end-to-end tests that hold it to the
 design. The language itself, its compiler and the toy host are the core,
 [patina-lang](https://github.com/Manifold-Game/patina-lang), which this repository depends
 on by git (the commit `Cargo.toml` pins).
@@ -56,7 +56,7 @@ component LockedDoor {
 | Piece | Purpose |
 |---|---|
 | `crates/patina-manifold` | Manifold's backend: the prelude and dialect, bindings, parts, declarations, glue, the package |
-| `crates/patina` | The command: `build`, `check`, `watch`, `publish`, `install`, `fmt`, `lsp` |
+| `crates/patina` | Two programs: `patina-manifold`, Manifold's host (`build`, `check`, `watch`, `publish`, `install`, `fmt`, `lsp`), and `patina`, the core's front-end, built at the same core commit, which runs `patina-manifold` for a mod |
 | `crates/patina-corpus` | The conformance ladder, and the decisions' proofs |
 | `crates/patina-web` | The compiler as a wasm module, for the browser studio |
 | `crates/patina-manifold-interp` | Manifold's engine stubbed for the PIR interpreter, for tests |
