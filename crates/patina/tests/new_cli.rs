@@ -70,7 +70,7 @@ fn new_makes_a_mod_that_builds() {
     let expected = format!(
         "patina: made mod `my-mod` for SDK {track} in my-mod\n\
          \x20 mod.toml                          the manifest: id, name, version and SDK\n\
-         \x20 scripts/my-mod.pta                the Counter component: the mod's code\n\
+         \x20 scripts/counter.pta               the Counter component: the mod's code\n\
          \x20 data/archetypes/post.ron          the post: an entity type that carries Counter\n\
          \x20 data/declarations/actions.ron     the key that uses the post, E\n\
          \x20 data/declarations/hud_layers.ron  the HUD layer that shows the count\n\
@@ -91,7 +91,7 @@ fn new_makes_a_mod_that_builds() {
         "{manifest}"
     );
     for file in [
-        "scripts/my-mod.pta",
+        "scripts/counter.pta",
         "data/archetypes/post.ron",
         "data/declarations/actions.ron",
         "data/declarations/hud_layers.ron",
@@ -172,7 +172,7 @@ fn a_folder_with_files_in_it_is_refused() {
         stdout.starts_with("patina: made mod `empty` for SDK "),
         "{stdout}"
     );
-    assert!(empty.join("scripts/empty.pta").is_file());
+    assert!(empty.join("scripts/counter.pta").is_file());
 }
 
 #[test]
@@ -213,7 +213,7 @@ fn a_bad_id_is_refused_with_the_rule() {
     assert!(out.status.success(), "{stderr}");
     let manifest = std::fs::read_to_string(m.join("mod.toml")).unwrap();
     assert!(manifest.contains("id = \"my-mod\"\n"), "{manifest}");
-    assert!(m.join("scripts/my-mod.pta").is_file());
+    assert!(m.join("scripts/counter.pta").is_file());
     let readme = std::fs::read_to_string(m.join("README.md")).unwrap();
     assert!(readme.contains("patina build My_Mod\n"), "{readme}");
 }
@@ -260,9 +260,9 @@ fn describe_lists_new() {
 }
 
 /// The new mod is the engine's first tutorial's (`docs/scripting/examples/click-counter`
-/// in the engine checkout, when it has one): made with that id, every file is the
-/// example's, and the manifest says what the example's does. A change to the tutorial's
-/// mod fails here until the template follows it.
+/// in the engine checkout, when it has one): made with that id, every file of the example
+/// is in it, byte for byte, and the only others are the README and `.gitignore`. A change
+/// to the tutorial's mod fails here until the template follows it.
 #[test]
 fn the_new_mod_is_the_first_tutorial_s() {
     let Some(engine) = engine() else { return };
@@ -275,42 +275,37 @@ fn the_new_mod_is_the_first_tutorial_s() {
     let out = manifold(Some(&engine)).arg("new").arg(&m).output().unwrap();
     let (_, stderr) = said(&out);
     assert!(out.status.success(), "{stderr}");
-    let read = |p: &Path| std::fs::read_to_string(p).unwrap().replace("\r\n", "\n");
-    for (made, theirs) in [
-        ("scripts/click-counter.pta", "scripts/counter.pta"),
-        ("data/archetypes/post.ron", "data/archetypes/post.ron"),
-        (
-            "data/declarations/actions.ron",
-            "data/declarations/actions.ron",
-        ),
-        (
-            "data/declarations/hud_layers.ron",
-            "data/declarations/hud_layers.ron",
-        ),
-        (
-            "assets/ui/hud/counter.ui.ron",
-            "assets/ui/hud/counter.ui.ron",
-        ),
-    ] {
-        assert_eq!(read(&m.join(made)), read(&example.join(theirs)), "{made}");
+    let theirs = files(&example);
+    let ours = files(&m);
+    for (path, text) in &theirs {
+        assert_eq!(
+            ours.get(path),
+            Some(text),
+            "{path} differs from the example's"
+        );
     }
-    // The manifests, without their comments, the SDK as the engine's.
-    let track = patina::new_cmd::track_of_bundle(&engine).unwrap();
-    let settings = |text: String| -> Vec<String> {
-        text.lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|l| {
-                if l.starts_with("sdk = ") {
-                    format!("sdk = \"{track}\"")
-                } else {
-                    l.to_string()
-                }
-            })
-            .collect()
-    };
-    assert_eq!(
-        settings(read(&m.join("mod.toml"))),
-        settings(read(&example.join("mod.toml")))
-    );
+    let extra: Vec<&String> = ours.keys().filter(|p| !theirs.contains_key(*p)).collect();
+    assert_eq!(extra, [".gitignore", "README.md"]);
+}
+
+/// Every file under `dir`, by its path there with `/`, and its bytes.
+fn files(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                todo.push(p);
+            } else {
+                let rel = p
+                    .strip_prefix(dir)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    out
 }

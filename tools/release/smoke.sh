@@ -139,7 +139,7 @@ newest=$(ls "$real/../sdk" | sort -t. -k1,1n -k2,2n | tail -n 1)
 mkdir -p "$t/new"
 out=$(cd "$t/new" && "$patina" --host manifold new lamp-post 2>&1) || fail "patina new: $out"
 says "patina new" "$out" "patina: made mod \`lamp-post\` for SDK $newest in lamp-post" \
-  "scripts/lamp-post.pta" "next: patina build lamp-post"
+  "scripts/counter.pta" "next: patina build lamp-post"
 grep -q "^sdk = \"$newest\"$" "$t/new/lamp-post/mod.toml" || fail "patina new: the mod doesn't name SDK $newest"
 ok "patina --host manifold new made a mod for SDK $newest"
 

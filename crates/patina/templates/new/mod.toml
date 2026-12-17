@@ -1,4 +1,3 @@
-# Made by `patina new`: a post that counts every use, with the count on the HUD.
 [package]
 id = "{{id}}"
 name = "{{id}}"

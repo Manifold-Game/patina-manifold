@@ -10,7 +10,7 @@ tenth use says so in chat.
 | File | What it is |
 |---|---|
 | `mod.toml` | The manifest: the mod's id (`{{id}}`, the namespace of its keys), its name, version and the SDK it is built for |
-| `scripts/{{id}}.pta` | The `Counter` component, the mod's code: it counts each use, and every tenth one says so |
+| `scripts/counter.pta` | The `Counter` component, the mod's code: it counts each use, and every tenth one says so |
 | `data/archetypes/post.ron` | The post: an entity type (archetype) that carries `Counter` and can be used |
 | `data/declarations/actions.ron` | The action that uses the post, on <kbd>E</kbd> |
 | `data/declarations/hud_layers.ron` | The HUD layer that shows the count |

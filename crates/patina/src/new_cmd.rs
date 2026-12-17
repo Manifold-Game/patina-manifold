@@ -24,13 +24,14 @@
 use std::path::{Path, PathBuf};
 
 /// The template's files: `(path in the mod, text)`, with `{{id}}`, `{{name}}`, `{{sdk}}`,
-/// `{{wasm}}` and `{{dir}}` to fill in. `scripts/script.pta` is written as
-/// `scripts/<id>.pta`, and `gitignore` as `.gitignore`.
+/// `{{wasm}}` and `{{dir}}` to fill in. `gitignore` is written as `.gitignore`. Every
+/// file the tutorial's mod has is that file exactly, the script named after its
+/// component as the engine's examples name theirs.
 const TEMPLATE: &[(&str, &str)] = &[
     ("mod.toml", include_str!("../templates/new/mod.toml")),
     (
-        "scripts/script.pta",
-        include_str!("../templates/new/scripts/script.pta"),
+        "scripts/counter.pta",
+        include_str!("../templates/new/scripts/counter.pta"),
     ),
     (
         "data/archetypes/post.ron",
@@ -65,7 +66,7 @@ fn what(path: &str) -> &'static str {
         "assets/ui/hud/counter.ui.ron" => "what the HUD layer draws",
         "README.md" => "what each file is, and how to build and try the mod",
         ".gitignore" => "the files `patina build` writes",
-        script if script.starts_with("scripts/") => "the Counter component: the mod's code",
+        "scripts/counter.pta" => "the Counter component: the mod's code",
         _ => "",
     }
 }
@@ -117,7 +118,6 @@ impl Starter {
             .iter()
             .map(|(path, text)| {
                 let path = match *path {
-                    "scripts/script.pta" => format!("scripts/{}.pta", self.id),
                     "gitignore" => ".gitignore".to_string(),
                     other => other.to_string(),
                 };

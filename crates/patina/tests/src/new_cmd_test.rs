@@ -64,7 +64,7 @@ fn every_placeholder_is_filled() {
         paths,
         [
             "mod.toml",
-            "scripts/my-mod.pta",
+            "scripts/counter.pta",
             "data/archetypes/post.ron",
             "data/declarations/actions.ron",
             "data/declarations/hud_layers.ron",
@@ -125,6 +125,6 @@ fn a_folder_with_files_is_refused_and_left_alone() {
     std::fs::remove_file(dir.join("notes.txt")).unwrap();
     let made = make(&dir, &starter("my-mod")).unwrap();
     assert_eq!(made.len(), 8);
-    assert!(dir.join("scripts/my-mod.pta").is_file());
+    assert!(dir.join("scripts/counter.pta").is_file());
     let _ = std::fs::remove_dir_all(&dir);
 }
