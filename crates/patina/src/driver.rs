@@ -591,18 +591,13 @@ pub struct Session {
     /// Ship without the `manifold.debug` section too: no file names or lines in the
     /// release (`patina publish --strip-debug`, dec:1790-1791).
     pub strip_debug: bool,
-    /// Each `--with` dependency, opened as a mod of its own and kept: its surface
-    /// says which of its functions compute only, which needs it checked [H3, X4].
-    dep_sessions: BTreeMap<PathBuf, Session>,
-    /// As a dependency: the surface last given a dependent, with everything read to
-    /// make it. While the disk shows every path as it was, the surface is the same,
-    /// and a dependent's build takes it without checking the mod again.
-    kept_surface: Option<(Record, patina_sema::Interface)>,
-    /// What each folder given with `--with` gave the mod's assets, with everything
-    /// read to make it, by folder and the id it is a stranger as (none for a
-    /// dependency): while the disk shows all of it as it was, a save reads none of it
-    /// again.
-    kept_dirs: BTreeMap<(PathBuf, Option<String>), (Record, DirAssets)>,
+    /// What the build knows of its `--with` folders, shared with every dependency
+    /// session it opens ([`Shared`]). A dependency's own is empty: it is given its
+    /// dependent's.
+    shared: Shared,
+    /// As a dependency: the folders it sees, all those its dependent was given but
+    /// its own. A build may leave one out while it is made ([`Session::surface`]).
+    all_with: Vec<PathBuf>,
     /// The check an editor asked for, while it runs ([`Session::check_for_editor`]).
     editor: Option<EditorCheck>,
     /// The folder's component as the running shape was last read from it, for an
@@ -623,11 +618,59 @@ struct DirAssets {
     notes: Vec<String>,
     assets: patina_sema::Assets,
     known: BTreeSet<(String, String)>,
+    /// What it lists by hand (`assets.txt`): known to any mod.
+    listed: BTreeSet<(String, String)>,
     theirs: BTreeMap<(String, String), String>,
     own_data: BTreeMap<String, String>,
     /// The mod's own public data keys, each with the keys it was released under (its
     /// own folder only) [X6].
     public_keys: Option<BTreeMap<(String, String), Vec<String>>>,
+}
+
+impl DirAssets {
+    /// What the folder gives a mod that does not depend on it, `stranger` being the
+    /// folder's id: the keys it declares are that mod's, which the scripts may not
+    /// name. What it lists by hand (`assets.txt`) stays known: it has no declaring
+    /// mod. `self` is what the folder gives a dependent, so one reading of the
+    /// folder serves both.
+    fn as_seen_by(mut self, stranger: Option<String>) -> Self {
+        if let Some(id) = stranger {
+            for entry in std::mem::take(&mut self.known) {
+                self.theirs.entry(entry).or_insert_with(|| id.clone());
+            }
+            self.known = std::mem::take(&mut self.listed);
+        }
+        self
+    }
+}
+
+/// What one build knows of the folders given with `--with`, kept by the mod's
+/// session and lent to every dependency session the build opens, so that each
+/// folder is read, and each dependency checked, once however many of the mods
+/// depend on it: a dependency reached by two paths is not made twice, nor each of
+/// its own dependencies (a tree of sessions read a pack shared by eight mods 2^7
+/// times). Everything is kept with what was read to make it, and taken again only
+/// while the disk shows all of it as it was, so a save reads only what it changed.
+#[derive(Default)]
+struct Shared {
+    /// The folders the mod's session was given: a dependency sees all of them but
+    /// its own.
+    all: Vec<PathBuf>,
+    /// Each dependency, opened as a mod of its own and kept: its surface says which
+    /// of its functions compute only, which needs it checked [H3, X4]. One being
+    /// made is out of the map.
+    sessions: BTreeMap<PathBuf, Session>,
+    /// Each dependency's surface as a dependent sees it, made with every folder but
+    /// its own ([`Session::dep_surface`]).
+    surfaces: BTreeMap<PathBuf, (Record, patina_sema::Interface)>,
+    /// What each folder gives a dependent's assets ([`DirAssets::as_seen_by`]).
+    dirs: BTreeMap<PathBuf, (Record, DirAssets)>,
+    /// The dependencies being made: one that reaches one of them again is a loop,
+    /// which ends there.
+    making: BTreeSet<PathBuf>,
+    /// Whether what is being made met a loop: it saw less than every folder, so it
+    /// is not kept for the next dependent, which may see more.
+    cut: bool,
 }
 
 impl Session {
@@ -687,9 +730,8 @@ impl Session {
             record: Record::new(),
             ship: false,
             strip_debug: false,
-            dep_sessions: BTreeMap::new(),
-            kept_surface: None,
-            kept_dirs: BTreeMap::new(),
+            shared: Shared::default(),
+            all_with: with.to_vec(),
             editor: None,
             running_stamp: None,
             recorded: None,
@@ -781,19 +823,14 @@ impl Session {
     /// system. Returns what there is to say of a file that could not be used.
     /// What folder `dir` (the mod's own when `k` is 0) gives the mod's assets: its
     /// data's keys, its block definitions, screens, models' sockets, particle
-    /// effects and hand-listed assets, and for the mod's own its public keys;
-    /// `stranger` is the id of a mod it does not depend on.
-    fn dir_assets(
-        &self,
-        reads: &Reads<'_>,
-        k: usize,
-        dir: &Path,
-        stranger: &Option<String>,
-    ) -> DirAssets {
+    /// effects and hand-listed assets, and for the mod's own its public keys. It is
+    /// what the folder gives a mod that depends on it: one that does not sees it
+    /// through [`DirAssets::as_seen_by`].
+    fn dir_assets(&self, reads: &Reads<'_>, k: usize, dir: &Path) -> DirAssets {
         let mut notes = Vec::new();
         let mut assets = patina_sema::Assets::default();
         let mut known: BTreeSet<(String, String)> = BTreeSet::new();
-        let mut theirs: BTreeMap<(String, String), String> = BTreeMap::new();
+        let mut listed_keys: BTreeSet<(String, String)> = BTreeSet::new();
         let mut own_data: BTreeMap<String, String> = BTreeMap::new();
         for p in reads.walk(&dir.join("data"), ".ron") {
             let text = match reads.text(&p) {
@@ -836,14 +873,7 @@ impl Session {
             }
             for (key, kind) in file.iter() {
                 let entry = (key.to_string(), kind.to_string());
-                match &stranger {
-                    Some(id) => {
-                        theirs.entry(entry).or_insert_with(|| id.clone());
-                    }
-                    None => {
-                        known.insert(entry);
-                    }
-                }
+                known.insert(entry);
             }
             assets.extend(&file);
         }
@@ -885,14 +915,7 @@ impl Session {
                             continue;
                         }
                         let entry = (def.key.clone(), "block".to_string());
-                        match &stranger {
-                            Some(id) => {
-                                theirs.entry(entry).or_insert_with(|| id.clone());
-                            }
-                            None => {
-                                known.insert(entry);
-                            }
-                        }
+                        known.insert(entry);
                         // Its properties, for a block read as its type [B6;
                         // blocks-1].
                         assets.add_other_block(def);
@@ -939,14 +962,7 @@ impl Session {
                 );
                 for (key, kind) in file.iter() {
                     let entry = (key.to_string(), kind.to_string());
-                    match &stranger {
-                        Some(id) => {
-                            theirs.entry(entry).or_insert_with(|| id.clone());
-                        }
-                        None => {
-                            known.insert(entry);
-                        }
-                    }
+                    known.insert(entry);
                 }
                 assets.extend(&file);
             }
@@ -964,14 +980,7 @@ impl Session {
             patina_manifold::assets::add_hit_regions(&mut file, &text);
             for (key, kind) in file.iter() {
                 let entry = (key.to_string(), kind.to_string());
-                match &stranger {
-                    Some(id) => {
-                        theirs.entry(entry).or_insert_with(|| id.clone());
-                    }
-                    None => {
-                        known.insert(entry);
-                    }
-                }
+                known.insert(entry);
             }
             assets.extend(&file);
         }
@@ -988,14 +997,7 @@ impl Session {
             patina_manifold::assets::add_hit_regions(&mut file, &text);
             for (key, kind) in file.iter() {
                 let entry = (key.to_string(), kind.to_string());
-                match &stranger {
-                    Some(id) => {
-                        theirs.entry(entry).or_insert_with(|| id.clone());
-                    }
-                    None => {
-                        known.insert(entry);
-                    }
-                }
+                known.insert(entry);
             }
             assets.extend(&file);
         }
@@ -1010,14 +1012,7 @@ impl Session {
             patina_manifold::assets::add_particles_file(&mut file, &text);
             for (key, kind) in file.iter() {
                 let entry = (key.to_string(), kind.to_string());
-                match &stranger {
-                    Some(id) => {
-                        theirs.entry(entry).or_insert_with(|| id.clone());
-                    }
-                    None => {
-                        known.insert(entry);
-                    }
-                }
+                known.insert(entry);
             }
             assets.extend(&file);
         }
@@ -1041,24 +1036,26 @@ impl Session {
         if let Ok(Text::Utf8(text)) = reads.text(&dir.join("assets.txt")) {
             let mut listed = patina_sema::Assets::default();
             patina_manifold::assets::add_listed(&mut listed, &text);
-            known.extend(
+            listed_keys.extend(
                 listed
                     .iter()
                     .map(|(k, kind)| (k.to_string(), kind.to_string())),
             );
+            known.extend(listed_keys.iter().cloned());
             assets.extend(&listed);
         }
         DirAssets {
             notes,
             assets,
             known,
-            theirs,
+            listed: listed_keys,
+            theirs: BTreeMap::new(),
             own_data,
             public_keys,
         }
     }
 
-    fn read_assets(&mut self, reads: &Reads<'_>) -> Vec<String> {
+    fn read_assets(&mut self, reads: &Reads<'_>, shared: &mut Shared) -> Vec<String> {
         let mut notes = Vec::new();
         let mut assets = patina_sema::Assets::default();
         // What the mod's own data or a dependency's declares, and what only a
@@ -1073,16 +1070,13 @@ impl Session {
             .cloned()
             .collect();
         for (k, dir) in dirs.iter().enumerate() {
-            let stranger = if k == 0 {
-                None
-            } else {
-                self.stranger(reads, dir)
-            };
             let got = if k == 0 {
-                self.dir_assets(reads, k, dir, &stranger)
+                self.dir_assets(reads, k, dir)
             } else {
-                let key = (dir.clone(), stranger.clone());
-                match self.kept_dirs.get(&key) {
+                let stranger = self.stranger(reads, dir);
+                // Another folder, read once for every mod of the build that sees it
+                // ([`Shared`]).
+                let got = match shared.dirs.get(dir) {
                     Some((record, kept)) if reads.unchanged(record) => {
                         reads.join(record);
                         kept.clone()
@@ -1090,13 +1084,14 @@ impl Session {
                     _ => {
                         let disk = Rc::clone(&self.disk);
                         let own = Reads::new(&*disk);
-                        let got = self.dir_assets(&own, k, dir, &stranger);
+                        let got = self.dir_assets(&own, k, dir);
                         let record = own.into_record();
                         reads.join(&record);
-                        self.kept_dirs.insert(key, (record, got.clone()));
+                        shared.dirs.insert(dir.clone(), (record, got.clone()));
                         got
                     }
-                }
+                };
+                got.as_seen_by(stranger)
             };
             if let Some(keys) = got.public_keys {
                 self.public_keys = keys;
@@ -1143,7 +1138,7 @@ impl Session {
     /// Everything of a dependency is read through `reads`, so a save of its
     /// script, data or `mod.toml` is a change to this mod's build, as a save of
     /// its own is.
-    fn read_interfaces(&mut self, reads: &Reads<'_>) {
+    fn read_interfaces(&mut self, reads: &Reads<'_>, shared: &mut Shared) {
         let mut surfaces: BTreeMap<String, patina_sema::Interface> = self
             .deps
             .iter()
@@ -1168,25 +1163,8 @@ impl Session {
                 surfaces.insert(id.clone(), surface);
                 continue;
             }
-            // The dependency, checked as a mod of its own; it sees the other
-            // folders given, but never itself or this mod, so a loop of
-            // dependencies ends.
-            let with: Vec<PathBuf> = self.with.iter().filter(|w| *w != dir).cloned().collect();
-            if !self.dep_sessions.contains_key(dir) {
-                let opened = Session::open_with(
-                    Rc::clone(&self.disk),
-                    Rc::clone(&self.host),
-                    dir,
-                    &with,
-                    Arc::clone(&self.db.backend),
-                );
-                if let Ok(s) = opened {
-                    self.dep_sessions.insert(dir.clone(), s);
-                }
-            }
-            if let Some(dep) = self.dep_sessions.get_mut(dir)
-                && let Ok(surface) = dep.surface(reads)
-            {
+            // The dependency, checked as a mod of its own.
+            if let Some(surface) = self.dep_surface(reads, dir, shared) {
                 surfaces.insert(id.clone(), surface);
                 continue;
             }
@@ -1225,31 +1203,105 @@ impl Session {
         self.db.set_interfaces(surfaces.into_values().collect());
     }
 
-    /// The mod's `pub` surface, as a dependent sees it: its folder read as a build
-    /// reads it, then checked [H3, X4]. What it read joins `reads`, so the
-    /// dependent's watch sees a change to it. Kept while nothing it read changed:
-    /// a dependent's save, which changes none of a dependency's files, checks no
-    /// dependency again (each did, nested, on every save: 46 ms of the questbook's
-    /// 68 on the base library; rung 18).
-    fn surface(&mut self, reads: &Reads<'_>) -> Result<patina_sema::Interface, String> {
-        if let Some((record, kept)) = &self.kept_surface
+    /// The surface of the dependency in `dir`, as a dependent sees it: made once a
+    /// build, however many of its mods depend on it, and kept while nothing it read
+    /// changed, so a dependent's save, which changes none of a dependency's files,
+    /// checks no dependency again (each did, nested, on every save: 46 ms of the
+    /// questbook's 68 on the base library; rung 18). What it read joins `reads`, so
+    /// the dependent's watch sees a change to it. `None` when the folder could not
+    /// be opened or read as a mod, or is being made already.
+    ///
+    /// The dependency sees every folder the build was given but its own, wherever
+    /// in the build it is reached, so its surface is the same for every dependent
+    /// and is made once. A loop of dependencies ends where it comes back to one
+    /// being made ([`Session::surface`]); what was made on such a path saw less than
+    /// every folder, and is not kept.
+    fn dep_surface(
+        &self,
+        reads: &Reads<'_>,
+        dir: &Path,
+        shared: &mut Shared,
+    ) -> Option<patina_sema::Interface> {
+        if let Some((record, kept)) = shared.surfaces.get(dir)
             && reads.unchanged(record)
         {
             reads.join(record);
-            return Ok(kept.clone());
+            return Some(kept.clone());
         }
-        self.kept_surface = None;
+        if shared.making.contains(dir) {
+            // Not reached: a dependency being made is left out of the folders its
+            // dependents see. Said as a loop all the same, and not kept.
+            shared.cut = true;
+            return None;
+        }
+        let mut dep = match shared.sessions.remove(dir) {
+            Some(dep) => dep,
+            None => {
+                let with: Vec<PathBuf> = shared
+                    .all
+                    .iter()
+                    .filter(|w| w.as_path() != dir)
+                    .cloned()
+                    .collect();
+                Session::open_with(
+                    Rc::clone(&self.disk),
+                    Rc::clone(&self.host),
+                    dir,
+                    &with,
+                    Arc::clone(&self.db.backend),
+                )
+                .ok()?
+            }
+        };
+        shared.making.insert(dir.to_path_buf());
+        let outer = std::mem::replace(&mut shared.cut, false);
+        let made = dep.surface(shared);
+        let cut = shared.cut;
+        shared.cut = outer || cut;
+        shared.making.remove(dir);
+        shared.sessions.insert(dir.to_path_buf(), dep);
+        let (record, surface) = made.ok()?;
+        reads.join(&record);
+        if !cut {
+            shared
+                .surfaces
+                .insert(dir.to_path_buf(), (record, surface.clone()));
+        }
+        Some(surface)
+    }
+
+    /// The mod's `pub` surface, as a dependent sees it: its folder read as a build
+    /// reads it, then checked [H3, X4], with everything read to make it.
+    ///
+    /// It sees every folder its dependent was given but its own, except one of its
+    /// dependencies that is being made: that one is a loop back to a mod this one
+    /// is made for, and is left out as a dependent leaves itself out of the folders
+    /// its dependencies see. A dependency left out declares nothing, as one not
+    /// given; the surface is then marked cut ([`Shared::cut`]).
+    fn surface(&mut self, shared: &mut Shared) -> Result<(Record, patina_sema::Interface), String> {
         let disk = Rc::clone(&self.disk);
         let own = Reads::new(&*disk);
         self.read_mod(&own)?;
-        self.read_assets(&own);
-        self.read_interfaces(&own);
+        let mut with = Vec::new();
+        for w in &self.all_with {
+            if shared.making.contains(w) {
+                let id = match own.text(&w.join("mod.toml")) {
+                    Ok(Text::Utf8(toml)) => package_of_mod_toml(&toml).0,
+                    _ => None,
+                };
+                if id.is_some_and(|id| id != self.m.id && self.deps.contains(&id)) {
+                    shared.cut = true;
+                    continue;
+                }
+            }
+            with.push(w.clone());
+        }
+        self.with = with;
+        self.read_assets(&own, shared);
+        self.read_interfaces(&own, shared);
         self.read_sources(&own)?;
         let surface = self.db.interface(&self.m.id);
-        let record = own.into_record();
-        reads.join(&record);
-        self.kept_surface = Some((record, surface.clone()));
-        Ok(surface)
+        Ok((own.into_record(), surface))
     }
 
     /// The mod's scripts and screens, as the folder has them now. Returns an error
@@ -1811,14 +1863,24 @@ impl Session {
             self.db.set_running(running);
             self.db.set_verify(verify);
             self.held.clear();
-            self.dep_sessions.clear();
-            self.kept_dirs.clear();
+            self.shared = Shared::default();
             self.host_stamp = stamp;
             notes.push("patina: the host bundle changed; read again".to_string());
         }
         self.read_mod(reads)?;
-        notes.extend(self.read_assets(reads));
-        self.read_interfaces(reads);
+        // What the build knows of its `--with` folders, lent to each dependency it
+        // makes ([`Shared`]).
+        let mut shared = std::mem::take(&mut self.shared);
+        if shared.all != self.with {
+            shared = Shared {
+                all: self.with.clone(),
+                ..Shared::default()
+            };
+        }
+        shared.cut = false;
+        notes.extend(self.read_assets(reads, &mut shared));
+        self.read_interfaces(reads, &mut shared);
+        self.shared = shared;
         let bad = self.read_sources(reads)?;
         if !bad.is_empty() {
             // A script that cannot be read as text: the mod is not all there, so
