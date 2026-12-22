@@ -2077,7 +2077,9 @@ enum TouchBy { players, characters, anything }
 // Make the entity usable from when the run succeeds: a box of `size` standing on its
 // feet that a player presses `action` in, from `reach` away, holding it `hold` (none
 // for a press), with `prompt` shown. Heard as `use`. One replaces the one before.
-host fn Entity.set_usable(action: Action, prompt: text = "", size: Vec3, reach: distance = 3m, hold: time = 0s) needs "entity.edit" = "Entity.set_usable"
+// The prompt is words, as the engine keeps them (its field is a string, not a
+// message), so `"Buy: ${price}"` is the words with the number in them.
+host fn Entity.set_usable(action: Action, prompt: string = "", size: Vec3, reach: distance = 3m, hold: time = 0s) needs "entity.edit" = "Entity.set_usable"
 // Make it not usable.
 host fn Entity.clear_usable() needs "entity.edit" = "guest:entity.clear_usable"
 // Make the entity touchable from when the run succeeds: a box of `size` standing on

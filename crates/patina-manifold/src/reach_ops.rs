@@ -301,6 +301,7 @@ impl ReachOp {
             }
         }
         check_fields(s, call)?;
+        check_no_text(prelude, call)?;
         let cases = |name: &str, variant: &str| -> Result<Vec<u32>, String> {
             let cases = prelude
                 .enums
@@ -356,6 +357,33 @@ fn check_fields(s: &patina_host::schema::Schemas, call: OpCall) -> Result<(), St
         if have != *fields {
             return Err(format!(
                 "the engine's `{record}` carries {have:?}, which this compiler does not write"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Every words parameter of these ops is a `string`: the ops write a text value's
+/// bytes as the engine's `String`, and `text` for each reader is a message (a key
+/// and its arguments, in the host's wire form), whose bytes are no words. A number
+/// in one (`"${price}"`) is a byte past ASCII, which the engine's decode refuses as
+/// a malformed op, so a prelude that gives one `text` builds no mod that uses it.
+fn check_no_text(prelude: &patina_sema::HostPrelude, call: OpCall) -> Result<(), String> {
+    for m in &prelude.members {
+        let Some(target) = m.target.as_deref() else {
+            continue;
+        };
+        if OpCall::of_target(target) != Some(call) {
+            continue;
+        }
+        if let Some(p) = m
+            .params
+            .iter()
+            .find(|p| p.ty.inner().unwrap_or(p.ty) == patina_sema::Ty::Text)
+        {
+            return Err(format!(
+                "`{}`'s `{}` is `text`, which this compiler writes as a message, not the words the engine's op holds: the prelude must give it `string`",
+                m.name, p.name
             ));
         }
     }
