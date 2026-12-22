@@ -13,7 +13,7 @@
 use manifold_ai::api::entity::{EntityOp, EntityReject, decode_ops};
 
 /// `reach_values.rs`'s `USABLE_WIRE`: the door's `SetUsable` record.
-const USABLE_WIRE: &str = "0e0004010767616d653a676f01333333bf000000000000c0bf3333333f000040400000c03f280000204011486f6c6420746f206f70656e3a2031353001";
+const USABLE_WIRE: &str = "0e0004010767616d653a676f01333333bf000000000000c0bf3333333f000040400000c03f280000204012486f6c6420746f206f70656e3a202431353001";
 
 fn unhex(s: &str) -> Vec<u8> {
     (0..s.len())
@@ -51,7 +51,7 @@ fn the_doors_op_decodes_as_the_engines_set_usable() {
     assert_eq!([v.max.x, v.max.y, v.max.z], [0.7, 3.0, 1.5]);
     assert_eq!(v.hold_ticks, 40);
     assert_eq!(v.reach, 2.5);
-    assert_eq!(v.prompt, "Hold to open: 150");
+    assert_eq!(v.prompt, "Hold to open: $150");
     assert!(v.from_inside);
 }
 
@@ -60,7 +60,7 @@ fn a_prompt_written_as_a_message_is_malformed() {
     let record = unhex(USABLE_WIRE);
     // Everything up to the prompt, then a message: its key, one argument named
     // `price` of an int's kind, 150 zigzagged (0xac 0x02); then `from_inside`.
-    let prompt_at = record.len() - 1 - 1 - "Hold to open: 150".len();
+    let prompt_at = record.len() - 1 - 1 - "Hold to open: $150".len();
     let mut message = Vec::new();
     let key = b"game.text.t0123abcd";
     message.push(key.len() as u8);

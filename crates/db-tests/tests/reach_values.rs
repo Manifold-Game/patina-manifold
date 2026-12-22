@@ -8,7 +8,7 @@
 //! `entity.set_usable` once wrote its prompt as `text` for each reader: a message
 //! (a catalog key and its arguments in the host's wire form) inside the op's
 //! string. A literal decoded as a key with a length byte before it and a zero
-//! after; `"... ${price}"` carried the number zigzagged, a byte past ASCII for most
+//! after; `"... {price}"` carried the number zigzagged, a byte past ASCII for most
 //! numbers, and the engine refused the op as malformed. [`USABLE_WIRE`] is the op
 //! the door below must submit, byte for byte; `e2e/manifold/tests/usable_wire.rs`
 //! decodes the same bytes with the engine's own decoder.
@@ -32,8 +32,8 @@ const USER: (u64, u64) = (7, 70);
 /// The `SetUsable` record the door's first call must submit (after the frame's
 /// length): op 14, `Target::Entity(4)`, `Some(("game:go", [volume]))`, the volume a
 /// 1.4 by 3 by 3 box on the feet, held 40 ticks (2 s at 20 a second), reach 2.5,
-/// prompt `"Hold to open: 150"`, pressed from inside.
-pub const USABLE_WIRE: &str = "0e0004010767616d653a676f01333333bf000000000000c0bf3333333f000040400000c03f280000204011486f6c6420746f206f70656e3a2031353001";
+/// prompt `"Hold to open: $150"`, pressed from inside.
+pub const USABLE_WIRE: &str = "0e0004010767616d653a676f01333333bf000000000000c0bf3333333f000040400000c03f280000204012486f6c6420746f206f70656e3a202431353001";
 
 const DOOR: &str = "component Door {
     var price = 150
@@ -44,7 +44,7 @@ const DOOR: &str = "component Door {
     on use(other) {
         let size = if across_x { Vec3(x: 1.4m, y: 3m, z: 3m) } else { Vec3(x: 3m, y: 3m, z: 1.4m) }
         entity.set_usable(@game:go, prompt: \"Hold to open: ${price}\", size: size, reach: door_reach, hold: door_hold_s * 1s)
-        entity.set_usable(@game:go, prompt: \"Tür ${price} € öffnen\", size: size, reach: door_reach, hold: door_hold_s * 1s)
+        entity.set_usable(@game:go, prompt: \"Tür {price} € öffnen\", size: size, reach: door_reach, hold: door_hold_s * 1s)
         entity.set_usable(@game:go, prompt: \"Open\", size: size, reach: door_reach, hold: door_hold_s * 1s)
     }
 }
@@ -73,7 +73,7 @@ const WIRED: &str = "component Wired {
         other.place(at: at, facing: turn)
         other.set_home(at: at, leash: leash)
         entity.send_input(port, value: .count(n))
-        entity.fire_output(\"${port}ed\", value: .number(x))
+        entity.fire_output(\"{port}ed\", value: .number(x))
         other.revive(hp, at: at, facing: turn)
         other.set_stat_base(@base:stat/speed, to: x)
         other.add_stat_modifier(@base:stat/speed, change: .more, by: x, key: key)
@@ -207,7 +207,7 @@ fn a_usable_door_from_computed_values_reaches_the_engine() {
     };
     assert_eq!(ops.len(), 3, "{ops:#?}");
     assert_eq!(hex(&raw[0]), USABLE_WIRE, "the door's op");
-    let prompts = ["Hold to open: 150", "Tür 150 € öffnen", "Open"];
+    let prompts = ["Hold to open: $150", "Tür 150 € öffnen", "Open"];
     for (k, want) in prompts.into_iter().enumerate() {
         let (action, v) = volume(&ops[k]);
         let bytes = hex(&raw[k]);
