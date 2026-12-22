@@ -633,7 +633,7 @@ impl DirAssets {
     /// name. What it lists by hand (`assets.txt`) stays known: it has no declaring
     /// mod. `self` is what the folder gives a dependent, so one reading of the
     /// folder serves both.
-    fn as_seen_by(mut self, stranger: Option<String>) -> Self {
+    fn seen_by(mut self, stranger: Option<String>) -> Self {
         if let Some(id) = stranger {
             for entry in std::mem::take(&mut self.known) {
                 self.theirs.entry(entry).or_insert_with(|| id.clone());
@@ -663,7 +663,7 @@ struct Shared {
     /// Each dependency's surface as a dependent sees it, made with every folder but
     /// its own ([`Session::dep_surface`]).
     surfaces: BTreeMap<PathBuf, (Record, patina_sema::Interface)>,
-    /// What each folder gives a dependent's assets ([`DirAssets::as_seen_by`]).
+    /// What each folder gives a dependent's assets ([`DirAssets::seen_by`]).
     dirs: BTreeMap<PathBuf, (Record, DirAssets)>,
     /// The dependencies being made: one that reaches one of them again is a loop,
     /// which ends there.
@@ -825,7 +825,7 @@ impl Session {
     /// data's keys, its block definitions, screens, models' sockets, particle
     /// effects and hand-listed assets, and for the mod's own its public keys. It is
     /// what the folder gives a mod that depends on it: one that does not sees it
-    /// through [`DirAssets::as_seen_by`].
+    /// through [`DirAssets::seen_by`].
     fn dir_assets(&self, reads: &Reads<'_>, k: usize, dir: &Path) -> DirAssets {
         let mut notes = Vec::new();
         let mut assets = patina_sema::Assets::default();
@@ -1091,7 +1091,7 @@ impl Session {
                         got
                     }
                 };
-                got.as_seen_by(stranger)
+                got.seen_by(stranger)
             };
             if let Some(keys) = got.public_keys {
                 self.public_keys = keys;
