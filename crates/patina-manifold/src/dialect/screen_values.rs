@@ -292,6 +292,7 @@ impl<'a> Pass<'a> {
             | ExprKind::ToInt(_, a)
             | ExprKind::ToFloat(a)
             | ExprKind::Some(a)
+            | ExprKind::There(a)
             | ExprKind::VecOp(_, a)
             | ExprKind::Field { base: a, .. } => each(a),
             // A host value's own part read without arguments (`at.z` on a block

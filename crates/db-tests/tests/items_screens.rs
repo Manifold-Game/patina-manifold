@@ -517,6 +517,8 @@ fn client_code_draws_in_a_colour_a_width_and_on_top_and_draws_words() {
     label.extend([0, 0, 0]);
     label.push(idx(&backend, "LabelTextAlign", "center"));
     label.push(idx(&backend, "LabelImagePlacement", "left"));
+    // The engine's own fade near the camera.
+    label.push(0);
     label.push(idx(&backend, "DepthMode", "Occluded"));
     let mut want = vec![3u8];
     want.extend(styled);

@@ -747,6 +747,7 @@ fn does(b: &BodyIn<'_>, components: &[UnitSig], prelude: &HostPrelude) -> Vec<Do
                     | ExprKind::Maths(..)
                     | ExprKind::ToFloat(_)
                     | ExprKind::Some(_)
+                    | ExprKind::There(_)
                     | ExprKind::OptOr { .. }
                     | ExprKind::OptExit { .. }
                     | ExprKind::StructLit { .. }

@@ -216,6 +216,7 @@ fn data_fns(
                     ..
                 } = i
                     && (n.starts_with(patina_ir::DATA_DECODE)
+                        || n.starts_with(patina_ir::DATA_ENCODE)
                         || n.starts_with(patina_ir::DATA_ALL)
                         || n.starts_with(patina_ir::DATA_REVISION)
                         || n.starts_with(patina_ir::DATA_OFFER)
@@ -279,6 +280,15 @@ fn data_fns(
                     .ok_or_else(|| format!("no struct `{sname}` to decode"))?;
                 m.functions
                     .push(patina_link::codec::data_decoder(sname, s.ty));
+            } else if let Some(sname) = n.strip_prefix(patina_ir::DATA_ENCODE) {
+                // A trait value made in code of a struct with text or lists in it.
+                let s = prelude
+                    .structs
+                    .iter()
+                    .find(|s| s.name == sname)
+                    .ok_or_else(|| format!("no struct `{sname}` to encode"))?;
+                m.functions
+                    .push(patina_link::codec::data_encoder(sname, s.ty));
             } else if let Some(t) = n.strip_prefix(patina_ir::TRAIT_NAMES) {
                 let t: u16 = t.parse().map_err(|_| format!("`{n}` names no trait"))?;
                 let f = patina_link::codec::trait_names_fn(t, prelude, m);
@@ -891,7 +901,15 @@ impl Backend {
                     .collect()
             })
             .unwrap_or_default();
-        decls::distinct_keys(input.units, input.conserved, &motions)?;
+        // A dependency's amount is keyed by its own mod: only the mod's own can clash.
+        let own: Vec<String> = input
+            .conserved
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !input.conserved_owners.iter().any(|(at, _)| at == i))
+            .map(|(_, a)| a.clone())
+            .collect();
+        decls::distinct_keys(input.units, &own, &motions)?;
         items_write_their_defaults(input)?;
         let mut m = Module::new();
         m.files = input.files.clone();
@@ -2220,6 +2238,11 @@ impl Backend {
         // Saving and restoring frames, for calls that can fail.
         for f in glue.frame_saves(&frames) {
             m.functions.push(f);
+        }
+        // And for what a saved frame's maps still name, in calls that can fail.
+        if scan::module_calls(&m, patina_ir::SHARE_FRAMES) {
+            let layouts: Vec<_> = frames.iter().map(|f| f.layout.clone()).collect();
+            m.functions.push(patina_ir::maps::share_frames(&layouts));
         }
         for &(ci, fi) in &remote {
             let f = &input.units[ci].fns[fi];

@@ -101,6 +101,7 @@ as left out on purpose.
 | `manifold:ui/text-shape` | `faces`, `register-face`, `shape` | 3 | Text as outlines, for modelling. |
 | `manifold:ecs/component-reads` | `entities`, `read` | 3 | Client code reading components it names at run time. Added for editor gizmos, which no host runs yet. |
 | `manifold:entity/client-ids` | `of`, `resolve-id` | 3 | An entity id a client can send its server. Added for the same. |
+| `manifold:entity/player-link` | `link-players`, `unlink-player`, `link-of` | 3 | One player carrying another, or dragging it along the ground (the engine's ENG-305). |
 | `manifold:net/mod-channel` | `send`, `send-to`, `broadcast`, `take-inbound`, `begin-transfer`, `transfer-chunk`, `take-transfers`, `set-accepting-players`, `take-inbound-timed`, `input-tick` | out | Messages between a mod's two halves. Patina gives requests, synced vars and synced events in their place; large transfers have no counterpart. |
 
 ## Unsorted
@@ -112,7 +113,7 @@ as left out on purpose.
 | `manifold:entity/entity` | `supports-op`, `subscribe`, `subscribe-ext`, `subscribe-mask`, `unsubscribe` | Whether the host applies an op; subscribing to entity events by call. |
 | `manifold:core/diagnostics` | `log-target` | A log line with its target. |
 | `manifold:interop/calls` | `declare`, `call-on-waiting` | Declaring offered functions by call; a call on an entity's trait that may wait. |
-| `manifold:item/containers` | `list-containers`, `supports-op` | An entity's containers, with why when they can't be read; whether the host applies an op (what one slot holds is `inventory.item_in`, batch 5). |
+| `manifold:item/containers` | `list-containers`, `revisions`, `supports-op` | An entity's containers, with why when they can't be read; whether any of many containers changed; whether the host applies an op (what one slot holds is `inventory.item_in`, batch 5). |
 
 ## Client views
 
