@@ -565,11 +565,19 @@ fn a_dropped_permission_applies_live() {
     let toml = std::fs::read_to_string(dir.join("mod.toml")).unwrap();
     let without = toml.replace("uses = [\"entity.others\"]", "uses = []");
     assert_ne!(without, toml);
-    std::fs::write(dir.join("mod.toml"), without).unwrap();
-    let saved = Session::open(&dir, std::slice::from_ref(&content))
+    // Built beside the running mod and put over it whole: the engine takes files still
+    // for 20 ms as a save, so a `mod.toml` written before a build is a save of its own.
+    let next = tmp.path().join("next").join(MOD_ID);
+    copy_sources(MOD_ID, &next);
+    std::fs::write(next.join("mod.toml"), &without).unwrap();
+    let saved = Session::open(&next, std::slice::from_ref(&content))
         .build()
         .expect("it compiles");
     assert!(saved.warnings.is_empty(), "{:#?}", saved.warnings);
+    let component = "patina_coin.component.wasm";
+    let built = std::fs::read(next.join(component)).unwrap();
+    std::fs::write(dir.join("mod.toml"), without).unwrap();
+    std::fs::write(dir.join(component), built).unwrap();
     reload::reloaded_with(&mut server, &mut [&mut ada], MOD_ID);
 
     // The running code has lost the permission: a coin touched can't despawn itself

@@ -548,19 +548,12 @@ component Uses {
     assert_eq!(
         e,
         [
-            (
-                "P0201",
-                1,
-                "Chain".to_string(),
-                "`Chain` names itself, so it names no type".to_string()
-            ),
-            // The core says why `Link` isn't declared, at its field (patina-lang #10:
-            // no struct is left unsaid).
+            // One mistake, said once, at the field that closes the ring.
             (
                 "P0201",
                 4,
-                "Chain?".to_string(),
-                "a struct's field can't be `Chain?` in this compiler".to_string()
+                "Chain".to_string(),
+                "`Link` can't hold itself, and the `Chain` in it holds one".to_string()
             ),
             (
                 "P0201",

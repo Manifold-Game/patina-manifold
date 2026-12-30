@@ -1703,7 +1703,7 @@ impl Glue<'_> {
             RING => 12 + 4 + 1,
             // One line of one run: counts, the words' length and bytes, the run's
             // colour, size, bold and italic; no image, the alignments, the depth.
-            TEXT => 2 + 2 + MOST_WORDS + 4 + 3 + 3 + 1 - style,
+            TEXT => 2 + 2 + MOST_WORDS + 4 + 3 + 4 + 1 - style,
             _ => 0,
         };
         let mut sockets = names.iter();
@@ -2043,7 +2043,13 @@ impl Glue<'_> {
         want(
             "LabelDocument",
             names("LabelDocument")?,
-            &["lines", "image", "text_align", "image_placement"],
+            &[
+                "lines",
+                "image",
+                "text_align",
+                "image_placement",
+                "near_fade",
+            ],
         )?;
         want("LabelLine", names("LabelLine")?, &["runs"])?;
         want(
@@ -2175,14 +2181,15 @@ impl Glue<'_> {
                     b.if_(l(is), |b| b.assign(size, Expr::Op(i32c(i32::from(*index)))));
                 }
                 b.store(MemTy::U8, l(here), 4, l(size));
-                // Not bold, not italic; no image; centred; the image's place.
-                Self::const_bytes(b, here, 5, &[0, 0, 0, centre, left]);
+                // Not bold, not italic; no image; centred; the image's place; the
+                // engine's own fade near the camera.
+                Self::const_bytes(b, here, 5, &[0, 0, 0, centre, left, 0]);
                 let depth = b.set(ValTy::I32, Expr::Op(i32c(i32::from(sh.occluded))));
                 b.if_(l(v[6]), |b| {
                     b.assign(depth, Expr::Op(i32c(i32::from(sh.always))))
                 });
-                b.store(MemTy::U8, l(here), 10, l(depth));
-                let end = b.bin32(BinOp::Add, l(here), i32c(11));
+                b.store(MemTy::U8, l(here), 11, l(depth));
+                let end = b.bin32(BinOp::Add, l(here), i32c(12));
                 let size = b.bin32(BinOp::Sub, l(end), l(at));
                 let total = b.set(ValTy::I32, g(st.len));
                 let total = b.bin32(BinOp::Add, l(total), l(size));

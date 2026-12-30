@@ -318,6 +318,7 @@ impl Pass<'_> {
                 .binding(*binding)
                 .is_some_and(|m| m.target.as_deref() == Some("guest:hit.entity")),
             ExprKind::Some(x)
+            | ExprKind::There(x)
             | ExprKind::BodyOf(x)
             | ExprKind::PlacedEntity(x)
             | ExprKind::Try(x) => self.is_the_hit(w, x),

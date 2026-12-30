@@ -245,7 +245,7 @@ fn on_carries(api: &mut BodyApi<'_>, key: &str, on: &Expr) {
         return;
     };
     let on = match &on.kind {
-        ExprKind::Some(x) => x.as_ref(),
+        ExprKind::Some(x) | ExprKind::There(x) => x.as_ref(),
         _ => on,
     };
     let needs = format!("`@{key}` is about an entity with a {comp}");

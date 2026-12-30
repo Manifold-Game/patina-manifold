@@ -447,13 +447,18 @@ fn mods_without_creatures_are_what_main_builds() {
 /// map's changes, so the auction, which puts a listing into its map, is 40 bytes larger
 /// (47,331 / 36,718 before); the same with or without this repository's change of that
 /// day, so it is the core's. The others are byte for byte as they were.
+///
+/// The core's audit fixes (2026-12-28, patina-lang #27): the maps a run's vars hold are
+/// marked as read before a call that can fail saves the frames, so a value changed in
+/// place is undone with it. The auction, which keeps a map, is 29 bytes larger (47,371 /
+/// 36,758 before); a mod that keeps none carries none of it.
 const MAIN: [(&str, (usize, usize)); 7] = [
     ("patina-nova", (40_613, 31_008)),
     ("patina-belt", (28_979, 21_394)),
     ("patina-grapple", (27_675, 20_964)),
     ("patina-towers", (72_510, 59_170)),
     ("patina-coin", (33_699, 25_168)),
-    ("patina-auction", (47_371, 36_758)),
+    ("patina-auction", (47_400, 36_765)),
     ("patina-beltworks", (35_530, 27_021)),
 ];
 

@@ -352,6 +352,7 @@ Names are `Kind.name`; a bare name takes the kind before it.
 | `Entity.block_hit` | left out | No decision hears a hit stopping on a block. PROVISIONAL, reach-1. |
 | `Entity.despawned` | left out | A despawned entity drops out of every list and var on its own (dec:701-702); no decision has a component hear its own end. PROVISIONAL, reach-1. |
 | `Entity.lod_changed` | left out | A creature's components hear its wake as `on catch_up` (H7; B5): the engine delivers a wake from dormancy as `Entity.catch_up`, as it does a reload (catch-ups). No decision hears a detail tier itself. |
+| `Entity.linked`, `unlinked` | left out | One player carrying or dragging another: the functions that make and end a link aren't reached either ([engine-interface.md](engine-interface.md), tier 3), so nothing in a script starts one to hear. PROVISIONAL: the owner has not decided it. |
 | `Entity.spawned` | left out | No decided form hears it: the examples that wrote `on spawned` are rejected (T5, T7), and a component starts from its vars' values. PROVISIONAL, reach-1. |
 | `Team.created`, `disbanded` | left out | A team is made and ended by its own kind's code (M6, dec:387), which knows; no decision hears it elsewhere. PROVISIONAL, reach-1. |
 | `World.player_changed_realm` | left out | `on player_entered_realm` is the same move, with the player's lasting id. |
